@@ -1,5 +1,6 @@
 // Walks the Flutter web build like a user (semantics DOM), screenshots each screen.
 const { chromium } = require('playwright');
+require('fs').mkdirSync(process.env.OUT || 'e2e-out', { recursive: true });
 const OUT = process.env.OUT || 'e2e-out';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {

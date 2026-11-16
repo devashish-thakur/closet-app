@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
-const OUT = process.env.OUT; const files = process.argv.slice(2);
+require('fs').mkdirSync(process.env.OUT || 'e2e-out', { recursive: true });
+const OUT = (process.env.OUT || 'e2e-out'); const files = process.argv.slice(2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch();

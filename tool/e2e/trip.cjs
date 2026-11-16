@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+require('fs').mkdirSync(process.env.OUT || 'e2e-out', { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const b = await chromium.launch();
@@ -9,13 +10,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.getByText('Explore with sample clothes').click(); await sleep(1500);
   await p.getByRole('button', { name: 'Outfits' }).click(); await sleep(800);
   await p.getByText('Planner').click(); await sleep(800);
-  await p.screenshot({ path: process.env.OUT + '/t1_planner.png' });
+  await p.screenshot({ path: (process.env.OUT || 'e2e-out') + '/t1_planner.png' });
   await p.getByText('Pack for a trip').click(); await sleep(1200);
-  await p.screenshot({ path: process.env.OUT + '/t2_trip.png' });
+  await p.screenshot({ path: (process.env.OUT || 'e2e-out') + '/t2_trip.png' });
   await p.mouse.wheel(0, 700); await sleep(800);
-  await p.screenshot({ path: process.env.OUT + '/t3_trip2.png' });
+  await p.screenshot({ path: (process.env.OUT || 'e2e-out') + '/t3_trip2.png' });
   await p.getByText(/^Add \d+ days to my planner/).click({ force: true }); await sleep(1200);
-  await p.screenshot({ path: process.env.OUT + '/t4_planned.png' });
+  await p.screenshot({ path: (process.env.OUT || 'e2e-out') + '/t4_planned.png' });
   console.log('errors', JSON.stringify(errs.slice(0, 5)));
   await b.close();
 })();
