@@ -274,36 +274,37 @@ class _ClosetTabState extends State<ClosetTab> {
                 ],
               ),
             ),
-          FCard(
-            color: T.inverse,
-            padding: const EdgeInsets.all(16),
-            onTap: () => context.go('/import'),
-            child: Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(color: T.accent, borderRadius: BorderRadius.circular(16)),
-                  child: const Icon(I.photo, color: Colors.white, size: 26),
-                ),
-                const SizedBox(width: 14),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Add from your photos',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
-                      ),
-                      SizedBox(height: 3),
-                      Text('Pick outfit pics — every piece is cut out for you', style: TextStyle(fontSize: 13, color: Color(0xFFC9C9D1), height: 1.35)),
-                    ],
+          if (items.isNotEmpty)
+            FCard(
+              color: T.inverse,
+              padding: const EdgeInsets.all(16),
+              onTap: () => context.go('/import'),
+              child: Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(color: T.accent, borderRadius: BorderRadius.circular(16)),
+                    child: const Icon(I.photo, color: Colors.white, size: 26),
                   ),
-                ),
-                const Icon(I.chevron, color: Colors.white),
-              ],
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Add from your photos',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
+                        ),
+                        SizedBox(height: 3),
+                        Text('Pick outfit pics — every piece is cut out for you', style: TextStyle(fontSize: 13, color: Color(0xFFC9C9D1), height: 1.35)),
+                      ],
+                    ),
+                  ),
+                  const Icon(I.chevron, color: Colors.white),
+                ],
+              ),
             ),
-          ),
           if (items.isNotEmpty)
             Row(
               children: [

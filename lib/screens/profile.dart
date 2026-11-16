@@ -213,50 +213,51 @@ class ProfileTab extends StatelessWidget {
         ),
         const _WearHistory(),
         const _ClosetValue(),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: FCard(
-                onTap: () => most != null ? context.go('/item/${most.id}') : openTab(context, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Most worn', style: T.tinyMuted.copyWith(fontWeight: FontWeight.w500)),
-                    Text(most != null && mostN > 0 ? most.name : '—', style: T.d(18), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Text(
-                      most != null && mostN > 0
-                          ? '${plural(mostN, 'time')}${most.price != null ? ' · ${money(most.price! / mostN)} per wear' : ''}'
-                          : 'Log what you wear',
-                      style: T.tinyMuted,
-                    ),
-                  ],
+        if (items.isNotEmpty)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: FCard(
+                  onTap: () => most != null ? context.go('/item/${most.id}') : openTab(context, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Most worn', style: T.tinyMuted.copyWith(fontWeight: FontWeight.w500)),
+                      Text(most != null && mostN > 0 ? most.name : '—', style: T.d(18), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(
+                        most != null && mostN > 0
+                            ? '${plural(mostN, 'time')}${most.price != null ? ' · ${money(most.price! / mostN)} per wear' : ''}'
+                            : 'Log what you wear',
+                        style: T.tinyMuted,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: FCard(
-                color: sleeping == 0 ? T.okSoft : T.warnSoft,
-                onTap: () => context.go('/search'),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      sleeping == 0 ? 'All in rotation' : 'Sleeping',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: sleeping == 0 ? T.okInk : T.warnInk),
-                    ),
-                    Text(sleeping == 0 ? 'Nothing idle' : plural(sleeping, 'item'), style: T.d(18), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    Text(
-                      sleeping == 0 ? 'every piece worn or new' : 'not worn in 90 days',
-                      style: TextStyle(fontSize: 12, color: sleeping == 0 ? T.okInk : T.warnInk),
-                    ),
-                  ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: FCard(
+                  color: sleeping == 0 ? T.okSoft : T.warnSoft,
+                  onTap: () => context.go('/search'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        sleeping == 0 ? 'All in rotation' : 'Sleeping',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: sleeping == 0 ? T.okInk : T.warnInk),
+                      ),
+                      Text(sleeping == 0 ? 'Nothing idle' : plural(sleeping, 'item'), style: T.d(18), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(
+                        sleeping == 0 ? 'every piece worn or new' : 'not worn in 90 days',
+                        style: TextStyle(fontSize: 12, color: sleeping == 0 ? T.okInk : T.warnInk),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         ListGroup([
           ListRow(icon: I.heart, title: 'Wishlist & price alerts', chevron: true, onTap: () => context.go('/wishlist')),
           ListRow(icon: I.layers, title: 'Saved outfits', chevron: true, onTap: () => openTab(context, 1, view: 2)),
