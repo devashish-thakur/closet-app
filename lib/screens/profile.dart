@@ -235,17 +235,20 @@ class ProfileTab extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: FCard(
-                color: T.warnSoft,
+                color: sleeping == 0 ? T.okSoft : T.warnSoft,
                 onTap: () => context.go('/search'),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Sleeping',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: T.warnInk),
+                    Text(
+                      sleeping == 0 ? 'All in rotation' : 'Sleeping',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: sleeping == 0 ? T.okInk : T.warnInk),
                     ),
-                    Text(plural(sleeping, 'item'), style: T.d(18)),
-                    const Text('not worn in 90 days', style: TextStyle(fontSize: 12, color: Color(0xFF8A4B00))),
+                    Text(sleeping == 0 ? 'Nothing idle' : plural(sleeping, 'item'), style: T.d(18), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(
+                      sleeping == 0 ? 'every piece worn or new' : 'not worn in 90 days',
+                      style: TextStyle(fontSize: 12, color: sleeping == 0 ? T.okInk : T.warnInk),
+                    ),
                   ],
                 ),
               ),

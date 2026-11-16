@@ -248,27 +248,28 @@ class _ClosetTabState extends State<ClosetTab> {
                   const Icon(Icons.auto_awesome_outlined, color: T.warnInk, size: 20),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          items.any((i) => i.image != null) ? 'Sample clothes are still here' : 'These are sample clothes to explore with',
+                          items.any((i) => i.image != null) ? 'Sample clothes are still here' : 'These are sample clothes',
                           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: T.warnInk),
                         ),
-                        Btn(
-                          'Remove samples',
-                          kind: BtnKind.link,
-                          color: T.warnInk,
-                          onTap: () {
-                            final st = context.storeRead;
-                            final gone = [for (final it in st.items.where((i) => i.notes.contains('sample item')).toList()) st.deleteItem(it.id)]
-                                .whereType<Item>()
-                                .toList();
-                            context.toast('${plural(gone.length, 'sample')} removed', undo: () => st.putItems(gone), onGone: () => st.purgeImages(gone));
-                          },
-                        ),
+                        const Text('Add your own, then clear these out', style: TextStyle(fontSize: 12, color: T.warnInk)),
                       ],
                     ),
+                  ),
+                  Btn(
+                    'Remove',
+                    kind: BtnKind.link,
+                    color: T.warnInk,
+                    onTap: () {
+                      final st = context.storeRead;
+                      final gone = [for (final it in st.items.where((i) => i.notes.contains('sample item')).toList()) st.deleteItem(it.id)]
+                          .whereType<Item>()
+                          .toList();
+                      context.toast('${plural(gone.length, 'sample')} removed', undo: () => st.putItems(gone), onGone: () => st.purgeImages(gone));
+                    },
                   ),
                 ],
               ),

@@ -267,13 +267,25 @@ class CutoutQueue extends ChangeNotifier {
   }
 }
 
+/// The one cutout note worth showing a person, in plain words (the engine's own notes are for debugging).
+String? cutoutNote(List<String> notes) {
+  for (final n in notes) {
+    if (n.startsWith('partly outside the photo')) return 'Partly outside the photo — check the edges';
+  }
+  for (final n in notes) {
+    final m = RegExp(r'reconstructed ([\d.]+)%').firstMatch(n);
+    if (m != null && (double.tryParse(m.group(1)!) ?? 0) >= 2) return 'Filled in where a hand covered it';
+  }
+  return null;
+}
+
 class FoundCard extends StatelessWidget {
   final Found f;
   final VoidCallback onChanged;
   const FoundCard({super.key, required this.f, required this.onChanged});
   @override
   Widget build(BuildContext context) {
-    final note = f.g.notes.where((n) => RegExp('reconstructed|released|trimmed|outside the photo').hasMatch(n)).firstOrNull;
+    final note = cutoutNote(f.g.notes);
     final twin = similarItem(context.store.items, f.category, f.g.colours.map((c) => c.name).toList());
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 150),
@@ -359,7 +371,7 @@ class FoundCard extends StatelessWidget {
                             ],
                           ),
                         ),
-                      if (note != null) Pill('${note[0].toUpperCase()}${note.substring(1)} — check', tone: Tone.warn),
+                      if (note != null) Pill(note, tone: Tone.warn),
                       if (twin != null) Pill('Looks like your ${twin.name.toLowerCase()}', tone: Tone.accent, icon: I.layers),
                     ],
                   ),

@@ -309,8 +309,8 @@ void main() {
   testWidgets('closet: remove the sample clothes', (t) async {
     final s = await _app(t);
     final n = s.items.length;
-    expect(find.text('These are sample clothes to explore with'), findsOneWidget);
-    await t.tap(find.text('Remove samples'));
+    expect(find.text('These are sample clothes'), findsOneWidget);
+    await t.tap(find.text('Remove'));
     await settle(t);
     expect(s.items, isEmpty);
     await t.tap(find.text('Undo'));

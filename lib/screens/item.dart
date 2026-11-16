@@ -15,7 +15,7 @@ import '../nav.dart';
 import '../store/app_store.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
-import 'import.dart' show addPhotoToItem;
+import 'import.dart' show addPhotoToItem, cutoutNote;
 
 class ItemDetail extends StatelessWidget {
   final String id;
@@ -50,7 +50,7 @@ class ItemDetail extends StatelessWidget {
       for (final w in s.wears)
         if (w.itemIds.contains(item.id)) w.date,
     ]..sort((a, b) => b.compareTo(a));
-    final notes = item.notes.where((n) => n != 'sample item').toList();
+    final note = cutoutNote(item.notes);
     final top = MediaQuery.of(context).padding.top;
     return Scaffold(
       backgroundColor: T.card,
@@ -347,7 +347,7 @@ class ItemDetail extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (notes.isNotEmpty) ...[const SizedBox(height: 14), Text('Cutout: ${notes.join('; ')}', style: T.tinyMuted)],
+                  if (note != null) ...[const SizedBox(height: 14), Text(note, style: T.tinyMuted)],
                   const SizedBox(height: 16),
                 ],
               ),
