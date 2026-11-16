@@ -506,13 +506,15 @@ class _ProductPageState extends State<ProductPage> {
                     ],
                   ),
                 ],
-                const SizedBox(height: 16),
-                Text('Size', style: T.small.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [for (final o in sizeOpts) FChip(o, on: mySize == o, onTap: () => setState(() => size = o))],
-                ),
+                if (p.category != Category.accessory) ...[
+                  const SizedBox(height: 16),
+                  Text('Size', style: T.small.copyWith(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [for (final o in sizeOpts) FChip(o, on: mySize == o, onTap: () => setState(() => size = o))],
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Text('Compare ${plural(offers.length, 'store')}', style: T.small.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
@@ -686,7 +688,7 @@ class Handoff extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(p.title, style: T.b15),
-                                  Text('Size ${size.isEmpty ? '—' : size}', style: T.smallMuted),
+                                  Text(p.category == Category.accessory ? p.colourName : 'Size ${size.isEmpty ? '—' : size}', style: T.smallMuted),
                                 ],
                               ),
                             ),

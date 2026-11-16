@@ -461,7 +461,7 @@ List<Category> _partners(Category c) => switch (c) {
   Category.outer => [Category.top, Category.dress],
   Category.shoes => [Category.top, Category.dress, Category.bottom],
   Category.dress => [Category.shoes, Category.outer],
-  Category.accessory => [],
+  Category.accessory => [Category.top, Category.bottom, Category.dress],
 };
 
 /// How many outfits from the closet a product would complete (pairs at a good colour score).
