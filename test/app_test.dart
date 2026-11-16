@@ -38,6 +38,11 @@ void main() {
     shellTab.value = 3;
     await settle(t);
     expect(find.text('Your colours'), findsOneWidget);
+    // going back to an earlier tab shows it, and only it
+    shellTab.value = 0;
+    await settle(t);
+    expect(find.text('My closet'), findsOneWidget);
+    expect(find.text('Your colours'), findsNothing);
     await t.runAsync(store.flush);
   });
 }

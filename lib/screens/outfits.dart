@@ -936,7 +936,7 @@ class _PlannerViewState extends State<PlannerView> {
             child: ps.isNotEmpty
                 ? Row(
                     mainAxisSize: MainAxisSize.min,
-                    children: [for (final p in ps.where((p) => p.category != Category.shoes).take(2)) PieceArt(piece: p, size: 30)],
+                    children: [for (final p in ps.where((p) => p.category != Category.shoes && p.category != Category.accessory).take(2)) PieceArt(piece: p, size: 30)],
                   )
                 : const Icon(I.plus, color: T.muted),
           ),

@@ -160,15 +160,13 @@ class HomeShell extends StatelessWidget {
         backgroundColor: T.bg,
         body: Stack(
           children: [
+            // inactive tabs are kept (scroll position, state) but hidden; the incoming one fades in
             for (final (i, w) in const [ClosetTab(), OutfitsTab(), DiscoverTab(), ProfileTab()].indexed)
-              IgnorePointer(
-                ignoring: i != tab,
-                child: ExcludeSemantics(
-                  excluding: i != tab,
-                  child: TickerMode(
-                    enabled: i == tab,
-                    child: AnimatedOpacity(opacity: i == tab ? 1 : 0, duration: const Duration(milliseconds: 180), curve: Curves.easeOut, child: w),
-                  ),
+              Offstage(
+                offstage: i != tab,
+                child: TickerMode(
+                  enabled: i == tab,
+                  child: _TabFade(active: i == tab, child: w),
                 ),
               ),
           ],
@@ -263,5 +261,34 @@ class _ScreenError extends StatelessWidget {
         ),
       ),
     ),
+  );
+}
+
+class _TabFade extends StatefulWidget {
+  final bool active;
+  final Widget child;
+  const _TabFade({required this.active, required this.child});
+  @override
+  State<_TabFade> createState() => _TabFadeState();
+}
+
+class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(milliseconds: 200), value: 1);
+  @override
+  void didUpdateWidget(_TabFade old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !old.active) c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: CurvedAnimation(parent: c, curve: Curves.easeOut),
+    child: widget.child,
   );
 }
