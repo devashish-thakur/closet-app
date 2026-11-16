@@ -211,6 +211,7 @@ class ProfileTab extends StatelessWidget {
           ),
         ),
         const _WearHistory(),
+        const _ClosetValue(),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -692,6 +693,62 @@ class _WearHistory extends StatelessWidget {
             thisMonth == 0 ? 'Log what you wear to see your habits here.' : '${plural(thisMonth, 'outfit')} logged this month.',
             style: T.small.copyWith(color: T.ink2),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What the closet cost, what each wear costs, and what is sitting unworn.
+class _ClosetValue extends StatelessWidget {
+  const _ClosetValue();
+  @override
+  Widget build(BuildContext context) {
+    final s = context.store;
+    final priced = s.items.where((i) => (i.price ?? 0) > 0).toList();
+    if (priced.isEmpty) return const SizedBox.shrink();
+    final counts = s.wearCounts;
+    final total = priced.fold<int>(0, (a, i) => a + i.price!);
+    final wears = priced.fold<int>(0, (a, i) => a + (counts[i.id] ?? 0));
+    final unworn = priced.where((i) => (counts[i.id] ?? 0) == 0).toList();
+    final unwornValue = unworn.fold<int>(0, (a, i) => a + i.price!);
+    Widget stat(String v, String l) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(v, style: T.d(18)),
+          ),
+          Text(l, style: T.tinyMuted),
+        ],
+      ),
+    );
+    return FCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Text('Closet value', style: T.b15),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text('${plural(priced.length, 'piece')} with a price', style: T.tinyMuted, textAlign: TextAlign.end),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [stat(inr(total), 'paid in all'), stat(wears == 0 ? '—' : inr(total / wears), 'per wear so far'), stat(inr(unwornValue), 'never worn')],
+          ),
+          if (unworn.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              '${unworn.length == 1 ? 'One piece hasn’t' : '${unworn.length} pieces haven’t'} been worn yet — wearing ${unworn.length == 1 ? 'it' : 'them'} brings the cost per wear down fastest.',
+              style: T.small.copyWith(color: T.ink2),
+            ),
+          ],
         ],
       ),
     );
