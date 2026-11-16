@@ -7,7 +7,7 @@ import 'package:fitted/engine/imageops.dart';
 import 'package:fitted/logic/outfits.dart';
 import 'package:fitted/logic/shop.dart';
 import 'package:fitted/models.dart';
-import 'package:fitted/screens/import.dart' show similarItem, cutoutErrorMessage;
+import 'package:fitted/screens/import.dart' show similarItem, cutoutErrorMessage, defaultName;
 import 'package:fitted/store/app_store.dart';
 import 'package:fitted/store/storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -265,6 +265,12 @@ void main() {
     expect(cutoutErrorMessage(Exception('x'), modelsReady: false), contains('models could not start'));
     expect(cutoutErrorMessage(Exception('Failed to decode image'), modelsReady: true), contains('could not be opened'));
     expect(cutoutErrorMessage(Exception('std::bad_alloc'), modelsReady: true), contains('out of memory'));
+  });
+
+  test('default names', () {
+    expect(defaultName(Category.top, ['Navy', 'Black']), 'Navy top');
+    expect(defaultName(Category.bottom, ['Black', 'Beige'], patterned: true), 'Black & beige print bottoms');
+    expect(defaultName(Category.dress, []), 'Dress');
   });
 
   test('dates', () {

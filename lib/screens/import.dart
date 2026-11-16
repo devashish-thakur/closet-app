@@ -23,6 +23,12 @@ const _defaultStyle = {
   Category.accessory: 'bag',
 };
 
+/// "Navy top", or "Black & beige print bottoms" for a patterned piece.
+String defaultName(Category cat, List<String> colours, {bool patterned = false}) {
+  final c = patterned && colours.length > 1 ? '${colours[0]} & ${colours[1].toLowerCase()} print' : (colours.isEmpty ? null : colours.first);
+  return _defaultName(cat, c);
+}
+
 String _defaultName(Category cat, String? colour) {
   const noun = {
     Category.top: 'top',
@@ -104,7 +110,7 @@ class CutoutQueue extends ChangeNotifier {
           final cat = _labelToCat[g.label] ?? Category.top;
           // pieces cut off by the photo's edge start unticked: usually only part of them shows
           found.add(
-            Found('$i-$n', g, cat, _defaultName(cat, g.colours.isNotEmpty ? g.colours.first.name : null))
+            Found('$i-$n', g, cat, defaultName(cat, g.colours.map((c) => c.name).toList(), patterned: g.patterned))
               ..include = !g.notes.contains('partly outside the photo'),
           );
         }
