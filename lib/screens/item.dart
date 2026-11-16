@@ -392,6 +392,13 @@ class _EditItemState extends State<EditItem> {
   late final TextEditingController name, price;
 
   @override
+  void dispose() {
+    name.dispose();
+    price.dispose();
+    super.dispose();
+  }
+
+  @override
   void initState() {
     super.initState();
     it = context.storeRead.item(widget.id)?.copy();

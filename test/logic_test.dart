@@ -388,4 +388,48 @@ void main() {
     expect(addDays('2026-02-28', 1), '2026-03-01');
     expect(daysBetween('2026-11-10', '2026-11-16'), 6);
   });
+
+  test('deleting a piece updates plans and saved outfits; undo puts them back', () async {
+    final s = AppStore(storage: MemStorage());
+    await s.load();
+    s.putItems([item('t', Category.top, 'White'), item('b', Category.bottom, 'Navy'), item('sh', Category.shoes, 'Black')]);
+    s.setPlan(Plan('2026-11-20', ['t', 'b', 'sh'], 'Office'));
+    s.saveOutfit(Outfit(id: 'o1', name: 'x', itemIds: ['t', 'b', 'sh'], createdAt: 1));
+    final shoes = s.deleteItem('sh')!;
+    expect(s.plans['2026-11-20']!.itemIds, ['t', 'b']);
+    expect(s.outfits.single.itemIds, ['t', 'b']);
+    final top = s.deleteItem('t')!; // no top left: plan and outfit go
+    expect(s.plans, isEmpty);
+    expect(s.outfits, isEmpty);
+    s.putItems([shoes, top]);
+    expect(s.plans['2026-11-20']!.itemIds.toSet(), {'t', 'b', 'sh'});
+    expect(s.outfits.single.itemIds.toSet(), {'t', 'b', 'sh'});
+    // the wear log never records pieces that are gone
+    s.deleteItem('b');
+    s.logWear(['t', 'b']);
+    expect(s.wearOn(todayISO())!.itemIds, ['t']);
+    // saving the same outfit is recognised
+    expect(s.savedOutfit(['sh', 't', 'p:x'])?.id, 'o1');
+  });
+
+  test('the occasion picked for today does not stick to the next day', () async {
+    final s = AppStore(storage: MemStorage());
+    await s.load();
+    s.setSetting('todayOccasionDate', todayISO());
+    s.setSetting('todayOccasion', 'Gym');
+    expect(s.outfitContext.occasion, 'Gym');
+    s.setSetting('todayOccasionDate', addDays(todayISO(), -1));
+    expect(s.outfitContext.occasion, isNot('Gym'));
+  });
+
+  test('rotation reason: new pieces and pieces worn today', () async {
+    final s = AppStore(storage: MemStorage());
+    await s.load();
+    final t = item('t', Category.top, 'White'), b = item('b', Category.bottom, 'Navy');
+    s.putItems([t, b]);
+    String why() => scoreOutfit(s.resolve(['t', 'b']), ctx).reasons.firstWhere((r) => r.key == 'rotation').text;
+    expect(why(), contains('first outing'));
+    s.logWear(['t', 'b']);
+    expect(why(), contains('today'));
+  });
 }

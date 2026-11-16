@@ -140,6 +140,7 @@ class _ClosetTabState extends State<ClosetTab> {
 
   void _bulkWash(bool v) {
     final s = context.storeRead, ids = sel!.toList();
+    final before = {for (final id in ids) id: s.item(id)?.inWash ?? false};
     for (final id in ids) {
       s.setInWash(id, v);
     }
@@ -147,9 +148,7 @@ class _ClosetTabState extends State<ClosetTab> {
     context.toast(
       v ? '${plural(ids.length, 'piece')} in the wash' : '${plural(ids.length, 'piece')} back in rotation',
       undo: () {
-        for (final id in ids) {
-          s.setInWash(id, !v);
-        }
+        before.forEach(s.setInWash);
       },
     );
   }
@@ -166,6 +165,7 @@ class _ClosetTabState extends State<ClosetTab> {
     final s = context.store;
     final items = s.itemsNewestFirst;
     final last = s.lastWorn, counts = s.wearCounts;
+    if (cat != null && !items.any((i) => i.category == cat)) cat = null; // its last piece was removed
     final shown = cat == null ? [...items] : items.where((i) => i.category == cat).toList();
     if (sort == 'Most worn') shown.sort((a, b) => (counts[b.id] ?? 0) - (counts[a.id] ?? 0));
     if (sort == 'Least worn') shown.sort((a, b) => (counts[a.id] ?? 0) - (counts[b.id] ?? 0));

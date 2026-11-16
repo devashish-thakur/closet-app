@@ -4,7 +4,7 @@ import 'dart:isolate';
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' hide Category;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 
@@ -86,6 +86,17 @@ class AppStore extends ChangeNotifier {
     wears = list('wears').map(WearLog.fromJson).toList();
     outfits = list('outfits').map(Outfit.fromJson).toList();
     plans = {for (final p in list('plans').map(Plan.fromJson)) p.date: p};
+    // drop references to items that no longer exist (older versions kept them)
+    final ids = {for (final it in items) it.id};
+    bool live(String k) => k.startsWith('p:') || ids.contains(k);
+    for (final p in plans.values) {
+      p.itemIds = p.itemIds.where(live).toList();
+    }
+    plans.removeWhere((_, p) => p.itemIds.isEmpty);
+    for (final o in outfits) {
+      o.itemIds = o.itemIds.where(live).toList();
+    }
+    outfits.removeWhere((o) => o.itemIds.isEmpty);
     wishlist = {for (final w in list('wishlist').map(WishEntry.fromJson)) w.productId: w};
     clicks = list('clicks').map(Click.fromJson).toList();
     settings = Map<String, dynamic>.from((j['settings'] as Map?) ?? {});
@@ -206,6 +217,9 @@ class AppStore extends ChangeNotifier {
 
   void putItems(List<Item> list) {
     for (final it in list) {
+      for (final undo in _refsUndo.remove(it.id)?.reversed ?? const <void Function()>[]) {
+        undo();
+      }
       final k = items.indexWhere((x) => x.id == it.id);
       if (k >= 0) {
         items[k] = it;
@@ -221,14 +235,44 @@ class AppStore extends ChangeNotifier {
     final it = item(id);
     if (it == null) return null;
     items.removeWhere((x) => x.id == id);
+    // plans and saved outfits let go of it too; one with no top or dress left goes. Undo (putItems) puts all back.
+    final undo = <void Function()>[];
+    for (final p in plans.values.toList()) {
+      if (!p.itemIds.contains(id)) continue;
+      p.itemIds = p.itemIds.where((k) => k != id).toList();
+      if (!_hasBase(p.itemIds)) plans.remove(p.date);
+      undo.add(() {
+        if (!p.itemIds.contains(id)) p.itemIds = [...p.itemIds, id];
+        plans.putIfAbsent(p.date, () => p);
+      });
+    }
+    for (final o in outfits.toList()) {
+      if (!o.itemIds.contains(id)) continue;
+      o.itemIds = o.itemIds.where((k) => k != id).toList();
+      if (!_hasBase(o.itemIds)) outfits.remove(o);
+      undo.add(() {
+        if (!o.itemIds.contains(id)) o.itemIds = [...o.itemIds, id];
+        if (!outfits.contains(o)) outfits.add(o);
+      });
+    }
+    _refsUndo[id] = undo;
     _changed();
     return it;
   }
+
+  final _refsUndo = <String, List<void Function()>>{};
+
+  /// Whether these item ids / catalog keys still make an outfit (a top or a dress).
+  bool _hasBase(List<String> ids) => ids.any((k) {
+    final c = k.startsWith('p:') ? catalog?.product(k.substring(2))?.category : item(k)?.category;
+    return c == Category.top || c == Category.dress;
+  });
 
   /// Deletes the images of items that are gone for good (not restored in the meantime).
   Future<void> purgeImages(Iterable<Item> gone) async {
     for (final it in gone) {
       if (item(it.id) != null) continue; // restored
+      _refsUndo.remove(it.id);
       for (final k in [it.image, it.srcCrop]) {
         if (k != null) await storage.deleteBlob(k);
       }
@@ -246,6 +290,8 @@ class AppStore extends ChangeNotifier {
   }
 
   void logWear(List<String> ids, [String? date]) {
+    ids = ids.where((k) => item(k) != null).toList(); // never log deleted pieces or shop products
+    if (ids.isEmpty) return;
     final d = date ?? todayISO();
     final w = wearOn(d);
     if (w != null) {
@@ -280,6 +326,9 @@ class AppStore extends ChangeNotifier {
     return _lastWorn = m;
   }
 
+  /// Days since the item was last worn, or since it was added if it never has been.
+  int idleDays(Item it) => lastWorn[it.id] ?? math.max(0, daysBetween(todayISO(DateTime.fromMillisecondsSinceEpoch(it.createdAt)), todayISO()));
+
   Map<String, int> get wearCounts {
     if (_counts != null) return _counts!;
     final m = <String, int>{};
@@ -297,7 +346,9 @@ class AppStore extends ChangeNotifier {
     final today = todayISO();
     final last = lastWorn;
     return _pieces = itemsNewestFirst
-        .map((it) => itemPiece(it, last[it.id] ?? daysBetween(todayISO(DateTime.fromMillisecondsSinceEpoch(it.createdAt)), today) + 30))
+        .map(
+          (it) => itemPiece(it, last[it.id] ?? daysBetween(todayISO(DateTime.fromMillisecondsSinceEpoch(it.createdAt)), today) + 30, !last.containsKey(it.id)),
+        )
         .toList();
   }
 
@@ -347,6 +398,16 @@ class AppStore extends ChangeNotifier {
     _changed();
   }
 
+  /// The saved outfit made of these pieces, if there is one.
+  Outfit? savedOutfit(Iterable<String> keys) {
+    final k = outfitKey(keys);
+    if (k.isEmpty) return null;
+    for (final o in outfits) {
+      if (outfitKey(o.itemIds) == k) return o;
+    }
+    return null;
+  }
+
   void deleteOutfit(String id) {
     outfits.removeWhere((x) => x.id == id);
     _changed();
@@ -384,7 +445,8 @@ class AppStore extends ChangeNotifier {
 
   // ------------------------------------------------------------ outfit context
   OutfitContext get outfitContext {
-    final occ = setting<String>('todayOccasion', '');
+    // a pick made on the Today card holds for that day only
+    final occ = setting<String>('todayOccasionDate', '') == todayISO() ? setting<String>('todayOccasion', '') : '';
     final weekend = DateTime.now().weekday >= 6;
     final list = occasions;
     final chosen = occ.isNotEmpty
@@ -453,25 +515,38 @@ class AppStore extends ChangeNotifier {
   Future<Catalog?> loadCatalog({bool force = false}) async {
     if (catalog != null && !force) return catalog;
     final custom = setting<String>('catalogUrl', '');
+    Future<Map<String, dynamic>> builtIn() async => jsonDecode(await rootBundle.loadString('assets/catalog.json')) as Map<String, dynamic>;
+    void use(Map<String, dynamic> j) {
+      catalog = Catalog.fromJson(j);
+      currencyCode = catalog!.currency.toUpperCase();
+    }
+
     try {
-      Map<String, dynamic> j;
       if (custom.isNotEmpty) {
         final r = await http.get(Uri.parse(custom)).timeout(const Duration(seconds: 15));
         if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode}');
-        j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+        final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+        use(j);
         settings['catalogCache'] = j;
+        settings['catalogCacheUrl'] = custom;
       } else {
-        j = jsonDecode(await rootBundle.loadString('assets/catalog.json')) as Map<String, dynamic>;
+        use(await builtIn());
       }
-      catalog = Catalog.fromJson(j);
-      currencyCode = catalog!.currency.toUpperCase();
       catalogError = '';
     } catch (e) {
+      // the last good copy of this same feed, else the built-in catalog — and say so
       final cached = settings['catalogCache'];
-      if (cached is Map) {
-        catalog = Catalog.fromJson(Map<String, dynamic>.from(cached));
-        currencyCode = catalog!.currency.toUpperCase();
-      } else {
+      try {
+        if (custom.isNotEmpty && cached is Map && settings['catalogCacheUrl'] == custom) {
+          use(Map<String, dynamic>.from(cached));
+          catalogError = 'Your product feed is offline — showing the last saved copy';
+        } else if (custom.isNotEmpty) {
+          use(await builtIn());
+          catalogError = 'Could not load your product feed — showing the sample catalog';
+        } else {
+          catalogError = 'Shop is offline';
+        }
+      } catch (_) {
         catalogError = 'Shop is offline';
       }
     }
@@ -480,8 +555,12 @@ class AppStore extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------ weather
+  int _weatherAsk = 0;
   Future<void> refreshWeather({bool force = false}) async {
-    weather = await getWeather(this, force: force);
+    final ask = ++_weatherAsk;
+    final w = await getWeather(this, force: force);
+    if (ask != _weatherAsk) return; // the place or temperature changed while this was loading
+    weather = w;
     _changed(save: false);
   }
 

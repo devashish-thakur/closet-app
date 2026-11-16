@@ -24,6 +24,7 @@ class Piece {
   final int warmth;
   final List<String> occasions;
   final int? lastWorn; // days since worn (owned only)
+  final bool neverWorn; // owned but not worn yet (lastWorn is then a stand-in for the score)
   final bool patterned;
   final List<String> seasons;
   Piece({
@@ -38,6 +39,7 @@ class Piece {
     required this.warmth,
     required this.occasions,
     this.lastWorn,
+    this.neverWorn = false,
     this.patterned = false,
     this.seasons = const [],
   });
@@ -103,7 +105,7 @@ Colour colourOfInfo(ColourInfo? c) {
   return colourOf(name: c.name, hex: c.hex, lab: c.lab, neutral: c.neutral);
 }
 
-Piece itemPiece(Item it, [int? daysSinceWorn]) => Piece(
+Piece itemPiece(Item it, [int? daysSinceWorn, bool neverWorn = false]) => Piece(
   key: it.id,
   owned: true,
   item: it,
@@ -114,6 +116,7 @@ Piece itemPiece(Item it, [int? daysSinceWorn]) => Piece(
   warmth: it.warmth == 0 ? 1 : it.warmth,
   occasions: it.occasions,
   lastWorn: daysSinceWorn,
+  neverWorn: neverWorn,
   patterned: it.patterned,
   seasons: it.seasons,
 );
@@ -345,10 +348,13 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
   var rtext = 'Mixes pieces you wear often with ones you don’t';
   if (owned.isNotEmpty) {
     final fresh = owned.reduce((a, b) => (a.lastWorn ?? 0) >= (b.lastWorn ?? 0) ? a : b);
-    final recent = owned.where((p) => (p.lastWorn ?? 99) <= 1).toList();
+    final recent = owned.where((p) => !p.neverWorn && (p.lastWorn ?? 99) <= 1).toList();
     rotScore = math.min(1.0, owned.fold<double>(0, (a, p) => a + math.min(1.0, (p.lastWorn ?? 30) / 7)) / owned.length);
+    final firstWear = owned.where((p) => p.neverWorn).firstOrNull;
     if (recent.isNotEmpty) {
-      rtext = 'You wore the ${_lower(recent.first.name)} yesterday';
+      rtext = 'You wore the ${_lower(recent.first.name)} ${recent.first.lastWorn == 0 ? 'today' : 'yesterday'}';
+    } else if (firstWear != null) {
+      rtext = 'Gives the ${_lower(firstWear.name)} its first outing';
     } else if ((fresh.lastWorn ?? 0) >= 10) {
       rtext = 'The ${_lower(fresh.name)} hasn\'t been worn for ${fresh.lastWorn! >= 60 ? 'a couple of months' : '${fresh.lastWorn} days'}';
     } else {

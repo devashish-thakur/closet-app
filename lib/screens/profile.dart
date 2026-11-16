@@ -69,7 +69,7 @@ List<Note> notificationsFor(AppStore s) {
       ),
     );
   }
-  final sleeping = s.items.where((i) => (s.lastWorn[i.id] ?? 0) >= 90).toList();
+  final sleeping = s.items.where((i) => s.idleDays(i) >= 90).toList();
   if (sleeping.isNotEmpty) {
     out.add(
       Note(
@@ -132,7 +132,7 @@ class ProfileTab extends StatelessWidget {
     final counts = s.wearCounts;
     final most = items.isEmpty ? null : items.reduce((a, b) => (counts[b.id] ?? 0) > (counts[a.id] ?? 0) ? b : a);
     final mostN = most == null ? 0 : (counts[most.id] ?? 0);
-    final sleeping = items.where((i) => (s.lastWorn[i.id] ?? 0) >= 90).length;
+    final sleeping = items.where((i) => s.idleDays(i) >= 90).length;
     final name = s.name;
     return Screen(
       children: [
@@ -225,7 +225,9 @@ class ProfileTab extends StatelessWidget {
                     Text('Most worn', style: T.tinyMuted.copyWith(fontWeight: FontWeight.w500)),
                     Text(most != null && mostN > 0 ? most.name : '—', style: T.d(18), maxLines: 1, overflow: TextOverflow.ellipsis),
                     Text(
-                      most != null && mostN > 0 ? '$mostN times${most.price != null ? ' · ${money(most.price! / mostN)} per wear' : ''}' : 'Log what you wear',
+                      most != null && mostN > 0
+                          ? '${plural(mostN, 'time')}${most.price != null ? ' · ${money(most.price! / mostN)} per wear' : ''}'
+                          : 'Log what you wear',
                       style: T.tinyMuted,
                     ),
                   ],
@@ -361,6 +363,13 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   final city = TextEditingController();
   late final TextEditingController temp;
+
+  @override
+  void dispose() {
+    city.dispose();
+    temp.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -663,7 +672,8 @@ class _WearHistory extends StatelessWidget {
     final month = today.substring(0, 7);
     final thisMonth = s.wears.where((w) => w.date.startsWith(month)).length;
     var streak = 0;
-    for (var d = today; perDay.containsKey(d); d = addDays(d, -1)) {
+    // a streak isn't broken until today ends without a log
+    for (var d = perDay.containsKey(today) ? today : addDays(today, -1); perDay.containsKey(d); d = addDays(d, -1)) {
       streak++;
     }
     return FCard(

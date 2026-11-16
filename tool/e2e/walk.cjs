@@ -37,7 +37,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await tap('Why this works').catch(() => {}); await shot('why'); await back();
   await tap('Planner'); await shot('planner');
   await tap('Saved'); await shot('saved');
-  await tap('New outfit').catch(() => {}); await shot('builder'); await back();
+  await tap('Build an outfit'); await shot('builder'); await back();
   await tap('Shop'); await sleep(1500); await shot('shop');
   await p.getByText(/^Shop \d piece/).first().click().catch(() => {}); await sleep(800); await shot('look');
   await p.getByRole('button', { name: /₹/ }).first().click().catch(() => {}); await shot('product');

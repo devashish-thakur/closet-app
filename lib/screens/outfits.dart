@@ -93,10 +93,20 @@ class _TodayViewState extends State<TodayView> {
     if (shownKey != null && list.isNotEmpty) {
       var at = list.indexWhere((x) => AppStore.outfitKey(x.pieces.map((p) => p.key)) == shownKey);
       if (at < 0) {
+        // only while every piece is still there, out of the wash, and the outfit was not hidden
+        final avail = {for (final p in s.available) p.key};
         final ps = s.resolve(_shownKeys);
-        if (ps.any((p) => p.category == Category.top || p.category == Category.dress)) {
+        final ok =
+            ps.length == _shownKeys.length &&
+            _shownKeys.every((k) => k.startsWith('p:') || avail.contains(k)) &&
+            !s.hiddenOutfits.contains(shownKey) &&
+            ps.any((p) => p.category == Category.top || p.category == Category.dress);
+        if (ok) {
           at = math.min(i % (list.length + 1), list.length);
           list.insert(at, scoreOutfit(ps, ctx));
+        } else {
+          shownKey = null;
+          _shownKeys = const [];
         }
       }
       if (at >= 0 && at != i % list.length) {
@@ -112,6 +122,7 @@ class _TodayViewState extends State<TodayView> {
     _shownKeys = o == null ? const [] : o.pieces.map((p) => p.key).toList();
     final isPlanned = hasPlan && i % list.length == 0;
     final todayLog = s.wearOn(todayISO());
+    final saved = o == null ? null : s.savedOutfit(o.pieces.where((p) => p.owned).map((p) => p.key));
     final wornNow = o != null && todayLog != null && o.pieces.where((p) => p.owned).every((p) => todayLog.itemIds.contains(p.key));
     final occList = {...s.occasions, ctx.occasion}.toList();
     // a shop suggestion: something not owned that goes with at least three pieces
@@ -156,7 +167,10 @@ class _TodayViewState extends State<TodayView> {
                           PopupMenuButton<String>(
                             tooltip: 'Occasion',
                             color: T.card,
-                            onSelected: (v) => s.setSetting('todayOccasion', v),
+                            onSelected: (v) {
+                              s.setSetting('todayOccasionDate', todayISO());
+                              s.setSetting('todayOccasion', v);
+                            },
                             itemBuilder: (_) => [for (final x in occList) PopupMenuItem(value: x, child: Text(x))],
                             child: Pill('${ctx.occasion}  ▾'),
                           ),
@@ -320,8 +334,13 @@ class _TodayViewState extends State<TodayView> {
                 child: Btn(
                   '',
                   kind: BtnKind.ghost,
-                  icon: I.heart,
+                  icon: saved != null ? I.heartFull : I.heart,
                   onTap: () {
+                    if (saved != null) {
+                      s.deleteOutfit(saved.id);
+                      context.toast('Removed from saved', undo: () => s.saveOutfit(saved));
+                      return;
+                    }
                     s.saveOutfit(
                       Outfit(
                         id: uid(),
@@ -387,6 +406,7 @@ class _WhyScreenState extends State<WhyScreen> {
     final s = context.store;
     final ctx = s.outfitContext;
     final pieces = s.resolve(widget.ids);
+    final saved = s.savedOutfit(pieces.map((p) => p.key));
     if (pieces.isEmpty || !pieces.any((p) => p.category == Category.top || p.category == Category.dress)) {
       return const Screen(
         children: [
@@ -509,11 +529,16 @@ class _WhyScreenState extends State<WhyScreen> {
             ),
             const SizedBox(width: 10),
             Btn(
-              'Save',
+              saved != null ? 'Saved' : 'Save',
               small: true,
               kind: BtnKind.ghost,
-              icon: I.heart,
+              icon: saved != null ? I.heartFull : I.heart,
               onTap: () {
+                if (saved != null) {
+                  s.deleteOutfit(saved.id);
+                  context.toast('Removed from saved', undo: () => s.saveOutfit(saved));
+                  return;
+                }
                 s.saveOutfit(
                   Outfit(
                     id: pieces.map((p) => p.key).join('|'),
@@ -1093,6 +1118,7 @@ class _SavedViewState extends State<SavedView> {
     final s = context.store;
     final outfits = [...s.outfits]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final cols = ['All', ...outfits.map((o) => o.collection).whereType<String>().toSet()];
+    if (!cols.contains(col)) col = 'All'; // its last outfit was removed
     final shown = col == 'All' ? outfits : outfits.where((o) => o.collection == col).toList();
     return Screen(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 100),
@@ -1188,6 +1214,12 @@ class _BuilderScreenState extends State<BuilderScreen> {
   String slot = 'top';
   final pick = <String, String?>{};
   final name = TextEditingController();
+
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {

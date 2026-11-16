@@ -118,7 +118,7 @@ class _TripScreenState extends State<TripScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'pieces make ${plural(plan.days.length, 'outfit')} — ${plan.days.map((o) => o.pieces.map((p) => p.key).join()).toSet().length} different looks',
+                    'pieces make ${plural(plan.days.length, 'outfit')} — ${plural(plan.days.map((o) => o.pieces.map((p) => p.key).join()).toSet().length, 'different look')}',
                     style: const TextStyle(color: T.onDark, fontSize: 14, height: 1.4),
                   ),
                 ),

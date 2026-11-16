@@ -124,6 +124,14 @@ class Setup extends StatefulWidget {
 class _SetupState extends State<Setup> {
   final city = TextEditingController();
   late final TextEditingController name;
+
+  @override
+  void dispose() {
+    city.dispose();
+    name.dispose();
+    super.dispose();
+  }
+
   bool busy = false;
 
   @override
