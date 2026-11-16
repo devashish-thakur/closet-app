@@ -7,6 +7,8 @@ import 'package:fitted/screens/onboarding.dart';
 import 'package:fitted/store/app_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers.dart';
+
 import 'logic_test.dart' show MemStorage;
 
 void main() {
@@ -25,17 +27,17 @@ void main() {
         await seedSample(store);
       });
       await t.pumpWidget(FittedApp(store: store));
-      await t.pumpAndSettle();
+      await settle(t);
       expect(find.text('Your whole closet, from photos you already have'), findsOneWidget);
       store.setSetting('onboarded', true);
-      await t.pumpAndSettle();
+      await settle(t);
       for (var tab = 0; tab < 4; tab++) {
         shellTab.value = tab;
-        await t.pumpAndSettle();
+        await settle(t);
         if (tab == 1) {
           for (var v = 0; v < 3; v++) {
             outfitsView.value = v;
-            await t.pumpAndSettle();
+            await settle(t);
           }
         }
       }
@@ -60,9 +62,9 @@ void main() {
         '/trip',
       ]) {
         navigatorKey.currentState!.pushNamed(r);
-        await t.pumpAndSettle();
+        await settle(t);
         navigatorKey.currentState!.pop();
-        await t.pumpAndSettle();
+        await settle(t);
       }
       await t.runAsync(store.flush);
     });

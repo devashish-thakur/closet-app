@@ -1,5 +1,6 @@
 // Everything the user owns, kept on the phone. One ChangeNotifier the whole UI listens to.
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -347,6 +348,39 @@ class AppStore extends ChangeNotifier {
     );
   }
 
+  // ------------------------------------------------------------ shop looks (background)
+  final Map<String, List<Look>> _looks = {};
+  final Map<String, List<Look>> _lastLooks = {};
+  final Set<String> _looksBusy = {};
+
+  /// Shop-a-look suggestions for these occasions. Worked out in a background isolate and
+  /// cached; returns the last result (or null) while a fresh one is being computed.
+  List<Look>? looksFor(List<String> occasions) {
+    final c = catalog;
+    if (c == null) return null;
+    final ctx = outfitContext;
+    final occ = occasions.join(',');
+    final key = '$_version|$occ|${ctx.temp.round()}|${ctx.rain > 0.5}';
+    final hit = _looks[key];
+    if (hit != null) return hit;
+    if (_looksBusy.add(key)) {
+      _looksJob(available, c.products, ctx, occasions).then(
+        (l) {
+          _looksBusy.remove(key);
+          if (_looks.length > 8) _looks.remove(_looks.keys.first);
+          _looks[key] = l;
+          _lastLooks[occ] = l;
+          notifyListeners();
+        },
+        onError: (Object e) {
+          _looksBusy.remove(key);
+          debugPrint('Looks failed: $e');
+        },
+      );
+    }
+    return _lastLooks[occ];
+  }
+
   // ------------------------------------------------------------ catalog
   Future<Catalog?> loadCatalog({bool force = false}) async {
     if (catalog != null && !force) return catalog;
@@ -427,3 +461,6 @@ class AppStore extends ChangeNotifier {
     await flush();
   }
 }
+
+Future<List<Look>> _looksJob(List<Piece> pieces, List<Product> products, OutfitContext ctx, List<String> occasions) =>
+    kIsWeb ? Future(() => buildLooks(pieces, products, ctx, occasions)) : Isolate.run(() => buildLooks(pieces, products, ctx, occasions));

@@ -192,6 +192,28 @@ void main() {
     expect(t.days.map((o) => o.pieces.map((p) => p.key).join()).toSet().length, greaterThanOrEqualTo(3));
   });
 
+  test('relateScore matches relate', () {
+    for (final a in palette) {
+      for (final b in palette) {
+        final ca = colourOf(name: a.name, hex: a.hex), cb = colourOf(name: b.name, hex: b.hex);
+        expect(relateScore(ca, cb), relate(ca, cb).score, reason: '${a.name}/${b.name}');
+      }
+    }
+  });
+
+  test('quickScore equals scoreOutfit', () {
+    final ps = [
+      itemPiece(item('t', Category.top, 'Red', occ: ['Office']), 3),
+      itemPiece(item('b', Category.bottom, 'Navy'), 12),
+      itemPiece(item('s', Category.shoes, 'White')),
+      itemPiece(item('o', Category.outer, 'Camel', warmth: 2), 40),
+    ];
+    for (final c in [ctx, ctx.copyWith(temp: 9), const OutfitContext(temp: 16, rain: 0.8, occasion: 'Weekend', votes: {'accent': 2})]) {
+      expect(quickScore(ps, c), closeTo(scoreOutfit(ps, c).score, 1e-9));
+      expect(quickScore(ps.sublist(0, 2), c), closeTo(scoreOutfit(ps.sublist(0, 2), c).score, 1e-9));
+    }
+  });
+
   test('dates', () {
     expect(addDays('2026-02-28', 1), '2026-03-01');
     expect(daysBetween('2026-11-10', '2026-11-16'), 6);

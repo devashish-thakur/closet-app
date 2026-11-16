@@ -204,7 +204,10 @@ class BlobImage extends StatefulWidget {
   final String blobKey;
   final BoxFit fit;
   final double? width, height;
-  const BlobImage(this.blobKey, {super.key, this.fit = BoxFit.contain, this.width, this.height});
+
+  /// Decode at about this many logical pixels wide (saves memory for thumbnails).
+  final double? decodeWidth;
+  const BlobImage(this.blobKey, {super.key, this.fit = BoxFit.contain, this.width, this.height, this.decodeWidth});
   @override
   State<BlobImage> createState() => _BlobImageState();
 }
@@ -243,6 +246,7 @@ class _BlobImageState extends State<BlobImage> {
       height: widget.height,
       gaplessPlayback: true,
       filterQuality: FilterQuality.medium,
+      cacheWidth: widget.decodeWidth == null ? null : (widget.decodeWidth! * MediaQuery.devicePixelRatioOf(context)).round(),
       frameBuilder: (context, child, frame, sync) =>
           sync ? child : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 260), curve: Curves.easeOut, child: child),
     );
@@ -259,7 +263,7 @@ class ItemArt extends StatelessWidget {
     if (item.image != null) {
       return ConstrainedBox(
         constraints: BoxConstraints(maxWidth: size, maxHeight: size * 1.15),
-        child: BlobImage(item.image!),
+        child: BlobImage(item.image!, decodeWidth: size),
       );
     }
     return Silhouette(style: item.style, category: item.category, hex: item.colours.isNotEmpty ? item.colours.first.hex : '#8c8f96', size: size);
@@ -1071,5 +1075,21 @@ class Grid2 extends StatelessWidget {
     return Column(children: rows);
   }
 }
+
+/// Rows of a two-column grid as separate list children, so long lists build only what is on screen.
+List<Widget> grid2Rows(List<Widget> children, {double gap = 12, double rowGap = 16}) => [
+  for (var i = 0; i < children.length; i += 2)
+    Padding(
+      padding: EdgeInsets.only(top: i == 0 ? 0 : rowGap),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: children[i]),
+          SizedBox(width: gap),
+          Expanded(child: i + 1 < children.length ? children[i + 1] : const SizedBox()),
+        ],
+      ),
+    ),
+];
 
 String plural(int n, String one, [String? many]) => '$n ${n == 1 ? one : (many ?? '${one}s')}';

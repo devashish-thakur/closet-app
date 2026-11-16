@@ -135,6 +135,68 @@ class Relate {
   const Relate(this.relation, this.score, this.contrast, this.text);
 }
 
+/// [relate] without building the sentence (hot loops).
+(Relation, double) relateFast(Colour a, Colour b) {
+  if (a.name == b.name) return (Relation.tonal, a.neutral ? 0.78 : 0.72);
+  if (a.neutral && b.neutral) {
+    final contrast = math.min(1.0, (a.lab[0] - b.lab[0]).abs() / 70);
+    return (Relation.neutral, contrast < 0.3 ? 0.86 : (contrast > 0.6 ? 0.88 : 0.9));
+  }
+  if (a.neutral != b.neutral) return (Relation.accent, 0.95);
+  var d = (_hue(a) - _hue(b)).abs();
+  if (d > 180) d = 360 - d;
+  if (_chroma(a) < 12 || _chroma(b) < 12 || d < 40) return (Relation.analogous, 0.8);
+  return d > 150 ? (Relation.complementary, 0.7) : (Relation.clash, 0.25);
+}
+
+double relateScore(Colour a, Colour b) => relateFast(a, b).$2;
+
+/// The number [scoreOutfit] gives, without the reasons (for comparing many candidates).
+double quickScore(List<Piece> pieces, OutfitContext ctx) {
+  Piece? base, bottom, outer, shoes;
+  for (final p in pieces) {
+    switch (p.category) {
+      case Category.top || Category.dress:
+        base ??= p;
+      case Category.bottom:
+        bottom ??= p;
+      case Category.outer:
+        outer ??= p;
+      case Category.shoes:
+        shoes ??= p;
+      case Category.accessory:
+        break;
+    }
+  }
+  final b = base!;
+  final (rel, mainScore) = bottom != null ? relateFast(b.colour, bottom.colour) : (b.colour.neutral ? Relation.neutral : Relation.accent, 0.85);
+  var colourScore = mainScore;
+  if (shoes != null) {
+    final s1 = relateScore(shoes.colour, b.colour), s2 = bottom != null ? relateScore(shoes.colour, bottom.colour) : s1;
+    colourScore = 0.8 * colourScore + 0.2 * math.min(s1, s2);
+  }
+  if (outer != null) colourScore = 0.85 * colourScore + 0.15 * relateScore(outer.colour, b.colour);
+  colourScore = (colourScore + 0.04 * (ctx.votes[rel.name] ?? 0).clamp(-3, 3)).clamp(0.0, 1.0);
+  final need = neededWarmth(ctx.temp);
+  final have = math.max(b.warmth, bottom != null ? 1 : 0) + (outer?.warmth ?? 0);
+  final weatherScore = math.max(0.0, 1 - 0.35 * (have - need).abs());
+  var occSum = 0.0, occN = 0;
+  var rotSum = 0.0, rotN = 0;
+  for (final p in pieces) {
+    if (p.category != Category.shoes) {
+      occSum += p.occasions.isEmpty ? 0.6 : (p.occasions.contains(ctx.occasion) ? 1.0 : 0.2);
+      occN++;
+    }
+    if (p.owned && p.lastWorn != null) {
+      rotSum += math.min(1.0, p.lastWorn! / 7);
+      rotN++;
+    }
+  }
+  final occScore = occN == 0 ? 0.6 : occSum / occN;
+  final rotScore = rotN == 0 ? 0.7 : math.min(1.0, rotSum / rotN);
+  return 0.45 * colourScore + 0.25 * weatherScore + 0.15 * occScore + 0.15 * rotScore;
+}
+
 Relate relate(Colour a, Colour b) {
   final contrast = math.min(1.0, (a.lab[0] - b.lab[0]).abs() / 70);
   final A = a.name, B = _lower(b.name);
@@ -272,7 +334,7 @@ List<ScoredOutfit> generate(List<Piece> pieces, OutfitContext ctx, [int limit = 
   final pairs = <(List<Piece>, double)>[];
   for (final t in tops) {
     for (final b in bottoms) {
-      pairs.add(([t, b], relate(t.colour, b.colour).score + 0.1 * ((t.lastWorn ?? 30) + (b.lastWorn ?? 30)).clamp(0, 20) / 20));
+      pairs.add(([t, b], relateScore(t.colour, b.colour) + 0.1 * ((t.lastWorn ?? 30) + (b.lastWorn ?? 30)).clamp(0, 20) / 20));
     }
   }
   pairs.sort((a, b) => b.$2.compareTo(a.$2));
@@ -280,14 +342,22 @@ List<ScoredOutfit> generate(List<Piece> pieces, OutfitContext ctx, [int limit = 
     for (final p in pairs.take(600)) p.$1,
     for (final d in dresses) [d],
   ];
-  final out = <ScoredOutfit>[];
+  final out = <(List<Piece>, double)>[];
   for (final combo in bases) {
     var set = List<Piece>.from(combo);
     if (shoes.isNotEmpty) {
+      // only the few shoes whose colours suit the pair get a full score
+      final cands = shoes.length <= 3
+          ? shoes
+          : ([...shoes]..sort((x, y) {
+                  double q(Piece p) => math.min(relateScore(p.colour, combo.first.colour), combo.length > 1 ? relateScore(p.colour, combo[1].colour) : 1);
+                  return q(y).compareTo(q(x));
+                }))
+                .take(3);
       var best = shoes.first;
       var bs = -1.0;
-      for (final s in shoes) {
-        final v = scoreOutfit([...combo, s], ctx).score;
+      for (final s in cands) {
+        final v = quickScore([...combo, s], ctx);
         if (v > bs) {
           bs = v;
           best = s;
@@ -297,9 +367,9 @@ List<ScoredOutfit> generate(List<Piece> pieces, OutfitContext ctx, [int limit = 
     }
     if (need > 1 && outers.isNotEmpty) {
       Piece? best;
-      var bs = scoreOutfit(set, ctx).score;
+      var bs = quickScore(set, ctx);
       for (final o in outers) {
-        final v = scoreOutfit([...set, o], ctx).score;
+        final v = quickScore([...set, o], ctx);
         if (v > bs) {
           bs = v;
           best = o;
@@ -307,17 +377,17 @@ List<ScoredOutfit> generate(List<Piece> pieces, OutfitContext ctx, [int limit = 
       }
       if (best != null) set = [...set, best];
     }
-    out.add(scoreOutfit(set, ctx));
+    out.add((set, quickScore(set, ctx)));
   }
-  out.sort((a, b) => b.score.compareTo(a.score));
-  // diversity: do not show the same top three times in a row
+  out.sort((a, b) => b.$2.compareTo(a.$2));
+  // diversity: do not show the same top three times in a row; only the picks get their reasons
   final picked = <ScoredOutfit>[];
   final used = <String, int>{};
-  for (final o in out) {
-    final k = o.pieces.first.key;
+  for (final (set, _) in out) {
+    final k = set.first.key;
     if ((used[k] ?? 0) >= 2 && picked.length < limit / 2) continue;
     used[k] = (used[k] ?? 0) + 1;
-    picked.add(o);
+    picked.add(scoreOutfit(set, ctx));
     if (picked.length >= limit) break;
   }
   return picked;
@@ -336,7 +406,7 @@ List<Category> _partners(Category c) => switch (c) {
 int fitsCount(Product p, List<Piece> closet) {
   final pc = productPiece(p);
   final cats = _partners(p.category);
-  return closet.where((q) => cats.contains(q.category) && relate(pc.colour, q.colour).score >= 0.75).length;
+  return closet.where((q) => cats.contains(q.category) && relateScore(pc.colour, q.colour) >= 0.75).length;
 }
 
 class Look {

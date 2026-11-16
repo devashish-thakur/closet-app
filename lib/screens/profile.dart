@@ -83,7 +83,7 @@ List<Note> notificationsFor(AppStore s) {
     );
   }
   if (c != null && s.pieces.length >= 2) {
-    final looks = buildLooks(s.pieces, c.products, s.outfitContext, s.occasions.take(1).toList());
+    final looks = s.looksFor(s.occasions.take(1).toList()) ?? const <Look>[];
     if (looks.isNotEmpty) {
       final l = looks.first;
       out.add(

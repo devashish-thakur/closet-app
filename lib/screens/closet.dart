@@ -216,22 +216,20 @@ class _ClosetTabState extends State<ClosetTab> {
             action: Btn('Choose photos', onTap: () => context.go('/import')),
           )
         else
-          Grid2(
-            children: [
-              for (final (k, it) in shown.indexed)
-                FadeIn(
-                  key: ValueKey('${it.id}-$cat-$sort'),
-                  index: k,
-                  child: ItemTile(
-                    item: it,
-                    meta: wornText(counts[it.id] ?? 0, last[it.id]),
-                    tag: it.arriving
-                        ? ('Arriving', Tone.accent)
-                        : (it.inWash ? ('In the wash', Tone.grey) : ((last[it.id] ?? 0) >= 60 ? ('Rediscover', Tone.warn) : null)),
-                  ),
+          ...grid2Rows(rowGap: 0, [
+            for (final (k, it) in shown.indexed)
+              FadeIn(
+                key: ValueKey('${it.id}-$cat-$sort'),
+                index: k,
+                child: ItemTile(
+                  item: it,
+                  meta: wornText(counts[it.id] ?? 0, last[it.id]),
+                  tag: it.arriving
+                      ? ('Arriving', Tone.accent)
+                      : (it.inWash ? ('In the wash', Tone.grey) : ((last[it.id] ?? 0) >= 60 ? ('Rediscover', Tone.warn) : null)),
                 ),
-            ],
-          ),
+              ),
+          ]),
       ],
     );
   }
@@ -346,9 +344,7 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ),
         Text(plural(results.length, 'item'), style: T.smallMuted),
-        Grid2(
-          children: [for (final it in results) ItemTile(item: it, meta: wornText(counts[it.id] ?? 0, last[it.id]))],
-        ),
+        ...grid2Rows(rowGap: 0, [for (final it in results) ItemTile(item: it, meta: wornText(counts[it.id] ?? 0, last[it.id]))]),
       ],
     );
   }

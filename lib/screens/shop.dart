@@ -85,10 +85,12 @@ class _DiscoverTabState extends State<DiscoverTab> {
     final key = '${s.version}|$occ|${ctx.temp.round()}|${c != null}';
     if (c != null && key != cacheKey) {
       cacheKey = key;
-      looks = buildLooks(s.available, c.products, ctx, occ == 'For you' ? s.occasions : [occ]);
       picks = c.products.map((p) => (p, fitsCount(p, s.pieces))).toList()..sort((a, b) => b.$2 - a.$2);
       picks = picks.take(8).toList();
     }
+    final fresh = c == null ? null : s.looksFor(occ == 'For you' ? s.occasions : [occ]);
+    looks = fresh ?? const [];
+    final loadingLooks = c != null && fresh == null;
     final chips = {'For you', ...s.occasions, 'Evenings out', 'Travel'}.toList();
     final feature = looks.isNotEmpty ? looks.first : null;
     return Screen(
@@ -104,6 +106,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
         ),
         if (s.catalogError.isNotEmpty) Banner2(s.catalogError, tone: Tone.warn),
         if (c == null && s.catalogError.isEmpty) const Text('Loading the shop…', style: T.smallMuted),
+        if (loadingLooks) const Shimmer(height: 300, radius: 22),
         if (feature != null)
           FCard(
             padding: EdgeInsets.zero,

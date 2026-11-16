@@ -1,0 +1,37 @@
+import 'dart:ui' show Size;
+
+import 'package:fitted/engine/colors.dart';
+import 'package:fitted/logic/outfits.dart';
+import 'package:fitted/main.dart';
+import 'package:fitted/models.dart';
+import 'package:fitted/screens/closet.dart';
+import 'package:fitted/store/app_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'logic_test.dart' show MemStorage;
+
+void main() {
+  testWidgets('a 300-piece closet builds only the tiles on screen', (t) async {
+    t.view.physicalSize = const Size(390, 844) * 3;
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final s = AppStore(storage: MemStorage());
+    await t.runAsync(s.load);
+    s.setSetting('onboarded', true);
+    s.putItems([
+      for (var i = 0; i < 300; i++)
+        Item(
+          id: 'i$i',
+          createdAt: i,
+          name: 'Piece $i',
+          category: Category.values[i % 5],
+          colours: [colourInfoOf(colourOf(name: palette[i % palette.length].name, hex: palette[i % palette.length].hex))],
+        ),
+    ]);
+    await t.pumpWidget(FittedApp(store: s));
+    await t.pumpAndSettle();
+    final built = find.byType(ItemTile, skipOffstage: false).evaluate().length;
+    expect(built, lessThan(40));
+    await t.runAsync(s.flush);
+  });
+}
