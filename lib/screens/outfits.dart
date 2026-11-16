@@ -103,12 +103,7 @@ class _TodayViewState extends State<TodayView> {
       children: [
         widget.header,
         if (o == null)
-          EmptyState(
-            icon: I.layers,
-            title: 'Not enough clothes yet',
-            text: 'Add at least one top and one bottom, or a dress, and outfits appear here.',
-            action: Btn('Add clothes', onTap: () => context.go('/import')),
-          )
+          _MissingPieces(s: s)
         else ...[
           FCard(
             radius: 26,
@@ -1197,6 +1192,51 @@ class _BuilderScreenState extends State<BuilderScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Why there is no outfit yet, and the quickest way to get one.
+class _MissingPieces extends StatelessWidget {
+  final AppStore s;
+  const _MissingPieces({required this.s});
+  @override
+  Widget build(BuildContext context) {
+    final all = s.pieces, free = s.available;
+    bool has(List<Piece> ps, Category c) => ps.any((p) => p.category == c);
+    String title, text;
+    var shop = false;
+    if (all.isEmpty) {
+      title = 'Your outfits start with your clothes';
+      text = 'Add a few outfit photos — every piece is cut out and outfits appear here.';
+    } else if (free.length < all.length && (has(all, Category.dress) || (has(all, Category.top) && has(all, Category.bottom)))) {
+      title = 'Everything is in the wash';
+      text = 'Mark pieces as back from the wash on their page and outfits come back.';
+    } else if (has(all, Category.top) && !has(all, Category.bottom)) {
+      title = 'Add a bottom to unlock outfits';
+      text = 'You have ${plural(all.where((p) => p.category == Category.top).length, 'top')}. One pair of trousers, jeans or a skirt makes them into outfits.';
+      shop = true;
+    } else if (has(all, Category.bottom) && !has(all, Category.top)) {
+      title = 'Add a top to unlock outfits';
+      text = 'You have ${plural(all.where((p) => p.category == Category.bottom).length, 'bottom')}. One top makes them into outfits.';
+      shop = true;
+    } else {
+      title = 'Not enough clothes yet';
+      text = 'Add at least one top and one bottom, or a dress, and outfits appear here.';
+    }
+    return EmptyState(
+      icon: I.layers,
+      title: title,
+      text: text,
+      action: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        alignment: WrapAlignment.center,
+        children: [
+          Btn('Add clothes', onTap: () => context.go('/import')),
+          if (shop) Btn('See what goes with them', kind: BtnKind.ghost, onTap: () => openTab(context, 2)),
+        ],
+      ),
     );
   }
 }
