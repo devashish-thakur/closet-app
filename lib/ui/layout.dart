@@ -27,7 +27,7 @@ class Screen extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.dark,
+    value: T.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
     child: Scaffold(
       backgroundColor: bg ?? T.bg,
       floatingActionButton: fab == null

@@ -49,7 +49,7 @@ extension StoreX on BuildContext {
       SnackBar(
         content: Text(msg),
         duration: Duration(milliseconds: undo != null ? 5000 : 2600),
-        margin: const EdgeInsets.fromLTRB(20, 0, 20, 96),
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         action: undo == null ? null : SnackBarAction(label: 'Undo', textColor: const Color(0xFFB9AEFF), onPressed: undo),
       ),
     );
