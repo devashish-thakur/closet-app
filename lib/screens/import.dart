@@ -323,7 +323,10 @@ Future<List<Uint8List>> _pick(BuildContext context, {bool camera = false}) async
 class ImportPhotos extends StatefulWidget {
   /// Photos to start with (e.g. shared into the app); the picker adds more.
   final List<Uint8List> initial;
-  const ImportPhotos({super.key, this.initial = const []});
+
+  /// Open the photo picker straight away (coming from onboarding).
+  final bool autoPick;
+  const ImportPhotos({super.key, this.initial = const [], this.autoPick = false});
   @override
   State<ImportPhotos> createState() => _ImportPhotosState();
 }
@@ -337,6 +340,7 @@ class _ImportPhotosState extends State<ImportPhotos> {
     q.addListener(() => setState(() {}));
     if (widget.initial.isNotEmpty) q.add(widget.initial);
     _warm();
+    if (widget.autoPick) WidgetsBinding.instance.addPostFrameCallback((_) => _add());
   }
 
   @override

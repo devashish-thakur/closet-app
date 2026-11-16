@@ -98,7 +98,7 @@ Route<dynamic>? onRoute(RouteSettings settings) {
       case 'search':
         page = const SearchScreen();
       case 'import':
-        page = const ImportPhotos();
+        page = ImportPhotos(autoPick: q['pick'] == '1');
       case 'scan':
         page = const ScanScreen();
       case 'item':

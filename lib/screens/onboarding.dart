@@ -136,7 +136,7 @@ class _SetupState extends State<Setup> {
       return;
     }
     goHome(context);
-    navigatorKey.currentState!.pushNamed(widget.next == 'scan' ? '/scan' : '/import');
+    navigatorKey.currentState!.pushNamed(widget.next == 'scan' ? '/scan' : '/import?pick=1');
   }
 
   Future<void> _locate() async {

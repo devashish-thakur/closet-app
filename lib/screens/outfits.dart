@@ -119,7 +119,13 @@ class _TodayViewState extends State<TodayView> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           if (isPlanned) const Pill('Planned', tone: Tone.accent),
-                          Pill('${_wd[DateTime.now().weekday - 1]} · ${ctx.temp.round()}°${s.weather?.live == true ? '' : ' (set in Settings)'}'),
+                          GestureDetector(
+                            onTap: s.weather?.live == true ? null : () => context.go('/settings'),
+                            child: Pill(
+                              '${_wd[DateTime.now().weekday - 1]} · ${ctx.temp.round()}°${s.weather?.live == true ? (s.weather!.place.isNotEmpty ? ' · ${s.weather!.place}' : '') : ' (set in Settings)'}',
+                              icon: (s.weather?.rain ?? 0) > 0.5 ? Icons.umbrella_outlined : null,
+                            ),
+                          ),
                           PopupMenuButton<String>(
                             tooltip: 'Occasion',
                             color: T.card,
