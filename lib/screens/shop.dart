@@ -85,7 +85,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
     final key = '${s.version}|$occ|${ctx.temp.round()}|${c != null}';
     if (c != null && key != cacheKey) {
       cacheKey = key;
-      looks = buildLooks(s.pieces, c.products, ctx, occ == 'For you' ? s.occasions : [occ]);
+      looks = buildLooks(s.available, c.products, ctx, occ == 'For you' ? s.occasions : [occ]);
       picks = c.products.map((p) => (p, fitsCount(p, s.pieces))).toList()..sort((a, b) => b.$2 - a.$2);
       picks = picks.take(8).toList();
     }

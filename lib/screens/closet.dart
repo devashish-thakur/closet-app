@@ -225,7 +225,9 @@ class _ClosetTabState extends State<ClosetTab> {
                   child: ItemTile(
                     item: it,
                     meta: wornText(counts[it.id] ?? 0, last[it.id]),
-                    tag: it.arriving ? ('Arriving', Tone.accent) : ((last[it.id] ?? 0) >= 60 ? ('Rediscover', Tone.warn) : null),
+                    tag: it.arriving
+                        ? ('Arriving', Tone.accent)
+                        : (it.inWash ? ('In the wash', Tone.grey) : ((last[it.id] ?? 0) >= 60 ? ('Rediscover', Tone.warn) : null)),
                   ),
                 ),
             ],

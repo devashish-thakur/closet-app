@@ -69,7 +69,7 @@ class _TodayViewState extends State<TodayView> {
     final ctx = s.outfitContext;
     final key = '${s.version}|${ctx.temp}|${ctx.rain}|${ctx.occasion}';
     if (key != cacheKey) {
-      outfits = generate(s.pieces, ctx);
+      outfits = generate(s.available, ctx);
       cacheKey = key;
     }
     if (lastOcc != ctx.occasion) {
@@ -458,6 +458,42 @@ class _WhyScreenState extends State<WhyScreen> {
             ),
           ),
         ),
+        Row(
+          children: [
+            Expanded(
+              child: Btn(
+                (s.wearOn(todayISO())?.itemIds.toSet().containsAll(pieces.where((p) => p.owned).map((p) => p.key)) ?? false) ? 'Worn today' : 'Wear today',
+                small: true,
+                block: true,
+                onTap: () {
+                  final ids = pieces.where((p) => p.owned).map((p) => p.key).toList();
+                  s.logWear(ids);
+                  context.toast('Logged as today’s outfit', undo: () => s.unlogWear(ids));
+                },
+              ),
+            ),
+            const SizedBox(width: 10),
+            Btn(
+              'Save',
+              small: true,
+              kind: BtnKind.ghost,
+              icon: I.heart,
+              onTap: () {
+                s.saveOutfit(
+                  Outfit(
+                    id: pieces.map((p) => p.key).join('|'),
+                    name: pieces.where((p) => p.category != Category.shoes).map((p) => p.colour.name.toLowerCase()).join(' & '),
+                    itemIds: pieces.map((p) => p.key).toList(),
+                    createdAt: DateTime.now().millisecondsSinceEpoch,
+                    collection: ctx.occasion,
+                    source: 'auto',
+                  ),
+                );
+                context.toast('Saved to your outfits');
+              },
+            ),
+          ],
+        ),
         _ScoreCard(o: o, ctx: ctx),
         FCard(
           child: Column(
@@ -832,7 +868,7 @@ class _PlannerViewState extends State<PlannerView> {
       (c) => StatefulBuilder(
         builder: (c, set) {
           final ctx = s.outfitContext.copyWith(occasion: occ, temp: t, rain: s.weather?.dayOf(d)?.rain ?? 0);
-          final options = generate(s.pieces, ctx, 6);
+          final options = generate(s.available, ctx, 6);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

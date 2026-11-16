@@ -260,6 +260,16 @@ class AppStore extends ChangeNotifier {
         .toList();
   }
 
+  /// Pieces that can be suggested today (not in the wash).
+  List<Piece> get available => pieces.where((p) => p.item?.inWash != true).toList();
+
+  void setInWash(String id, bool v) {
+    final it = item(id);
+    if (it == null) return;
+    it.inWash = v;
+    _changed();
+  }
+
   /// Item ids and catalog products ('p:' + id) to pieces.
   List<Piece> resolve(List<String> keys) {
     final out = <Piece>[];

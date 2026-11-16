@@ -153,6 +153,17 @@ void main() {
     expect(similarItem([a], Category.top, ['Red']), isNull);
   });
 
+  test('pieces in the wash are left out of picks but stay in the closet', () async {
+    final s = AppStore(storage: MemStorage());
+    await s.load();
+    s.putItems([item('t', Category.top, 'White'), item('b', Category.bottom, 'Navy'), item('b2', Category.bottom, 'Beige')]);
+    s.setInWash('b', true);
+    expect(s.available.map((p) => p.key), isNot(contains('b')));
+    expect(s.pieces.map((p) => p.key), contains('b'));
+    expect(generate(s.available, ctx).every((o) => o.pieces.every((p) => p.key != 'b')), isTrue);
+    expect(Item.fromJson(s.item('b')!.toJson()).inWash, isTrue);
+  });
+
   test('dates', () {
     expect(addDays('2026-02-28', 1), '2026-03-01');
     expect(daysBetween('2026-11-10', '2026-11-16'), 6);

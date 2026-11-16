@@ -107,6 +107,10 @@ class ItemDetail extends StatelessWidget {
                       onSelected: (v) async {
                         if (v == 'edit') context.go('/item/${item.id}/edit');
                         if (v == 'photo') await addPhotoToItem(context, item);
+                        if (v == 'wash') {
+                          s.setInWash(item.id, !item.inWash);
+                          if (context.mounted) context.toast(item.inWash ? 'In the wash — left out of outfit picks' : 'Back in rotation');
+                        }
                         if (v == 'delete') {
                           final gone = s.deleteItem(item.id);
                           if (!context.mounted) return;
@@ -114,16 +118,26 @@ class ItemDetail extends StatelessWidget {
                           Navigator.pop(context);
                         }
                       },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
                           value: 'edit',
                           child: Row(children: [Icon(I.edit), SizedBox(width: 12), Text('Edit details')]),
                         ),
                         PopupMenuItem(
+                          value: 'wash',
+                          child: Row(
+                            children: [
+                              const Icon(Icons.local_laundry_service_outlined),
+                              const SizedBox(width: 12),
+                              Text(item.inWash ? 'Back from the wash' : 'In the wash'),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem(
                           value: 'photo',
                           child: Row(children: [Icon(I.camera), SizedBox(width: 12), Text('New photo')]),
                         ),
-                        PopupMenuItem(
+                        const PopupMenuItem(
                           value: 'delete',
                           child: Row(
                             children: [
@@ -142,6 +156,8 @@ class ItemDetail extends StatelessWidget {
                 ),
               ),
               if (item.arriving) const Positioned(left: 20, bottom: 40, child: Pill('Arriving — add a photo when it comes', tone: Tone.accent)),
+              if (item.inWash && !item.arriving)
+                const Positioned(left: 20, bottom: 40, child: Pill('In the wash — left out of outfit picks', icon: Icons.local_laundry_service_outlined)),
             ],
           ),
           Transform.translate(
