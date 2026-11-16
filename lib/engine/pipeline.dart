@@ -377,6 +377,7 @@ List<Garment> _dropPartial(List<Garment> gs, int w, int h, List<String> skipped)
       skipped.add('${g.label}: partial garment cut off by the frame');
       return false;
     }
+    if (contact > 0.25 * extent) g.notes.add('partly outside the photo');
     return true;
   }).toList();
 }

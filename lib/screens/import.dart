@@ -97,7 +97,11 @@ class CutoutQueue extends ChangeNotifier {
         for (var n = 0; n < r.garments.length; n++) {
           final g = r.garments[n];
           final cat = _labelToCat[g.label] ?? Category.top;
-          found.add(Found('$i-$n', g, cat, _defaultName(cat, g.colours.isNotEmpty ? g.colours.first.name : null)));
+          // pieces cut off by the photo's edge start unticked: usually only part of them shows
+          found.add(
+            Found('$i-$n', g, cat, _defaultName(cat, g.colours.isNotEmpty ? g.colours.first.name : null))
+              ..include = !g.notes.contains('partly outside the photo'),
+          );
         }
       } catch (e) {
         job.status = 'error';
@@ -152,7 +156,7 @@ class FoundCard extends StatelessWidget {
   const FoundCard({super.key, required this.f, required this.onChanged});
   @override
   Widget build(BuildContext context) {
-    final note = f.g.notes.where((n) => RegExp('reconstructed|released|trimmed').hasMatch(n)).firstOrNull;
+    final note = f.g.notes.where((n) => RegExp('reconstructed|released|trimmed|outside the photo').hasMatch(n)).firstOrNull;
     final twin = similarItem(context.store.items, f.category, f.g.colours.map((c) => c.name).toList());
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 150),
