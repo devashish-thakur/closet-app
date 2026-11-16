@@ -65,6 +65,7 @@ dev_dependencies:
 flutter:
   assets:
     - assets/catalog.json
+    - assets/icon.png
     - assets/models/
   fonts:
     - family: Inter

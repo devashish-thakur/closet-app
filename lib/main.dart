@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +18,8 @@ import 'ui/widgets.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent));
+  // In release builds a broken screen shows a calm card instead of a grey box.
+  if (kReleaseMode) ErrorWidget.builder = (details) => const _ScreenError();
   final store = AppStore()..load();
   runApp(FittedApp(store: store));
 }
@@ -74,7 +77,7 @@ class _Root extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.store;
-    if (!s.loaded) return const Scaffold(backgroundColor: T.bg);
+    if (!s.loaded) return const _Splash();
     return s.onboarded ? const HomeShell() : const Welcome();
   }
 }
@@ -209,4 +212,38 @@ class _TabBar extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Splash extends StatelessWidget {
+  const _Splash();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: T.accent,
+    body: Center(child: Image.asset('assets/icon.png', width: 96, height: 96)),
+  );
+}
+
+class _ScreenError extends StatelessWidget {
+  const _ScreenError();
+  @override
+  Widget build(BuildContext context) => Material(
+    color: T.bg,
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.sentiment_dissatisfied_outlined, size: 40, color: T.muted),
+            const SizedBox(height: 12),
+            const Text('Something went wrong on this screen', textAlign: TextAlign.center, style: T.h3),
+            const SizedBox(height: 6),
+            const Text('Your closet is safe. Go back and try again.', textAlign: TextAlign.center, style: T.smallMuted),
+            const SizedBox(height: 16),
+            Btn('Go back', onTap: () => navigatorKey.currentState?.maybePop()),
+          ],
+        ),
+      ),
+    ),
+  );
 }
