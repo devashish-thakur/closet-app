@@ -1013,6 +1013,19 @@ class _PlannerViewState extends State<PlannerView> {
                 ),
                 const SizedBox(height: 10),
               ],
+              if (s.plans.containsKey(d) && d == todayISO()) ...[
+                Btn(
+                  'Wear today’s plan',
+                  block: true,
+                  onTap: () {
+                    final ids = s.plans[d]!.itemIds.where((k) => !k.startsWith('p:')).toList();
+                    s.logWear(ids);
+                    Navigator.pop(c);
+                    context.toast('Logged as today’s outfit', undo: () => s.unlogWear(ids));
+                  },
+                ),
+                const SizedBox(height: 10),
+              ],
               if (s.plans.containsKey(d))
                 Btn(
                   'Clear this day',
