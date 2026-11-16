@@ -68,7 +68,7 @@ class ItemDetail extends StatelessWidget {
               },
             ),
           ),
-          Btn('Plan', kind: BtnKind.ghost, onTap: () => openTab(context, 1, view: 1)),
+          Btn('Plan', kind: BtnKind.ghost, onTap: () => _planWith(context, s, item)),
         ],
       ),
       body: ListView(
@@ -820,4 +820,76 @@ String _shortDate(String iso) {
   if (iso == addDays(today, -1)) return 'Yesterday';
   final d = parseISO(iso);
   return '${d.day} ${_months[d.month - 1]}';
+}
+
+const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/// Plan an outfit with this piece: pick a day, then one of the outfits built around it.
+void _planWith(BuildContext context, AppStore s, Item item) {
+  final today = todayISO();
+  var day = addDays(today, 1);
+  showFSheet(
+    context,
+    (c) => StatefulBuilder(
+      builder: (c, set) {
+        final base = s.outfitContext;
+        final ctx = base.copyWith(temp: s.weather?.dayOf(day)?.max ?? base.temp, rain: s.weather?.dayOf(day)?.rain ?? 0);
+        final pool = [...s.available.where((p) => p.key != item.id), ...s.pieces.where((p) => p.key == item.id)];
+        final options = generate(pool, ctx, 60).where((o) => o.pieces.any((p) => p.key == item.id)).take(4).toList();
+        String label(String d) => d == today ? 'Today' : (d == addDays(today, 1) ? 'Tomorrow' : _days[parseISO(d).weekday - 1]);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Plan the ${item.name.toLowerCase()}', style: T.h2),
+            const SizedBox(height: 12),
+            HScroll(
+              children: [
+                for (var k = 0; k < 7; k++)
+                  FChip(
+                    label(addDays(today, k)),
+                    count: s.plans.containsKey(addDays(today, k)) ? '•' : null,
+                    on: day == addDays(today, k),
+                    onTap: () => set(() => day = addDays(today, k)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (options.isEmpty) const Text('Add a few more clothes to build outfits with it.', style: T.smallMuted),
+            for (final o in options) ...[
+              FCard(
+                border: Border.all(color: T.line),
+                onTap: () {
+                  s.setPlan(Plan(day, o.pieces.map((p) => p.key).toList(), ctx.occasion));
+                  Navigator.pop(c);
+                  context.toast('Planned for ${label(day).toLowerCase()}');
+                },
+                child: Row(
+                  children: [
+                    SizedBox(width: 110, child: Collage(pieces: o.pieces, height: 92)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            o.pieces.map((p) => p.name).join(' · '),
+                            style: T.small.copyWith(fontWeight: FontWeight.w700),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(o.reasons.first.text, style: T.tinyMuted, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ],
+        );
+      },
+    ),
+  );
 }

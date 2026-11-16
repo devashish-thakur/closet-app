@@ -235,4 +235,18 @@ void main() {
     expect(fresh.pendingPurchase, isNull);
     await t.runAsync(fresh.flush);
   });
+
+  testWidgets('item: plan it for a day with an outfit built around it', (t) async {
+    final s = await _app(t);
+    final jeans = s.items.firstWhere((i) => i.name.contains('jeans'));
+    navigatorKey.currentState!.pushNamed('/item/${jeans.id}');
+    await settle(t);
+    await t.tap(find.text('Plan'));
+    await settle(t);
+    await t.tap(find.byType(Collage).last);
+    await settle(t);
+    final tomorrow = addDays(todayISO(), 1);
+    expect(s.plans[tomorrow]?.itemIds, contains(jeans.id));
+    await t.runAsync(s.flush);
+  });
 }
