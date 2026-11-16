@@ -160,28 +160,77 @@ Float32List depthInside(Mask m, int w, int h) {
 
 Mask copyMask(Mask m) => Uint8List.fromList(m);
 
+/// Bounding box [x0, y0, x1, y1] (inclusive) of the set pixels, or null when empty.
+List<int>? maskBox(Mask m, int w, int h) {
+  var x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (var y = 0; y < h; y++) {
+    final row = y * w;
+    var lo = -1, hi = -1;
+    for (var x = 0; x < w; x++) {
+      if (m[row + x] != 0) {
+        if (lo < 0) lo = x;
+        hi = x;
+      }
+    }
+    if (lo < 0) continue;
+    if (y < y0) y0 = y;
+    y1 = y;
+    if (lo < x0) x0 = lo;
+    if (hi > x1) x1 = hi;
+  }
+  return x1 < 0 ? null : [x0, y0, x1, y1];
+}
+
+Uint8List _crop(Mask m, int w, int cx0, int cy0, int cw, int ch) {
+  final o = Uint8List(cw * ch);
+  for (var y = 0; y < ch; y++) {
+    o.setRange(y * cw, (y + 1) * cw, m, (y + cy0) * w + cx0);
+  }
+  return o;
+}
+
+/// Grow a mask by a disc of radius r. Works on the mask's bounding box plus r only: the result
+/// is identical to a whole-image distance transform, at a fraction of the cost for small regions.
 Mask dilate(Mask m, int w, int h, num r) {
   if (r <= 0) return copyMask(m);
-  final d = sqDistanceTo(m, w, h);
   final out = Uint8List(w * h);
+  final b = maskBox(m, w, h);
+  if (b == null) return out;
+  final pad = r.ceil() + 1;
+  final cx0 = math.max(0, b[0] - pad), cy0 = math.max(0, b[1] - pad);
+  final cx1 = math.min(w - 1, b[2] + pad), cy1 = math.min(h - 1, b[3] + pad);
+  final cw = cx1 - cx0 + 1, ch = cy1 - cy0 + 1;
+  final d = sqDistanceTo(_crop(m, w, cx0, cy0, cw, ch), cw, ch);
   final rr = r * r + 0.5;
-  for (var i = 0; i < w * h; i++) {
-    out[i] = d[i] <= rr ? 1 : 0;
+  for (var y = 0; y < ch; y++) {
+    final o = (y + cy0) * w + cx0, c = y * cw;
+    for (var x = 0; x < cw; x++) {
+      if (d[c + x] <= rr) out[o + x] = 1;
+    }
   }
   return out;
 }
 
+/// Shrink a mask by a disc of radius r (bounding box plus a one-pixel ring of background).
 Mask erode(Mask m, int w, int h, num r) {
   if (r <= 0) return copyMask(m);
-  final inv = Uint8List(w * h);
-  for (var i = 0; i < w * h; i++) {
-    inv[i] = m[i] != 0 ? 0 : 1;
-  }
-  final d = sqDistanceTo(inv, w, h);
   final out = Uint8List(w * h);
+  final b = maskBox(m, w, h);
+  if (b == null) return out;
+  final cx0 = math.max(0, b[0] - 1), cy0 = math.max(0, b[1] - 1);
+  final cx1 = math.min(w - 1, b[2] + 1), cy1 = math.min(h - 1, b[3] + 1);
+  final cw = cx1 - cx0 + 1, ch = cy1 - cy0 + 1;
+  final inv = _crop(m, w, cx0, cy0, cw, ch);
+  for (var i = 0; i < inv.length; i++) {
+    inv[i] = inv[i] != 0 ? 0 : 1;
+  }
+  final d = sqDistanceTo(inv, cw, ch);
   final rr = r * r + 0.5;
-  for (var i = 0; i < w * h; i++) {
-    out[i] = m[i] != 0 && d[i] > rr ? 1 : 0;
+  for (var y = 0; y < ch; y++) {
+    final o = (y + cy0) * w + cx0, c = y * cw;
+    for (var x = 0; x < cw; x++) {
+      if (inv[c + x] == 0 && d[c + x] > rr) out[o + x] = 1;
+    }
   }
   return out;
 }

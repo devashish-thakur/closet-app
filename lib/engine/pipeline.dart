@@ -1009,9 +1009,9 @@ Float32List normBlur3(Float32List img, int w, int h, Mask mask, double sigma) {
     [sigma * 10, 1e-6],
   ]) {
     final s = sw[0], wt = sw[1];
-    final k = gaussBlur(mf, w, h, s);
+    final k = _wideBlur(mf, w, h, s);
     for (var c = 0; c < 3; c++) {
-      final b = gaussBlur(ch[c], w, h, s);
+      final b = _wideBlur(ch[c], w, h, s);
       for (var i = 0; i < n; i++) {
         out[i * 3 + c] += wt * b[i];
       }
@@ -1027,6 +1027,28 @@ Float32List normBlur3(Float32List img, int w, int h, Mask mask, double sigma) {
     out[i * 3 + 2] /= d;
   }
   return out;
+}
+
+/// Gaussian blur; wide ones run on a shrunken copy (they only fill in far-away areas).
+Float32List _wideBlur(Float32List src, int w, int h, double sigma) {
+  final f = (sigma / 3).floor();
+  if (f < 2 || w < 4 * f || h < 4 * f) return gaussBlur(src, w, h, sigma);
+  final sw = (w / f).ceil(), sh = (h / f).ceil();
+  final small = Float32List(sw * sh);
+  for (var y = 0; y < sh; y++) {
+    final y0 = y * f, y1 = math.min(h, y0 + f);
+    for (var x = 0; x < sw; x++) {
+      final x0 = x * f, x1 = math.min(w, x0 + f);
+      var acc = 0.0;
+      for (var yy = y0; yy < y1; yy++) {
+        for (var xx = x0; xx < x1; xx++) {
+          acc += src[yy * w + xx];
+        }
+      }
+      small[y * sw + x] = acc / ((y1 - y0) * (x1 - x0));
+    }
+  }
+  return resizePlane(gaussBlur(small, sw, sh, sigma / f), sw, sh, w, h);
 }
 
 /// Colour-guided filter (He et al.): the alpha follows real colour edges in the image.
