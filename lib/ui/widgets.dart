@@ -19,6 +19,20 @@ class AppScope extends InheritedNotifier<AppStore> {
   static AppStore read(BuildContext c) => (c.getElementForInheritedWidgetOfExactType<AppScope>()!.widget as AppScope).notifier!;
 }
 
+/// When the last toast went up; a toast that has been showing a while is cleared when a new page opens,
+/// so it never sits over that page's buttons.
+DateTime _toastAt = DateTime(0);
+
+class ToastObserver extends NavigatorObserver {
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    final ctx = navigator?.context;
+    if (route is! PageRoute || ctx == null) return;
+    if (DateTime.now().difference(_toastAt) < const Duration(milliseconds: 800)) return; // just raised for this move
+    ScaffoldMessenger.maybeOf(ctx)?.hideCurrentSnackBar();
+  }
+}
+
 extension StoreX on BuildContext {
   AppStore get store => AppScope.watch(this);
   AppStore get storeRead => AppScope.read(this);
@@ -28,6 +42,7 @@ extension StoreX on BuildContext {
   void toast(String msg, {VoidCallback? undo, VoidCallback? onGone}) {
     final m = ScaffoldMessenger.maybeOf(this);
     m?.hideCurrentSnackBar();
+    _toastAt = DateTime.now();
     Haptics.success();
     final c = m?.showSnackBar(
       SnackBar(

@@ -83,6 +83,7 @@ class _FittedAppState extends State<FittedApp> with WidgetsBindingObserver {
         title: 'Fitted',
         debugShowCheckedModeBanner: false,
         navigatorKey: navigatorKey,
+        navigatorObservers: [ToastObserver()],
         theme: T.theme(),
         home: const _Root(),
         onGenerateRoute: onRoute,

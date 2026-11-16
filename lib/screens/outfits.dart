@@ -1096,14 +1096,16 @@ class _SavedViewState extends State<SavedView> {
     final shown = col == 'All' ? outfits : outfits.where((o) => o.collection == col).toList();
     return Screen(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 100),
-      fab: FloatingActionButton.extended(
-        heroTag: null,
-        onPressed: () => context.go('/builder'),
-        backgroundColor: T.accent,
-        foregroundColor: Colors.white,
-        icon: const Icon(I.plus),
-        label: const Text('New outfit', style: TextStyle(fontWeight: FontWeight.w600)),
-      ),
+      fab: outfits.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: null,
+              onPressed: () => context.go('/builder'),
+              backgroundColor: T.accent,
+              foregroundColor: Colors.white,
+              icon: const Icon(I.plus),
+              label: const Text('New outfit', style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
       children: [
         widget.header,
         if (outfits.isNotEmpty)

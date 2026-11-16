@@ -988,7 +988,7 @@ class WishlistScreen extends StatelessWidget {
               ),
             ),
         const Text(
-          'Bell on = price drops show in your notifications (Profile → bell). Store links are affiliate links; we may earn a commission.',
+          'Turn on the bell to hear when a price drops. Store links are affiliate links — we may earn a commission at no cost to you.',
           style: T.tinyMuted,
         ),
       ],
