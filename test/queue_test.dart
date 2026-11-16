@@ -55,4 +55,30 @@ void main() {
     expect(s2.settings['pendingImports'], isNull);
     expect(mem.blobs.length, 2); // the skirt's two images; the unticked top's were removed
   });
+
+  test('photos are released once cut out; failed ones can be retried', () async {
+    var calls = 0;
+    cutoutProcessor = (bytes, {onProgress}) async {
+      calls++;
+      if (calls == 1) throw Exception('Failed to decode image');
+      final c = ColourInfo(hex: '#23304f', name: 'Navy', share: 1, lab: hexToLab('#23304f'), neutral: true);
+      return CutoutResult('worn', true, [CutoutGarment('upper', Uint8List.fromList([1]), Uint8List.fromList([2]), 4, 4, [c], [])], [], Uint8List.fromList([9]), {});
+    };
+    final q = CutoutQueue();
+    q.add([Uint8List(10)]);
+    while (q.busy || q.jobs.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(q.jobs.single.status, 'error');
+    expect(q.jobs.single.message, contains('could not be opened'));
+    expect(q.jobs.single.bytes, isNotNull);
+    q.retryFailed();
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    while (q.busy) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(q.jobs.single.status, 'done');
+    expect(q.jobs.single.bytes, isNull);
+    expect(q.found, hasLength(1));
+  });
 }

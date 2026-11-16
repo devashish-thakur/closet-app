@@ -74,7 +74,8 @@ class Found {
 }
 
 class PhotoJob {
-  final Uint8List bytes;
+  /// The photo itself; released once it has been cut out (the thumbnail stays).
+  Uint8List? bytes;
   String status = 'waiting'; // waiting | working | done | error
   String stage = 'Waiting';
   double fraction = 0;
@@ -153,7 +154,7 @@ class CutoutQueue extends ChangeNotifier {
       _notify();
       try {
         final r = await cutoutProcessor(
-          job.bytes,
+          job.bytes!,
           onProgress: (stage, f) {
             job.stage = stage;
             job.fraction = f;
@@ -162,6 +163,7 @@ class CutoutQueue extends ChangeNotifier {
         );
         job.status = 'done';
         job.thumb = r.thumb;
+        job.bytes = null;
         job.fraction = 1;
         for (var n = 0; n < r.garments.length; n++) {
           final g = r.garments[n];
@@ -184,6 +186,19 @@ class CutoutQueue extends ChangeNotifier {
       _notify();
     }
     _running = false;
+  }
+
+  /// Put failed photos back in the queue.
+  void retryFailed() {
+    for (final j in jobs.where((j) => j.status == 'error')) {
+      j.status = 'waiting';
+      j.message = null;
+      j.fraction = 0;
+    }
+    scheduleMicrotask(() {
+      _notify();
+      _pump();
+    });
   }
 
   /// Forget finished photos and their pieces (after saving, or to start over).
@@ -377,7 +392,7 @@ class _Thumb extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.memory(job.thumb ?? job.bytes, fit: BoxFit.cover, cacheWidth: 200, gaplessPlayback: true),
+          if (job.thumb != null || job.bytes != null) Image.memory(job.thumb ?? job.bytes!, fit: BoxFit.cover, cacheWidth: 200, gaplessPlayback: true),
           if (job.status != 'done')
             Container(
               color: const Color(0x73111114),
@@ -530,7 +545,12 @@ class _ImportPhotosState extends State<ImportPhotos> {
         ),
         const Banner2('Cut out on your phone — your photos never leave it', icon: I.lock),
         if (working != null) ScanningCard(job: working),
-        if (error != null) Banner2(error.message ?? 'Failed', tone: Tone.warn),
+        if (error != null)
+          Banner2(
+            error.message ?? 'Failed',
+            tone: Tone.warn,
+            trailing: q.busy ? null : Btn('Try again', kind: BtnKind.link, onTap: q.retryFailed),
+          ),
         if (q.jobs.isEmpty)
           EmptyState(
             icon: I.photo,
@@ -984,7 +1004,7 @@ class _ScanningCardState extends State<ScanningCard> with SingleTickerProviderSt
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.memory(j.bytes, fit: BoxFit.cover, cacheWidth: 240, gaplessPlayback: true),
+                  if (j.bytes != null) Image.memory(j.bytes!, fit: BoxFit.cover, cacheWidth: 240, gaplessPlayback: true),
                   Container(color: const Color(0x334F3BF0)),
                   AnimatedBuilder(
                     animation: c,
