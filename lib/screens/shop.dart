@@ -55,7 +55,7 @@ class ProductTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(p.title, style: T.b14, maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text('${inr(o.price)}${n > 0 ? ' · fits $n of your pieces' : ''}', style: T.tinyMuted),
+                Text('${money(o.price)}${n > 0 ? ' · fits $n of your pieces' : ''}', style: T.tinyMuted),
               ],
             ),
           ),
@@ -233,7 +233,7 @@ class _ShopLookState extends State<ShopLook> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('${plural(toBuy.length, 'piece')} to buy', style: T.tinyMuted),
-                Text(inr(total), style: T.d(22)),
+                Text(money(total), style: T.d(22)),
               ],
             ),
           ),
@@ -330,7 +330,7 @@ class _ShopLookState extends State<ShopLook> {
                         if (r.$2)
                           const Pill('Owned', tone: Tone.ok, icon: I.check)
                         else if (r.$3 != null)
-                          Btn(inr(bestOffer(r.$3!).price), small: true, onTap: () => context.go('/product/${r.$3!.id}')),
+                          Btn(money(bestOffer(r.$3!).price), small: true, onTap: () => context.go('/product/${r.$3!.id}')),
                       ],
                     ),
                   ),
@@ -427,7 +427,7 @@ class _ProductPageState extends State<ProductPage> {
         column: true,
         children: [
           Btn(
-            'Buy at ${chosen.store} · ${inr(chosen.price)}',
+            'Buy at ${chosen.store} · ${money(chosen.price)}',
             block: true,
             trailing: I.external,
             onTap: () => context.go('/leaving/${p.id}/$offer?size=${Uri.encodeQueryComponent(mySize)}'),
@@ -544,7 +544,7 @@ class _ProductPageState extends State<ProductPage> {
                                 ],
                               ),
                             ),
-                            Text(inr(o.price), style: T.d(17)),
+                            Text(money(o.price), style: T.d(17)),
                           ],
                         ),
                       ),
@@ -555,7 +555,7 @@ class _ProductPageState extends State<ProductPage> {
                 if (p.wasPrice != null && p.wasPrice! > offers.first.price)
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Pill('Was ${inr(p.wasPrice!)} — down ${inr(p.wasPrice! - offers.first.price)}', tone: Tone.ok),
+                    child: Pill('Was ${money(p.wasPrice!)} — down ${money(p.wasPrice! - offers.first.price)}', tone: Tone.ok),
                   ),
               ],
             ),
@@ -669,7 +669,7 @@ class Handoff extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            Text(inr(o.price), style: T.d(18)),
+                            Text(money(o.price), style: T.d(18)),
                           ],
                         ),
                       ),
@@ -883,7 +883,7 @@ class WishlistScreen extends StatelessWidget {
                         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
                       ),
                       Text(
-                        'You\'d save ${inr(saving)} buying ${drops.length == 1 ? 'it' : 'them'} today',
+                        'You\'d save ${money(saving)} buying ${drops.length == 1 ? 'it' : 'them'} today',
                         style: const TextStyle(fontSize: 12, color: Color(0xFFC9C9D1)),
                       ),
                     ],
@@ -922,13 +922,13 @@ class WishlistScreen extends StatelessWidget {
                         Text('${bestOffer(p).store} · fits ${fitsCount(p, s.pieces)} pieces', style: T.tinyMuted),
                         Row(
                           children: [
-                            Text(inr(bestOffer(p).price), style: T.d(16)),
+                            Text(money(bestOffer(p).price), style: T.d(16)),
                             if (bestOffer(p).price < e.savedPrice) ...[
                               const SizedBox(width: 6),
-                              Text(inr(e.savedPrice), style: T.tinyMuted.copyWith(decoration: TextDecoration.lineThrough)),
+                              Text(money(e.savedPrice), style: T.tinyMuted.copyWith(decoration: TextDecoration.lineThrough)),
                               const SizedBox(width: 6),
                               Text(
-                                '−${inr(e.savedPrice - bestOffer(p).price)}',
+                                '−${money(e.savedPrice - bestOffer(p).price)}',
                                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: T.okInk),
                               ),
                             ],

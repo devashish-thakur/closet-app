@@ -236,7 +236,7 @@ class ItemDetail extends StatelessWidget {
                       Expanded(child: _Stat(l == null ? '—' : (l == 0 ? 'Today' : plural(l, 'day')), 'since last wear')),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: _Stat(item.price != null ? inr(item.price! / (worn < 1 ? 1 : worn)) : '—', item.price != null ? 'per wear' : 'add price'),
+                        child: _Stat(item.price != null ? money(item.price! / (worn < 1 ? 1 : worn)) : '—', item.price != null ? 'per wear' : 'add price'),
                       ),
                     ],
                   ),
@@ -481,7 +481,7 @@ class _EditItemState extends State<EditItem> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const FieldLabel('Price paid (₹)'),
+                  FieldLabel('Price paid (${money(0).replaceAll('0', '').trim()})'),
                   TextField(controller: price, keyboardType: TextInputType.number),
                 ],
               ),

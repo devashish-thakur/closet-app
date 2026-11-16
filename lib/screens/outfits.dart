@@ -258,7 +258,7 @@ class _TodayViewState extends State<TodayView> {
                           '${suggestion.$1.title} fits ${suggestion.$2} of your pieces',
                           style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: T.accentInk),
                         ),
-                        Text('From ${inr(bestOffer(suggestion.$1).price)} · compare stores', style: const TextStyle(fontSize: 12, color: T.accentText)),
+                        Text('From ${money(bestOffer(suggestion.$1).price)} · compare stores', style: const TextStyle(fontSize: 12, color: T.accentText)),
                       ],
                     ),
                   ),

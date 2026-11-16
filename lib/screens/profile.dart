@@ -30,7 +30,7 @@ List<Note> notificationsFor(AppStore s) {
           Note(
             'drop-${p.id}${o.price}',
             'Price drop: ${p.title}',
-            'Now ${inr(o.price)} at ${o.store}, down ${inr(w.savedPrice - o.price)} since you saved it.',
+            'Now ${money(o.price)} at ${o.store}, down ${money(w.savedPrice - o.price)} since you saved it.',
             'Today',
             I.trend,
             Tone.ok,
@@ -224,7 +224,7 @@ class ProfileTab extends StatelessWidget {
                     Text('Most worn', style: T.tinyMuted.copyWith(fontWeight: FontWeight.w500)),
                     Text(most != null && mostN > 0 ? most.name : '—', style: T.d(18), maxLines: 1, overflow: TextOverflow.ellipsis),
                     Text(
-                      most != null && mostN > 0 ? '$mostN times${most.price != null ? ' · ${inr(most.price! / mostN)} per wear' : ''}' : 'Log what you wear',
+                      most != null && mostN > 0 ? '$mostN times${most.price != null ? ' · ${money(most.price! / mostN)} per wear' : ''}' : 'Log what you wear',
                       style: T.tinyMuted,
                     ),
                   ],
@@ -740,7 +740,11 @@ class _ClosetValue extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Row(
-            children: [stat(inr(total), 'paid in all'), stat(wears == 0 ? '—' : inr(total / wears), 'per wear so far'), stat(inr(unwornValue), 'never worn')],
+            children: [
+              stat(money(total), 'paid in all'),
+              stat(wears == 0 ? '—' : money(total / wears), 'per wear so far'),
+              stat(money(unwornValue), 'never worn'),
+            ],
           ),
           if (unworn.isNotEmpty) ...[
             const SizedBox(height: 10),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../logic/outfits.dart';
+import '../logic/shop.dart';
 import '../logic/weather.dart';
 import '../models.dart';
 import '../nav.dart';
@@ -264,7 +265,14 @@ class _SetupState extends State<Setup> {
             ],
           ),
         ),
-        _section('Usual spend per piece', Seg(options: const ['Under ₹1k', '₹1k–3k', '₹3k+'], index: budget, onChanged: (i) => s.setSetting('budget', i))),
+        _section(
+          'Usual spend per piece',
+          Seg(
+            options: ['Under ${money(1000)}', '${money(1000)}–${money(3000).replaceAll(RegExp('[^0-9,]'), '')}', '${money(3000)}+'],
+            index: budget,
+            onChanged: (i) => s.setSetting('budget', i),
+          ),
+        ),
         _section(
           'Stores you like',
           Wrap(

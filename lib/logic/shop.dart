@@ -7,13 +7,16 @@ import 'outfits.dart';
 
 Offer bestOffer(Product p) => p.offers.reduce((a, b) => b.price < a.price ? b : a);
 
-/// ₹ with Indian digit grouping (1,23,456).
-String inr(num n) {
+/// Currency of the shop feed (ISO code); prices people type use it too.
+String currencyCode = 'INR';
+
+const _symbols = {'INR': '₹', 'USD': r'$', 'EUR': '€', 'GBP': '£', 'AED': 'AED ', 'SGD': r'S$', 'AUD': r'A$', 'CAD': r'C$', 'JPY': '¥'};
+
+/// A price in the feed's currency: ₹1,23,456 (Indian grouping) or $123,456.
+String money(num n) {
   final s = n.round().abs().toString();
   String grouped;
-  if (s.length <= 3) {
-    grouped = s;
-  } else {
+  if (currencyCode == 'INR' && s.length > 3) {
     final last3 = s.substring(s.length - 3);
     var rest = s.substring(0, s.length - 3);
     final parts = <String>[];
@@ -23,8 +26,10 @@ String inr(num n) {
     }
     if (rest.isNotEmpty) parts.insert(0, rest);
     grouped = '${parts.join(',')},$last3';
+  } else {
+    grouped = s.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
   }
-  return '${n < 0 ? '-' : ''}₹$grouped';
+  return '${n < 0 ? '-' : ''}${_symbols[currencyCode] ?? '$currencyCode '}$grouped';
 }
 
 /// The store link with the affiliate tag filled in.

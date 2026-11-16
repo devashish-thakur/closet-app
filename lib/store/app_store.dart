@@ -9,6 +9,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 
 import '../logic/outfits.dart';
+import '../logic/shop.dart' show currencyCode;
 import '../logic/weather.dart';
 import '../models.dart';
 import 'storage.dart';
@@ -406,11 +407,13 @@ class AppStore extends ChangeNotifier {
         j = jsonDecode(await rootBundle.loadString('assets/catalog.json')) as Map<String, dynamic>;
       }
       catalog = Catalog.fromJson(j);
+      currencyCode = catalog!.currency.toUpperCase();
       catalogError = '';
     } catch (e) {
       final cached = settings['catalogCache'];
       if (cached is Map) {
         catalog = Catalog.fromJson(Map<String, dynamic>.from(cached));
+        currencyCode = catalog!.currency.toUpperCase();
       } else {
         catalogError = 'Shop is offline';
       }

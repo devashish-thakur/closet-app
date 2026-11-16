@@ -109,9 +109,14 @@ void main() {
     final c = Catalog('INR', '', {'Shop': StoreInfo('{url}?ref={tag}', 'my tag', '')}, []);
     expect(affiliateUrl(c, Offer('Shop', 999, 'https://example.com/p', '')), 'https://example.com/p?ref=my%20tag');
     expect(affiliateUrl(c, Offer('Other', 999, 'https://example.com/q', '')), 'https://example.com/q');
-    expect(inr(999), '₹999');
-    expect(inr(123456), '₹1,23,456');
-    expect(inr(1529), '₹1,529');
+    expect(money(999), '₹999');
+    expect(money(123456), '₹1,23,456');
+    expect(money(1529), '₹1,529');
+    currencyCode = 'USD';
+    expect(money(123456), r'$123,456');
+    currencyCode = 'GBP';
+    expect(money(999), '£999');
+    currencyCode = 'INR';
   });
 
   test('shop looks use owned pieces and only buy what is missing', () async {
