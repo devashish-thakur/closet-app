@@ -7,7 +7,7 @@ import 'package:fitted/store/app_store.dart';
 import 'package:fitted/store/storage_io.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'logic_test.dart' show item;
+import 'logic_test.dart' show item, MemStorage;
 
 void main() {
   test('zip backup on the phone: export, wipe, restore', () async {
@@ -80,5 +80,33 @@ void main() {
     expect(await s.blob(it.image!), [137, 80, 78, 71, 1, 2, 3]);
     expect(s.name, 'Asha');
     await tmp.delete(recursive: true);
+  });
+
+  test('many overlapping saves always leave a readable closet', () async {
+    final tmp = await Directory.systemTemp.createTemp('fitted');
+    final s = AppStore(
+      storage: IoStorage(root: Directory('${tmp.path}/a'), temp: tmp),
+    );
+    await s.load();
+    final writes = <Future<void>>[];
+    for (var i = 0; i < 40; i++) {
+      s.putItems([item('x$i', Category.top, 'Navy')]);
+      writes.add(s.flush());
+    }
+    await Future.wait(writes);
+    final again = AppStore(
+      storage: IoStorage(root: Directory('${tmp.path}/a'), temp: tmp),
+    );
+    await again.load();
+    expect(again.items.length, 40);
+    await tmp.delete(recursive: true);
+  });
+
+  test('an unreadable closet file is kept aside, never silently replaced', () async {
+    final mem = MemStorage()..db = '{"items": [broken';
+    final s = AppStore(storage: mem);
+    await s.load();
+    expect(s.items, isEmpty);
+    expect(mem.broken, '{"items": [broken');
   });
 }

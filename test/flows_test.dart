@@ -90,6 +90,8 @@ void main() {
     final it = s.items.firstWhere((i) => i.productId == p.id);
     expect(it.arriving, isTrue);
     expect(s.pendingPurchase, isNull);
+    navigatorKey.currentState!.pop(); // close the sheet
+    await settle(t);
     await t.runAsync(s.flush);
   });
 
@@ -246,6 +248,38 @@ void main() {
     await settle(t);
     final tomorrow = addDays(todayISO(), 1);
     expect(s.plans[tomorrow]?.itemIds, contains(jeans.id));
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('today: the same outfit stays on screen after "Wear this"', (t) async {
+    final s = await _app(t);
+    shellTab.value = 1;
+    outfitsView.value = 0;
+    await settle(t);
+    String shown() => t.getSemantics(find.byType(Collage).hitTestable().first).label;
+    final before = shown();
+    await t.scrollUntilVisible(find.text('Wear this'), 200, scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(find.text('Wear this'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Wear this'));
+    await settle(t);
+    await t.scrollUntilVisible(find.byType(Collage).first, -200, scrollable: find.byType(Scrollable).first);
+    expect(shown(), before);
+    expect(s.wearOn(todayISO()), isNotNull);
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('shop: a dismissed "did you buy it?" is not asked again, and never twice at once', (t) async {
+    final s = await _app(t);
+    final p = s.catalog!.products.first;
+    s.pendingPurchase = PendingPurchase(p.id, p.offers.first.store, p.offers.first.price, 0);
+    showBought(navigatorKey.currentContext!);
+    showBought(navigatorKey.currentContext!); // e.g. a second resume while the sheet is open
+    await settle(t);
+    expect(find.textContaining('Did you buy the'), findsOneWidget);
+    navigatorKey.currentState!.pop(); // swipe the sheet away
+    await settle(t);
+    expect(s.pendingPurchase, isNull);
     await t.runAsync(s.flush);
   });
 }

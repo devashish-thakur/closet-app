@@ -10,6 +10,8 @@ class _MemoryStorage implements Storage {
   @override
   Future<String?> readDb() async => _db;
   @override
+  Future<void> keepBrokenDb() async {}
+  @override
   Future<void> writeDb(String json) async => _db = json;
   @override
   Future<Uint8List?> readBlob(String key) async => _blobs[key];

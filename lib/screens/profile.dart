@@ -9,6 +9,7 @@ import '../nav.dart';
 import '../store/app_store.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
+import 'import.dart' show importQueue;
 
 class Note {
   final String id, title, body, when, route;
@@ -554,6 +555,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'Every item, outfit and setting on this phone will be deleted. Make a backup first if you want to keep them.',
             ))
               return;
+            importQueue.clear();
             await s.deleteAll();
             if (!context.mounted) return;
             shellTab.value = 0;

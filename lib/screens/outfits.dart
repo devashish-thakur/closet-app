@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageByteFormat;
 
 import 'package:flutter/rendering.dart';
@@ -62,6 +63,9 @@ class _TodayViewState extends State<TodayView> {
 
   List<ScoredOutfit> outfits = [];
   String cacheKey = '';
+  String? shownKey;
+  List<String> _shownKeys = const []; // the shown outfit's pieces in their original order
+  List<ScoredOutfit> _list = const []; // what the pager shows now (callbacks must not use an old list)
 
   @override
   Widget build(BuildContext context) {
@@ -76,14 +80,36 @@ class _TodayViewState extends State<TodayView> {
     if (lastOcc != ctx.occasion) {
       lastOcc = ctx.occasion;
       i = 0;
+      shownKey = null;
       if (pager.hasClients) pager.jumpToPage(0);
     }
     // a plan for today comes first
     final plan = s.plans[todayISO()];
     final planned = plan == null ? <Piece>[] : s.resolve(plan.itemIds);
     final hasPlan = planned.any((p) => p.category == Category.top || p.category == Category.dress);
-    final list = hasPlan ? [scoreOutfit(planned, ctx.copyWith(occasion: plan!.occasion)), ...outfits] : outfits;
+    final list = [if (hasPlan) scoreOutfit(planned, ctx.copyWith(occasion: plan!.occasion)), ...outfits];
+    // keep showing the same outfit when the list is rebuilt (after "Wear this", a weather update…),
+    // even when the new ranking would no longer put those exact pieces together
+    if (shownKey != null && list.isNotEmpty) {
+      var at = list.indexWhere((x) => AppStore.outfitKey(x.pieces.map((p) => p.key)) == shownKey);
+      if (at < 0) {
+        final ps = s.resolve(_shownKeys);
+        if (ps.any((p) => p.category == Category.top || p.category == Category.dress)) {
+          at = math.min(i % (list.length + 1), list.length);
+          list.insert(at, scoreOutfit(ps, ctx));
+        }
+      }
+      if (at >= 0 && at != i % list.length) {
+        i = at;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (pager.hasClients && pager.page?.round() != at) pager.jumpToPage(at);
+        });
+      }
+    }
+    _list = list;
     final o = list.isEmpty ? null : list[i % list.length];
+    shownKey = o == null ? null : AppStore.outfitKey(o.pieces.map((p) => p.key));
+    _shownKeys = o == null ? const [] : o.pieces.map((p) => p.key).toList();
     final isPlanned = hasPlan && i % list.length == 0;
     final todayLog = s.wearOn(todayISO());
     final wornNow = o != null && todayLog != null && o.pieces.where((p) => p.owned).every((p) => todayLog.itemIds.contains(p.key));
@@ -157,7 +183,13 @@ class _TodayViewState extends State<TodayView> {
                     itemCount: list.length,
                     onPageChanged: (k) {
                       Haptics.tap();
-                      setState(() => i = k);
+                      setState(() {
+                        i = k;
+                        if (_list.isNotEmpty) {
+                          shownKey = AppStore.outfitKey(_list[k % _list.length].pieces.map((p) => p.key));
+                          _shownKeys = _list[k % _list.length].pieces.map((p) => p.key).toList();
+                        }
+                      });
                     },
                     itemBuilder: (context, k) => Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -774,23 +806,25 @@ class _PlannerViewState extends State<PlannerView> {
     final today = todayISO();
     final base = s.outfitContext;
     final work = s.occasions.where((o) => o != 'Weekend').firstOrNull ?? base.occasion;
-    final free = [
+    final days = [for (var k = 0; k < 7; k++) addDays(today, k)];
+    final fixed = <int, List<String>>{
       for (var k = 0; k < 7; k++)
-        if (!s.plans.containsKey(addDays(today, k)) && s.wearOn(addDays(today, k)) == null) addDays(today, k),
-    ];
-    if (free.isEmpty) {
+        if (s.wearOn(days[k]) != null) k: s.wearOn(days[k])!.itemIds else if (s.plans.containsKey(days[k])) k: s.plans[days[k]]!.itemIds,
+    };
+    if (fixed.length == 7) {
       context.toast('This week is already planned');
       return;
     }
     final ctxs = [
-      for (final d in free)
+      for (final d in days)
         base.copyWith(
           temp: s.weather?.dayOf(d)?.max ?? base.temp,
           rain: s.weather?.dayOf(d)?.rain ?? 0,
           occasion: parseISO(d).weekday >= 6 && s.occasions.contains('Weekend') ? 'Weekend' : work,
         ),
     ];
-    final week = planWeek(s.available, ctxs);
+    final week = planWeek(s.available, ctxs, fixed: fixed);
+    final free = days;
     final added = <String>[];
     for (var i = 0; i < free.length; i++) {
       final o = week[i];

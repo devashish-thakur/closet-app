@@ -31,6 +31,9 @@ class MemStorage implements Storage {
   @override
   Future<String?> readDb() async => db;
   @override
+  Future<void> keepBrokenDb() async => broken = db;
+  String? broken;
+  @override
   Future<void> writeDb(String json) async => db = json;
   @override
   Future<Uint8List?> readBlob(String key) async => blobs[key];
@@ -322,6 +325,45 @@ void main() {
     final head = out.take(8).expand((o) => o.pieces.map((p) => p.key)).toList();
     for (final k in head.toSet()) {
       expect(head.where((x) => x == k).length, lessThanOrEqualTo(2));
+    }
+  });
+
+  test('outfits with a jacket on a hot day, or the second-best shoes', () {
+    final jacket = itemPiece(item('j', Category.outer, 'Denim', warmth: 2));
+    final loafers = itemPiece(item('l', Category.shoes, 'Brown'));
+    final pieces = [
+      itemPiece(item('t', Category.top, 'White')),
+      itemPiece(item('b', Category.bottom, 'Beige')),
+      itemPiece(item('s', Category.shoes, 'White')),
+      jacket,
+      loafers,
+    ];
+    final hot = ctx.copyWith(temp: 30);
+    expect(generate(pieces, hot).any((o) => o.pieces.contains(jacket)), isFalse);
+    expect(outfitsWith(jacket, pieces, hot), isNotEmpty);
+    expect(outfitsWith(jacket, pieces, hot).every((o) => o.pieces.contains(jacket)), isTrue);
+    expect(outfitsWith(loafers, pieces, hot).first.pieces.where((p) => p.category == Category.shoes).single, loafers);
+    expect(outfitsWith(pieces.first, pieces, hot).every((o) => o.pieces.contains(pieces.first)), isTrue);
+  });
+
+  test('plan a week around days already planned', () {
+    final pieces = [
+      for (final c in ['White', 'Navy', 'Red']) itemPiece(item('t$c', Category.top, c)),
+      for (final c in ['Denim', 'Black', 'Olive']) itemPiece(item('b$c', Category.bottom, c)),
+    ];
+    final days = List.generate(3, (i) => ctx);
+    final week = planWeek(
+      pieces,
+      days,
+      fixed: {
+        1: ['tWhite', 'bDenim'],
+      },
+    );
+    expect(week[1], isNull);
+    for (final d in [0, 2]) {
+      final keys = week[d]!.pieces.map((p) => p.key);
+      expect(keys, isNot(contains('tWhite')), reason: 'day $d is next to the planned day');
+      expect(keys, isNot(contains('bDenim')), reason: 'day $d is next to the planned day');
     }
   });
 

@@ -576,17 +576,27 @@ TripPlan planTrip(List<Piece> pieces, OutfitContext ctx, int days) {
 
 /// A week of outfits: one per day with that day's context, no outfit twice, and no piece
 /// two days running. Days with no possible outfit are left out.
-List<ScoredOutfit?> planWeek(List<Piece> pieces, List<OutfitContext> days) {
+List<ScoredOutfit?> planWeek(List<Piece> pieces, List<OutfitContext> days, {Map<int, List<String>> fixed = const {}}) {
   final out = <ScoredOutfit?>[];
-  final usedOutfits = <String>{};
+  final usedOutfits = <String>{for (final f in fixed.values) (List.of(f)..sort()).join('|')};
   Set<String> yesterday = {};
-  for (final ctx in days) {
+  for (var d = 0; d < days.length; d++) {
+    final ctx = days[d];
+    // days already planned or worn stay as they are, but count as "yesterday" for the next one
+    final kept = fixed[d];
+    if (kept != null) {
+      out.add(null);
+      yesterday = kept.toSet();
+      continue;
+    }
     final options = generate(pieces, ctx, 40);
     ScoredOutfit? pick;
     for (final o in options) {
       final keys = o.pieces.map((p) => p.key).toList();
       final key = (List.of(keys)..sort()).join('|');
       if (usedOutfits.contains(key)) continue;
+      final tomorrow = fixed[d + 1]?.toSet() ?? const <String>{};
+      if (keys.any((k) => tomorrow.contains(k) && o.pieces.firstWhere((p) => p.key == k).category != Category.shoes)) continue;
       if (keys.any((k) => yesterday.contains(k) && o.pieces.firstWhere((p) => p.key == k).category != Category.shoes)) continue;
       pick = o;
       break;
@@ -601,4 +611,22 @@ List<ScoredOutfit?> planWeek(List<Piece> pieces, List<OutfitContext> days) {
     }
   }
   return out;
+}
+
+/// The best outfits that include [piece], whatever it is (a jacket on a hot day, the second-best
+/// shoes): outfits are built from the rest of the closet and the piece is put into its slot.
+List<ScoredOutfit> outfitsWith(Piece piece, List<Piece> pieces, OutfitContext ctx, [int limit = 20]) {
+  final others = pieces.where((p) => p.key != piece.key).toList();
+  if (piece.category == Category.top || piece.category == Category.bottom || piece.category == Category.dress) {
+    final pool = [...others.where((p) => p.category != piece.category), piece];
+    return generate(pool, ctx, limit * 2).where((o) => o.pieces.any((p) => p.key == piece.key)).take(limit).toList();
+  }
+  final seen = <String>{};
+  final out = <ScoredOutfit>[];
+  for (final o in generate(others.where((p) => p.category != piece.category).toList(), ctx, limit * 2)) {
+    final set = [...o.pieces, piece];
+    if (seen.add((set.map((p) => p.key).toList()..sort()).join('|'))) out.add(scoreOutfit(set, ctx));
+  }
+  out.sort((a, b) => b.score.compareTo(a.score));
+  return out.take(limit).toList();
 }

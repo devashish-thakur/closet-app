@@ -23,11 +23,13 @@ extension StoreX on BuildContext {
   AppStore get store => AppScope.watch(this);
   AppStore get storeRead => AppScope.read(this);
   void go(String route) => Navigator.of(this).pushNamed(route);
-  void toast(String msg, {VoidCallback? undo}) {
+
+  /// A short message; with [undo] it gets an Undo button. [onGone] runs when it closes without Undo.
+  void toast(String msg, {VoidCallback? undo, VoidCallback? onGone}) {
     final m = ScaffoldMessenger.maybeOf(this);
     m?.hideCurrentSnackBar();
     Haptics.success();
-    m?.showSnackBar(
+    final c = m?.showSnackBar(
       SnackBar(
         content: Text(msg),
         duration: Duration(milliseconds: undo != null ? 5000 : 2600),
@@ -35,6 +37,15 @@ extension StoreX on BuildContext {
         action: undo == null ? null : SnackBarAction(label: 'Undo', textColor: const Color(0xFFB9AEFF), onPressed: undo),
       ),
     );
+    if (onGone != null) {
+      if (c == null) {
+        onGone();
+      } else {
+        c.closed.then((r) {
+          if (r != SnackBarClosedReason.action) onGone();
+        });
+      }
+    }
   }
 }
 

@@ -6,6 +6,9 @@ import 'storage_web.dart' if (dart.library.io) 'storage_io.dart' as impl;
 
 abstract class Storage {
   Future<String?> readDb();
+
+  /// Keep a copy of a closet file that could not be read, before anything overwrites it.
+  Future<void> keepBrokenDb();
   Future<void> writeDb(String json);
   Future<Uint8List?> readBlob(String key);
   Future<void> writeBlob(String key, Uint8List bytes);

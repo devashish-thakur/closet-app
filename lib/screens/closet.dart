@@ -158,7 +158,7 @@ class _ClosetTabState extends State<ClosetTab> {
     final s = context.storeRead;
     final gone = [for (final id in sel!) s.deleteItem(id)].whereType<Item>().toList();
     setState(() => sel = null);
-    context.toast('${plural(gone.length, 'piece')} deleted', undo: () => s.putItems(gone));
+    context.toast('${plural(gone.length, 'piece')} deleted', undo: () => s.putItems(gone), onGone: () => s.purgeImages(gone));
   }
 
   @override

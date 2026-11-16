@@ -44,7 +44,13 @@ Future<bool> goToStore(AppStore store, Catalog c, Product p, Offer o) async {
   final url = affiliateUrl(c, o);
   store.addClick(Click(uid(), p.id, o.store, DateTime.now().millisecondsSinceEpoch, o.price));
   store.pendingPurchase = PendingPurchase(p.id, o.store, o.price, DateTime.now().millisecondsSinceEpoch);
-  return launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  var opened = false;
+  try {
+    opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  } catch (_) {}
+  // the store never opened: nothing to ask about later
+  if (!opened) store.pendingPurchase = null;
+  return opened;
 }
 
 /// Add a bought product to the closet (photo can be taken when it arrives).

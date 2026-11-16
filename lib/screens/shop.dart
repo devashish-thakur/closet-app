@@ -211,7 +211,7 @@ class _ShopLookState extends State<ShopLook> {
         ],
       );
     final look = s.resolve(widget.ids);
-    if (look.isEmpty)
+    if (!look.any((p) => p.category == Category.top || p.category == Category.dress))
       return const Screen(
         children: [
           Row(children: [BackBtn()]),
@@ -726,7 +726,10 @@ class Handoff extends StatelessWidget {
 }
 
 /// "Did you buy it?" — shown when the user comes back from a store.
+bool _boughtOpen = false;
+
 Future<void> showBought(BuildContext context) async {
+  if (_boughtOpen) return; // already asking
   final s = AppScope.read(context);
   final info = s.pendingPurchase;
   final c = s.catalog ?? await s.loadCatalog();
@@ -737,125 +740,132 @@ Future<void> showBought(BuildContext context) async {
   }
   if (!context.mounted) return;
   Item? added;
-  await showFSheet(
-    context,
-    (sheet) => StatefulBuilder(
-      builder: (sheet, set) {
-        if (added == null) {
+  _boughtOpen = true;
+  try {
+    await showFSheet(
+      context,
+      (sheet) => StatefulBuilder(
+        builder: (sheet, set) {
+          if (added == null) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Tile(
+                      width: 64,
+                      height: 64,
+                      radius: 16,
+                      color: tint(p.colourHex),
+                      child: ProductArt(product: p, size: 48),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Back from ${info.store}', style: T.smallMuted),
+                          Text('Did you buy the ${p.title.toLowerCase()}?', style: T.d(22)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'We\'ll add it to your closet now, so it shows up in outfits before it even arrives.',
+                  style: TextStyle(fontSize: 14, color: T.muted, height: 1.45),
+                ),
+                const SizedBox(height: 16),
+                Btn(
+                  'Yes, add to my closet',
+                  block: true,
+                  onTap: () {
+                    final it = addProductToCloset(s, p, info.price);
+                    s.pendingPurchase = null;
+                    set(() => added = it);
+                  },
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Btn(
+                        'Not yet',
+                        kind: BtnKind.ghost,
+                        block: true,
+                        onTap: () {
+                          s.pendingPurchase = null;
+                          Navigator.pop(sheet);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Btn(
+                        'Save for later',
+                        kind: BtnKind.ghost,
+                        block: true,
+                        onTap: () {
+                          s.putWish(WishEntry(p.id, DateTime.now().millisecondsSinceEpoch, info.price, true));
+                          s.pendingPurchase = null;
+                          Navigator.pop(sheet);
+                          navigatorKey.currentState?.pushNamed('/wishlist');
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            );
+          }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Tile(
-                    width: 64,
-                    height: 64,
-                    radius: 16,
-                    color: tint(p.colourHex),
-                    child: ProductArt(product: p, size: 48),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Back from ${info.store}', style: T.smallMuted),
-                        Text('Did you buy the ${p.title.toLowerCase()}?', style: T.d(22)),
-                      ],
-                    ),
-                  ),
-                ],
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: const BoxDecoration(color: T.okSoft, shape: BoxShape.circle),
+                  child: const Icon(I.check, color: T.okInk, size: 28),
+                ),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'We\'ll add it to your closet now, so it shows up in outfits before it even arrives.',
-                style: TextStyle(fontSize: 14, color: T.muted, height: 1.45),
+              Text('Added to your closet', style: T.d(24)),
+              const SizedBox(height: 8),
+              Text(
+                'It goes with ${fitsCount(p, s.pieces)} of your pieces. Add a photo when it arrives for a real cutout.',
+                style: const TextStyle(fontSize: 14, color: T.muted, height: 1.45),
               ),
               const SizedBox(height: 16),
               Btn(
-                'Yes, add to my closet',
+                'See outfits',
+                kind: BtnKind.accent,
                 block: true,
                 onTap: () {
-                  final it = addProductToCloset(s, p, info.price);
-                  s.pendingPurchase = null;
-                  set(() => added = it);
+                  Navigator.pop(sheet);
+                  openTab(navigatorKey.currentContext ?? context, 1, view: 0);
                 },
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: Btn(
-                      'Not yet',
-                      kind: BtnKind.ghost,
-                      block: true,
-                      onTap: () {
-                        s.pendingPurchase = null;
-                        Navigator.pop(sheet);
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Btn(
-                      'Save for later',
-                      kind: BtnKind.ghost,
-                      block: true,
-                      onTap: () {
-                        s.putWish(WishEntry(p.id, DateTime.now().millisecondsSinceEpoch, info.price, true));
-                        s.pendingPurchase = null;
-                        Navigator.pop(sheet);
-                        navigatorKey.currentState?.pushNamed('/wishlist');
-                      },
-                    ),
-                  ),
-                ],
+              Btn(
+                'Open the item',
+                kind: BtnKind.link,
+                onTap: () {
+                  Navigator.pop(sheet);
+                  navigatorKey.currentState?.pushNamed('/item/${added!.id}');
+                },
               ),
             ],
           );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                width: 56,
-                height: 56,
-                decoration: const BoxDecoration(color: T.okSoft, shape: BoxShape.circle),
-                child: const Icon(I.check, color: T.okInk, size: 28),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text('Added to your closet', style: T.d(24)),
-            const SizedBox(height: 8),
-            Text(
-              'It goes with ${fitsCount(p, s.pieces)} of your pieces. Add a photo when it arrives for a real cutout.',
-              style: const TextStyle(fontSize: 14, color: T.muted, height: 1.45),
-            ),
-            const SizedBox(height: 16),
-            Btn(
-              'See outfits',
-              kind: BtnKind.accent,
-              block: true,
-              onTap: () {
-                Navigator.pop(sheet);
-                openTab(navigatorKey.currentContext ?? context, 1, view: 0);
-              },
-            ),
-            Btn(
-              'Open the item',
-              kind: BtnKind.link,
-              onTap: () {
-                Navigator.pop(sheet);
-                navigatorKey.currentState?.pushNamed('/item/${added!.id}');
-              },
-            ),
-          ],
-        );
-      },
-    ),
-  );
+        },
+      ),
+    );
+  } finally {
+    _boughtOpen = false;
+    // dismissed without an answer counts as "not yet": do not ask again for this purchase
+    if (s.pendingPurchase?.at == info.at) s.pendingPurchase = null;
+  }
 }
 
 class WishlistScreen extends StatelessWidget {

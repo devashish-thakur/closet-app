@@ -35,11 +35,31 @@ class _TripScreenState extends State<TripScreen> {
                   child: Btn(
                     'Add ${plural(plan.days.length, 'day')} to my planner',
                     block: true,
-                    onTap: () {
-                      for (var d = 0; d < plan.days.length; d++) {
-                        s.setPlan(Plan(addDays(start, d), plan.days[d].pieces.map((p) => p.key).toList(), occasion));
+                    onTap: () async {
+                      final days = [for (var d = 0; d < plan.days.length; d++) addDays(start, d)];
+                      final before = {for (final d in days) d: s.plans[d]};
+                      final taken = before.values.whereType<Plan>().length;
+                      if (taken > 0 &&
+                          !await confirm(
+                            context,
+                            'Replace ${plural(taken, 'planned day')}?',
+                            'The trip outfits take the place of what you planned for those days.',
+                            ok: 'Replace',
+                          )) {
+                        return;
                       }
-                      context.toast('Planned from tomorrow — check the Planner');
+                      for (var i = 0; i < days.length; i++) {
+                        s.setPlan(Plan(days[i], plan.days[i].pieces.map((p) => p.key).toList(), occasion));
+                      }
+                      if (!context.mounted) return;
+                      context.toast(
+                        'Planned from tomorrow',
+                        undo: () {
+                          for (final e in before.entries) {
+                            e.value == null ? s.clearPlan(e.key) : s.setPlan(e.value!);
+                          }
+                        },
+                      );
                       openTab(context, 1, view: 1);
                     },
                   ),

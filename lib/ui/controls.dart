@@ -30,14 +30,15 @@ class Btn extends StatelessWidget {
       mainAxisSize: block ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (icon != null) ...[Icon(icon, size: small ? 17 : 19, color: fg), const SizedBox(width: 8)],
-        Flexible(
-          child: Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontFamily: T.body, fontSize: small ? 14 : 16, fontWeight: FontWeight.w600, color: color ?? fg),
+        if (icon != null) ...[Icon(icon, size: small ? 17 : 19, color: fg), if (label.isNotEmpty) const SizedBox(width: 8)],
+        if (label.isNotEmpty)
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontFamily: T.body, fontSize: small ? 14 : 16, fontWeight: FontWeight.w600, color: color ?? fg),
+            ),
           ),
-        ),
         if (trailing != null) ...[const SizedBox(width: 8), Icon(trailing, size: 18, color: fg)],
       ],
     );
@@ -60,7 +61,7 @@ class Btn extends StatelessWidget {
           child: Container(
             height: h,
             width: block ? double.infinity : null,
-            padding: EdgeInsets.symmetric(horizontal: kind == BtnKind.link ? 8 : (small ? 14 : 20)),
+            padding: EdgeInsets.symmetric(horizontal: kind == BtnKind.link || label.isEmpty ? 8 : (small ? 14 : 20)),
             alignment: Alignment.center,
             child: child,
           ),

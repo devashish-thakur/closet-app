@@ -28,10 +28,18 @@ class IoStorage implements Storage {
     return _root = d;
   }
 
+  var _seq = 0;
   Future<void> _atomic(File f, List<int> bytes) async {
-    final tmp = File('${f.path}.tmp');
+    // a unique temporary file per write, so two writes can never interleave into one file
+    final tmp = File('${f.path}.${DateTime.now().microsecondsSinceEpoch}.${_seq++}.tmp');
     await tmp.writeAsBytes(bytes, flush: true);
     await tmp.rename(f.path);
+  }
+
+  @override
+  Future<void> keepBrokenDb() async {
+    final f = File('${(await _dir()).path}/closet.json');
+    if (await f.exists()) await f.copy('${(await _dir()).path}/closet.unreadable-${DateTime.now().millisecondsSinceEpoch}.json');
   }
 
   @override
@@ -104,7 +112,7 @@ class IoStorage implements Storage {
           if (f is File) await f.copy('${d.path}/blobs/${f.uri.pathSegments.last}');
         }
       }
-      return db.readAsString();
+      return await db.readAsString();
     } finally {
       if (await out.exists()) await out.delete(recursive: true);
     }

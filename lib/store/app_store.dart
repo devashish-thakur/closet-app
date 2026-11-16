@@ -63,7 +63,11 @@ class AppStore extends ChangeNotifier {
       final s = await storage.readDb();
       if (s != null) _fromJson(jsonDecode(s) as Map<String, dynamic>);
     } catch (e) {
+      // keep the unreadable file aside so the empty closet saved later cannot destroy it
       debugPrint('Could not read the closet: $e');
+      try {
+        await storage.keepBrokenDb();
+      } catch (_) {}
     }
     loaded = true;
     _changed(save: false);
@@ -107,9 +111,15 @@ class AppStore extends ChangeNotifier {
     }
   }
 
-  Future<void> flush() async {
+  Future<void> _writes = Future.value();
+
+  /// Save now. Writes run one after another (each a snapshot of the state when it was asked
+  /// for), and nothing is written before the closet has been loaded.
+  Future<void> flush() {
     _saveTimer?.cancel();
-    await storage.writeDb(jsonEncode(toJson()));
+    if (!loaded) return Future.value();
+    final json = jsonEncode(toJson());
+    return _writes = _writes.then((_) => storage.writeDb(json)).catchError((Object e) => debugPrint('Could not save the closet: $e'));
   }
 
   // ------------------------------------------------------------ settings
@@ -181,19 +191,23 @@ class AppStore extends ChangeNotifier {
     _changed();
   }
 
-  /// Removes an item; its images are deleted a little later so the removal can be undone.
+  /// Removes an item. Its images stay until [purgeImages] (once Undo is no longer offered).
   Item? deleteItem(String id) {
     final it = item(id);
     if (it == null) return null;
     items.removeWhere((x) => x.id == id);
     _changed();
-    Timer(const Duration(seconds: 8), () async {
-      if (item(id) != null) return; // restored
+    return it;
+  }
+
+  /// Deletes the images of items that are gone for good (not restored in the meantime).
+  Future<void> purgeImages(Iterable<Item> gone) async {
+    for (final it in gone) {
+      if (item(it.id) != null) continue; // restored
       for (final k in [it.image, it.srcCrop]) {
         if (k != null) await storage.deleteBlob(k);
       }
-    });
-    return it;
+    }
   }
 
   void restoreItem(Item it) => putItems([it]);

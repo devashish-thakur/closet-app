@@ -34,7 +34,8 @@ class ItemDetail extends StatelessWidget {
     final worn = s.wearCounts[item.id] ?? 0;
     final l = s.lastWorn[item.id];
     final wornToday = s.wearOn(todayISO())?.itemIds.contains(item.id) ?? false;
-    final outfits = generate(s.pieces, s.outfitContext, 60).where((o) => o.pieces.any((p) => p.key == item.id));
+    final me = s.pieces.where((p) => p.key == item.id).firstOrNull;
+    final outfits = me == null ? const <ScoredOutfit>[] : outfitsWith(me, [...s.available, me], s.outfitContext, 12);
     final seen = <String>{};
     final pairs = <Item>[];
     for (final o in outfits) {
@@ -118,7 +119,11 @@ class ItemDetail extends StatelessWidget {
                         if (v == 'delete') {
                           final gone = s.deleteItem(item.id);
                           if (!context.mounted) return;
-                          context.toast('${item.name} deleted', undo: gone == null ? null : () => s.restoreItem(gone));
+                          context.toast(
+                            '${item.name} deleted',
+                            undo: gone == null ? null : () => s.restoreItem(gone),
+                            onGone: gone == null ? null : () => s.purgeImages([gone]),
+                          );
                           Navigator.pop(context);
                         }
                       },
@@ -834,8 +839,8 @@ void _planWith(BuildContext context, AppStore s, Item item) {
       builder: (c, set) {
         final base = s.outfitContext;
         final ctx = base.copyWith(temp: s.weather?.dayOf(day)?.max ?? base.temp, rain: s.weather?.dayOf(day)?.rain ?? 0);
-        final pool = [...s.available.where((p) => p.key != item.id), ...s.pieces.where((p) => p.key == item.id)];
-        final options = generate(pool, ctx, 60).where((o) => o.pieces.any((p) => p.key == item.id)).take(4).toList();
+        final me = s.pieces.where((p) => p.key == item.id).firstOrNull;
+        final options = me == null ? const <ScoredOutfit>[] : outfitsWith(me, s.available, ctx, 4);
         String label(String d) => d == today ? 'Today' : (d == addDays(today, 1) ? 'Tomorrow' : _days[parseISO(d).weekday - 1]);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
