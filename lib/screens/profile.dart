@@ -197,7 +197,13 @@ class ProfileTab extends StatelessWidget {
                           if (i > 0) const SizedBox(width: 2),
                           Expanded(
                             flex: (m.$3 * 1000).round().clamp(1, 1000),
-                            child: Container(color: hexColor(m.$2)),
+                            // a hairline keeps black visible on the dark card
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: hexColor(m.$2),
+                                border: T.dark ? Border.all(color: const Color(0x40FFFFFF), width: 0.5) : null,
+                              ),
+                            ),
                           ),
                         ],
                         if (mix.isEmpty) Expanded(child: Container(color: T.line)),
