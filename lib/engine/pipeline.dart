@@ -1199,7 +1199,8 @@ class ExtractOptions {
 typedef Progress = void Function(String stage, double fraction);
 
 /// Everything after the two networks: deterministic, testable from cached model outputs.
-ExtractResult postProcess(RGBImage img, List<Float32List> P, Float32List F, [ExtractOptions opts = const ExtractOptions()]) {
+ExtractResult postProcess(RGBImage img, List<Float32List> P, Float32List F, [ExtractOptions opts = const ExtractOptions(), Progress? progress]) {
+  final say = progress ?? (_, _) {};
   final w = img.w, h = img.h;
   final timings = <String, int>{};
   final sw = Stopwatch()..start();
@@ -1214,6 +1215,7 @@ ExtractResult postProcess(RGBImage img, List<Float32List> P, Float32List F, [Ext
   final info = _SplitInfo();
   var garments = _splitGarments(img, P, F, idx, info);
   lap('split');
+  say('Cleaning edges', 0.7);
   final skipped = <String>[];
   var mode = 'worn';
   if (!info.person) {
@@ -1266,10 +1268,12 @@ ExtractResult postProcess(RGBImage img, List<Float32List> P, Float32List F, [Ext
   if (info.person) {
     _tidySkinBorder(garments, F, claimed, w, h, scale);
     if (opts.complete) {
+      say('Rebuilding hidden parts', 0.78);
       _completeOcclusions(img, garments, F, claimed, scale);
       lap('complete');
     }
   }
+  say('Refining edges', 0.86);
   for (final g in garments) {
     final r = matteGarment(g.image ?? img.rgb, w, h, g.mask, scale, g.never);
     g.alpha = r.alpha;

@@ -4,8 +4,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:fitted/engine/engine.dart';
 import 'package:fitted/engine/imageops.dart';
 import 'package:fitted/engine/pipeline.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Float32List _f32(String p) {
@@ -14,6 +16,29 @@ Float32List _f32(String p) {
 }
 
 void main() {
+  test('background steps run in a real isolate and stream progress', () async {
+    final dir = Platform.environment['PARITY_DIR'];
+    if (dir == null) return;
+    final d = Directory(dir).listSync().whereType<Directory>().firstWhere((x) => x.path.endsWith('polo.png'));
+    final meta = jsonDecode(File('${d.path}/meta.json').readAsStringSync()) as Map<String, dynamic>;
+    final img = RGBImage(meta['w'] as int, meta['h'] as int, File('${d.path}/rgb.bin').readAsBytesSync());
+    final P = List.generate(4, (k) => Float32List.fromList(_f32('${d.path}/P$k.bin')));
+    final F = Float32List.fromList(_f32('${d.path}/F.bin'));
+    expect((await chwInBackground(img, 768, true)).length, 3 * 768 * 768);
+    expect(await zoomInBackground(img, P, F), isA<List<List<int>>>());
+    // a progress callback that captures UI-ish state must not be sent to the isolate
+    final stages = <String>[];
+    final notifier = ValueNotifier<int>(0)..addListener(() {});
+    final r = await finishInBackground(img, P, F, (s, f) {
+      stages.add(s);
+      notifier.value++;
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(r.garments.length, 1);
+    expect(r.garments.first.png.length, greaterThan(1000));
+    expect(stages, containsAll(['Cleaning edges', 'Refining edges', 'Saving cutouts']));
+  });
+
   final dir = Platform.environment['PARITY_DIR'];
   if (dir == null || !Directory(dir).existsSync()) {
     test('parity data missing', () {}, skip: 'set PARITY_DIR to run the engine parity test');

@@ -37,7 +37,31 @@ class CutoutResult {
 typedef EngineProgress = void Function(String stage, double fraction);
 
 /// Heavy pure-Dart work goes to a background isolate (web has none, so it runs inline there).
+/// Each step is a top-level function taking only plain data, so nothing from the UI (callbacks,
+/// widgets, notifiers) is ever captured and sent to the isolate.
 Future<R> _bg<R>(R Function() f) => kIsWeb ? Future<R>(f) : Isolate.run(f);
+
+Future<Float32List> chwInBackground(RGBImage img, int size, bool cloth) => _bg(() => toCHW(img, size, cloth));
+Future<List<Float32List>> parseInBackground(Float32List logits, int w, int h) => _bg(() => parsePlanes(logits, w, h));
+Future<Float32List> saliencyInBackground(Float32List y, int w, int h) => _bg(() => saliencyPlane(y, w, h));
+Future<List<List<int>>> zoomInBackground(RGBImage img, List<Float32List> P, Float32List F) => _bg(() => zoomCrops(img, P, F));
+
+/// Post-processing and encoding in the background, with stage updates streamed back to [progress].
+Future<CutoutResult> finishInBackground(RGBImage img, List<Float32List> P, Float32List F, EngineProgress progress) async {
+  if (kIsWeb) return _finish(img, P, F, progress);
+  final port = ReceivePort();
+  port.listen((m) {
+    if (m is List && m.length == 2) progress(m[0] as String, (m[1] as num).toDouble());
+  });
+  try {
+    return await _finishIsolate(img, P, F, port.sendPort);
+  } finally {
+    port.close();
+  }
+}
+
+Future<CutoutResult> _finishIsolate(RGBImage img, List<Float32List> P, Float32List F, SendPort send) =>
+    Isolate.run(() => _finish(img, P, F, (s, f) => send.send([s, f])));
 
 class CutoutEngine {
   CutoutEngine._();
@@ -104,29 +128,29 @@ class CutoutEngine {
     }
 
     p('Finding clothes', 0.08);
-    final x1 = await _bg(() => toCHW(img, 768, true));
+    final x1 = await chwInBackground(img, 768, true);
     final logits = await _run(_cloth!, x1, [1, 3, 768, 768]);
-    final P = await _bg(() => parsePlanes(logits, w, h));
+    final P = await parseInBackground(logits, w, h);
     lap('parse');
     p('Finding the person', 0.35);
-    final x2 = await _bg(() => toCHW(img, 1024, false));
+    final x2 = await chwInBackground(img, 1024, false);
     final sal = await _run(_person!, x2, [1, 3, 1024, 1024]);
-    final F = await _bg(() => saliencyPlane(sal, w, h));
+    final F = await saliencyInBackground(sal, w, h);
     lap('saliency');
-    final crops = await _bg(() => zoomCrops(img, P, F));
+    final crops = await zoomInBackground(img, P, F);
     if (crops.isNotEmpty) {
       p('Looking closer', 0.5);
       for (final rect in crops) {
         final crop = cropImage(img, rect[0], rect[1], rect[2], rect[3]);
-        final xc = await _bg(() => toCHW(crop, 768, true));
+        final xc = await chwInBackground(crop, 768, true);
         final lc = await _run(_cloth!, xc, [1, 3, 768, 768]);
-        final pc = await _bg(() => parsePlanes(lc, crop.w, crop.h));
+        final pc = await parseInBackground(lc, crop.w, crop.h);
         pasteParse(P, w, rect, pc);
       }
       lap('zoom');
     }
     p('Separating garments', 0.62);
-    final out = await _bg(() => _finish(img, P, F));
+    final out = await finishInBackground(img, P, F, p);
     lap('post');
     out.timings.addAll(timings);
     p('Done', 1);
@@ -135,8 +159,9 @@ class CutoutEngine {
 }
 
 /// Post-processing + encoding, in the background isolate.
-CutoutResult _finish(RGBImage img, List<Float32List> P, Float32List F) {
-  final r = postProcess(img, P, F);
+CutoutResult _finish(RGBImage img, List<Float32List> P, Float32List F, Progress say) {
+  final r = postProcess(img, P, F, const ExtractOptions(), say);
+  say('Saving cutouts', 0.95);
   final garments = <CutoutGarment>[];
   for (final g in r.garments) {
     final b = g.bbox!;
