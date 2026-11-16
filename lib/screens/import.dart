@@ -139,6 +139,7 @@ class CutoutQueue extends ChangeNotifier {
           imageH: f.g.h,
           source: source,
           notes: f.g.notes,
+          patterned: f.g.patterned,
         ),
       );
     }
@@ -812,6 +813,7 @@ Future<void> addPhotoToItem(BuildContext context, Item item) async {
   it.imageH = g.h;
   if (g.colours.isNotEmpty) it.colours = g.colours;
   it.notes = g.notes;
+  it.patterned = g.patterned;
   it.arriving = false;
   store.putItems([it]);
   if (context.mounted) context.toast('Photo added — ${it.name} now has a real cutout');

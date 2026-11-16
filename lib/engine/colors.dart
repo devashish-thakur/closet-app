@@ -1,4 +1,5 @@
 // Colour analysis of a cutout, and the named fashion palette the outfit rules reason with.
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'imageops.dart';
@@ -165,4 +166,47 @@ List<ColourInfo> analyseColours(Uint8List rgb, Float32List alpha, [int k = 3]) {
     }
   }
   return merged;
+}
+
+/// Is the garment patterned (stripes, checks, prints) rather than a solid colour?
+/// Share of neighbouring opaque pixels, away from the outline, with a sharp colour step.
+/// Shading and folds change colour gradually; a pattern changes it abruptly and often.
+bool isPatterned(Uint8List rgb, Float32List alpha, int w, int h) => patternScore(rgb, alpha, w, h) > 0.05;
+
+/// Share of sharp colour steps between neighbouring inner pixels (0 for a flat colour).
+double patternScore(Uint8List rgb, Float32List alpha, int w, int h) {
+  final step = math.max(1, (math.max(w, h) / 220).round());
+  final sw = w ~/ step, sh = h ~/ step;
+  if (sw < 8 || sh < 8) return 0;
+  final lab = List<List<double>?>.filled(sw * sh, null);
+  for (var y = 0; y < sh; y++) {
+    for (var x = 0; x < sw; x++) {
+      final i = (y * step) * w + x * step;
+      if (alpha[i] < 0.95) continue;
+      lab[y * sw + x] = rgbToLab(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]);
+    }
+  }
+  bool inner(int x, int y) {
+    // two samples in from the outline in every direction
+    for (var d = 1; d <= 2; d++) {
+      if (x - d < 0 || y - d < 0 || x + d >= sw || y + d >= sh) return false;
+      if (lab[y * sw + x - d] == null || lab[y * sw + x + d] == null || lab[(y - d) * sw + x] == null || lab[(y + d) * sw + x] == null) return false;
+    }
+    return true;
+  }
+
+  var pairs = 0, sharp = 0;
+  for (var y = 0; y < sh - 1; y++) {
+    for (var x = 0; x < sw - 1; x++) {
+      final a = lab[y * sw + x];
+      if (a == null || !inner(x, y)) continue;
+      for (final b in [lab[y * sw + x + 1], lab[(y + 1) * sw + x]]) {
+        if (b == null) continue;
+        pairs++;
+        final dl = 0.5 * (a[0] - b[0]), da = a[1] - b[1], db = a[2] - b[2]; // shine and shade are mostly lightness
+        if (dl * dl + da * da + db * db > 18 * 18) sharp++;
+      }
+    }
+  }
+  return pairs > 200 ? sharp / pairs : 0;
 }

@@ -20,7 +20,8 @@ class CutoutGarment {
   final int w, h;
   final List<ColourInfo> colours;
   final List<String> notes;
-  CutoutGarment(this.label, this.png, this.src, this.w, this.h, this.colours, this.notes);
+  final bool patterned;
+  CutoutGarment(this.label, this.png, this.src, this.w, this.h, this.colours, this.notes, {this.patterned = false});
 }
 
 class CutoutResult {
@@ -157,7 +158,7 @@ CutoutResult _finish(RGBImage img, List<Float32List> P, Float32List F) {
       crop.setRange(y * cw * 3, (y + 1) * cw * 3, srcRgb, ((y + b[1]) * img.w + b[0]) * 3);
     }
     final jpg = im.encodeJpg(im.Image.fromBytes(width: cw, height: ch, bytes: crop.buffer, numChannels: 3), quality: 90);
-    garments.add(CutoutGarment(g.label, png, jpg, cw, ch, g.colours, g.notes));
+    garments.add(CutoutGarment(g.label, png, jpg, cw, ch, g.colours, g.notes, patterned: isPatterned(g.rgb!, g.alpha!, cw, ch)));
   }
   final ts = math.min(1.0, 360 / math.max(img.w, img.h));
   final small = resizeRGB(img, math.max(1, (img.w * ts).round()), math.max(1, (img.h * ts).round()));

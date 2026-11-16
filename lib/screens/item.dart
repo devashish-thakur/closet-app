@@ -185,6 +185,7 @@ class ItemDetail extends StatelessWidget {
                                 catInfo(item.category).label,
                                 if (item.style != null) item.style!,
                                 if (item.colours.isNotEmpty) item.colours.map((c) => c.name).join(', '),
+                                if (item.patterned) 'patterned',
                               ].join(' · '),
                               style: T.smallMuted,
                             ),
@@ -555,6 +556,20 @@ class _EditItemState extends State<EditItem> {
                 for (final o in seasonsAll) FChip(o, soft: true, on: x.seasons.contains(o), onTap: () => setState(() => x.seasons = tog(x.seasons, o))),
               ],
             ),
+          ],
+        ),
+        Row(
+          children: [
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Patterned', style: T.b14),
+                  Text('Stripes, checks or a print — outfits keep it to one pattern', style: T.tinyMuted),
+                ],
+              ),
+            ),
+            FSwitch(value: x.patterned, onChanged: (v) => setState(() => x.patterned = v), label: 'Patterned'),
           ],
         ),
         if (x.arriving)

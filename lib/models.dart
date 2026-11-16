@@ -54,6 +54,7 @@ class Item {
   List<String> notes;
   bool arriving; // bought through the app, not yet photographed
   bool inWash; // in the laundry: left out of outfit picks
+  bool patterned; // stripes, checks, prints
 
   Item({
     required this.id,
@@ -75,6 +76,7 @@ class Item {
     List<String>? notes,
     this.arriving = false,
     this.inWash = false,
+    this.patterned = false,
   }) : occasions = occasions ?? [],
        seasons = seasons ?? [],
        notes = notes ?? [];
@@ -101,6 +103,7 @@ class Item {
     'notes': notes,
     'arriving': arriving,
     'inWash': inWash,
+    'patterned': patterned,
   };
 
   factory Item.fromJson(Map<String, dynamic> j) => Item(
@@ -123,6 +126,7 @@ class Item {
     notes: _strs(j['notes']),
     arriving: j['arriving'] as bool? ?? false,
     inWash: j['inWash'] as bool? ?? false,
+    patterned: j['patterned'] as bool? ?? false,
   );
 }
 

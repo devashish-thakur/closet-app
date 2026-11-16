@@ -218,6 +218,17 @@ void main() {
     }
   });
 
+  test('two patterns are marked down, one pattern is called out', () {
+    Piece pc(String id, Category c, String col, {bool pat = false}) => itemPiece(item(id, c, col)..patterned = pat);
+    final plain = [pc('t', Category.top, 'Navy', pat: true), pc('b', Category.bottom, 'Beige')];
+    final busy = [pc('t', Category.top, 'Navy', pat: true), pc('b', Category.bottom, 'Beige', pat: true)];
+    expect(scoreOutfit(busy, ctx).score, lessThan(scoreOutfit(plain, ctx).score));
+    expect(scoreOutfit(busy, ctx).reason('colour'), contains('two patterns'));
+    expect(scoreOutfit(plain, ctx).reason('colour'), contains('stand out'));
+    expect(quickScore(busy, ctx), closeTo(scoreOutfit(busy, ctx).score, 1e-9));
+    expect(Item.fromJson((item('z', Category.top, 'Red')..patterned = true).toJson()).patterned, isTrue);
+  });
+
   test('dates', () {
     expect(addDays('2026-02-28', 1), '2026-03-01');
     expect(daysBetween('2026-11-10', '2026-11-16'), 6);

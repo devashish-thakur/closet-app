@@ -24,6 +24,7 @@ class Piece {
   final int warmth;
   final List<String> occasions;
   final int? lastWorn; // days since worn (owned only)
+  final bool patterned;
   Piece({
     required this.key,
     required this.owned,
@@ -36,6 +37,7 @@ class Piece {
     required this.warmth,
     required this.occasions,
     this.lastWorn,
+    this.patterned = false,
   });
 }
 
@@ -110,6 +112,7 @@ Piece itemPiece(Item it, [int? daysSinceWorn]) => Piece(
   warmth: it.warmth == 0 ? 1 : it.warmth,
   occasions: it.occasions,
   lastWorn: daysSinceWorn,
+  patterned: it.patterned,
 );
 
 Piece productPiece(Product p) => Piece(
@@ -176,6 +179,11 @@ double quickScore(List<Piece> pieces, OutfitContext ctx) {
     colourScore = 0.8 * colourScore + 0.2 * math.min(s1, s2);
   }
   if (outer != null) colourScore = 0.85 * colourScore + 0.15 * relateScore(outer.colour, b.colour);
+  var prints = 0;
+  for (final p in pieces) {
+    if (p.patterned && p.category != Category.shoes) prints++;
+  }
+  if (prints >= 2) colourScore -= patternClash;
   colourScore = (colourScore + 0.04 * (ctx.votes[rel.name] ?? 0).clamp(-3, 3)).clamp(0.0, 1.0);
   final need = neededWarmth(ctx.temp);
   final have = math.max(b.warmth, bottom != null ? 1 : 0) + (outer?.warmth ?? 0);
@@ -221,6 +229,9 @@ Relate relate(Colour a, Colour b) {
   return Relate(Relation.clash, 0.25, contrast, '$A and $B compete for attention');
 }
 
+/// Colour-score penalty when two patterned pieces are worn together.
+const patternClash = 0.15;
+
 int neededWarmth(double temp) => temp >= 20 ? 1 : (temp >= 14 ? 2 : 3);
 
 Piece? _find(List<Piece> ps, bool Function(Piece p) f) {
@@ -258,6 +269,13 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
     }
   }
   if (outer != null) colourScore = 0.85 * colourScore + 0.15 * relate(outer.colour, base.colour).score;
+  final prints = pieces.where((p) => p.patterned && p.category != Category.shoes).toList();
+  if (prints.length >= 2) {
+    colourScore -= patternClash;
+    colourText += '; two patterns compete — let one lead';
+  } else if (prints.length == 1 && pieces.where((p) => p != prints.first && p.category != Category.shoes).every((p) => p.colour.neutral)) {
+    colourText += '; plain pieces let the ${prints.first.name.toLowerCase()} stand out';
+  }
   final vote = ctx.votes[main.relation.name] ?? 0;
   colourScore = (colourScore + 0.04 * vote.clamp(-3, 3)).clamp(0.0, 1.0);
   reasons.add(Reason('colour', 'Colour', colourText));

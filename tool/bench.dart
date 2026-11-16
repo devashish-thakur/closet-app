@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:convert';
 
+import 'package:fitted/engine/colors.dart';
 import 'package:fitted/engine/imageops.dart';
 import 'package:fitted/engine/pipeline.dart';
 
@@ -21,5 +22,9 @@ void main(List<String> args) {
     final sw = Stopwatch()..start();
     final r = postProcess(img, P, F);
     print('${d.path.split('/').last.padRight(14)} ${sw.elapsedMilliseconds} ms  ${r.timings}');
+    for (final g in r.garments) {
+      final b = g.bbox!;
+      print('   ${g.label.padRight(6)} ${g.colours.map((c) => c.name).join('/')}  pattern ${patternScore(g.rgb!, g.alpha!, b[2] - b[0], b[3] - b[1]).toStringAsFixed(3)}');
+    }
   }
 }
