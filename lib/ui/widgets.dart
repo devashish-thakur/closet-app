@@ -334,33 +334,38 @@ class Collage extends StatelessWidget {
     final shoes = _f((p) => p.category == Category.shoes);
     final outer = _f((p) => p.category == Category.outer);
     final extra = _f((p) => p.category == Category.accessory);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        height: height,
-        color: bg,
-        child: LayoutBuilder(
-          builder: (context, c) {
-            final W = c.maxWidth;
-            Widget box(double l, double t, double w, double h, Piece p, double size) => Positioned(
-              left: W * l / 100,
-              top: t * k,
-              width: W * w / 100,
-              height: h * k,
-              child: Center(
-                child: PieceArt(piece: p, size: size),
-              ),
-            );
-            return Stack(
-              children: [
-                if (outer != null) box(2, 4, 40, 120, outer, 110 * k),
-                if (bottom != null) box(52, 10, 40, 176, bottom, 160 * k),
-                if (top != null) box(outer != null ? 22 : 6, 8, 44, 140 * (bottom != null ? 1 : 1.3), top, (bottom != null ? 120 : 170) * k),
-                if (shoes != null) box(bottom != null ? 10 : 58, 130, 34, 60, shoes, 84 * k),
-                if (extra != null) box(bottom != null ? 38 : 60, bottom != null ? 128 : 20, 22, 62, extra, 54 * k),
-              ],
-            );
-          },
+    return Semantics(
+      label: pieces.isEmpty ? 'Empty outfit' : 'Outfit: ${pieces.map((p) => p.name).join(', ')}',
+      image: true,
+      excludeSemantics: true,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          height: height,
+          color: bg,
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final W = c.maxWidth;
+              Widget box(double l, double t, double w, double h, Piece p, double size) => Positioned(
+                left: W * l / 100,
+                top: t * k,
+                width: W * w / 100,
+                height: h * k,
+                child: Center(
+                  child: PieceArt(piece: p, size: size),
+                ),
+              );
+              return Stack(
+                children: [
+                  if (outer != null) box(2, 4, 40, 120, outer, 110 * k),
+                  if (bottom != null) box(52, 10, 40, 176, bottom, 160 * k),
+                  if (top != null) box(outer != null ? 22 : 6, 8, 44, 140 * (bottom != null ? 1 : 1.3), top, (bottom != null ? 120 : 170) * k),
+                  if (shoes != null) box(bottom != null ? 10 : 58, 130, 34, 60, shoes, 84 * k),
+                  if (extra != null) box(bottom != null ? 38 : 60, bottom != null ? 128 : 20, 22, 62, extra, 54 * k),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
