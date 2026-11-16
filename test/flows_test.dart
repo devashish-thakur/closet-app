@@ -1,6 +1,5 @@
 // End-to-end user flows with a fake cutout engine (the real one needs the phone's ONNX Runtime).
 import 'dart:typed_data';
-import 'dart:ui' show Size;
 
 import 'package:fitted/engine/colors.dart';
 import 'package:fitted/engine/engine.dart';

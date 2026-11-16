@@ -1,3 +1,4 @@
+// ignore_for_file: avoid_print
 // Release-mode (AOT) timing of the cutout post-processing on recorded model outputs.
 // dart compile exe tool/bench.dart -o /tmp/bench && /tmp/bench $PARITY_DIR
 import 'dart:io';

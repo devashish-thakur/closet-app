@@ -1,6 +1,5 @@
 // The cutout steps that run in a background isolate on the phone, run here in a real isolate on
 // synthetic model outputs (a "product shot" of a navy top on a white backdrop).
-import 'dart:typed_data';
 
 import 'package:fitted/engine/engine.dart';
 import 'package:fitted/engine/imageops.dart';

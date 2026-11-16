@@ -2,7 +2,6 @@
 // engine that was verified earlier. Data: tool/dump_parity.ts writes it to $PARITY_DIR.
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:fitted/engine/engine.dart';
 import 'package:fitted/engine/imageops.dart';
