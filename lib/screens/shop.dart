@@ -204,20 +204,22 @@ class _ShopLookState extends State<ShopLook> {
   Widget build(BuildContext context) {
     final s = context.store;
     final c = s.catalog;
-    if (c == null)
+    if (c == null) {
       return const Screen(
         children: [
           Row(children: [BackBtn()]),
         ],
       );
+    }
     final look = s.resolve(widget.ids);
-    if (!look.any((p) => p.category == Category.top || p.category == Category.dress))
+    if (!look.any((p) => p.category == Category.top || p.category == Category.dress)) {
       return const Screen(
         children: [
           Row(children: [BackBtn()]),
           EmptyState(icon: I.bag, text: 'This look is no longer available.'),
         ],
       );
+    }
     final rows = look.map((p) => (p.owned && useOwn) ? (p, true, null as Product?) : (p, false, p.product ?? _similar(p, c.products))).toList();
     final toBuy = rows.where((r) => !r.$2 && r.$3 != null).toList();
     final total = toBuy.fold<int>(0, (a, r) => a + bestOffer(r.$3!).price);
@@ -398,19 +400,21 @@ class _ProductPageState extends State<ProductPage> {
     final s = context.store;
     final c = s.catalog;
     final p = c?.product(widget.id);
-    if (c == null)
+    if (c == null) {
       return const Screen(
         children: [
           Row(children: [BackBtn()]),
         ],
       );
-    if (p == null)
+    }
+    if (p == null) {
       return const Screen(
         children: [
           Row(children: [BackBtn()]),
           EmptyState(icon: I.bag, text: 'This product is no longer in the shop.'),
         ],
       );
+    }
     final sizes = s.setting<Map<String, String>>('sizes', {'top': 'M', 'waist': '32', 'shoes': 'UK 9'});
     final sizeOpts = p.category == Category.bottom
         ? ['28', '30', '32', '34', '36']
@@ -599,12 +603,13 @@ class Handoff extends StatelessWidget {
     final s = context.store;
     final c = s.catalog;
     final p = c?.product(id);
-    if (c == null || p == null)
+    if (c == null || p == null) {
       return const Screen(
         children: [
           Row(children: [BackBtn()]),
         ],
       );
+    }
     final offers = [...p.offers]..sort((a, b) => a.price - b.price);
     final o = offers[offer.clamp(0, offers.length - 1)];
     Widget check(String t) => Padding(

@@ -10,8 +10,8 @@ import 'storage.dart';
 Storage create() => IoStorage();
 
 class IoStorage implements Storage {
-  /// [root] and [temp] are for tests; the app uses its private and temporary folders.
-  IoStorage({Directory? root, Directory? temp}) : _given = root, _temp = temp;
+  /// [root] and [_temp] are for tests; the app uses its private and temporary folders.
+  IoStorage({Directory? root, this._temp}) : _given = root;
   final Directory? _given;
   Directory? _root;
   final Directory? _temp;

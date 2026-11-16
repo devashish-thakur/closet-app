@@ -169,8 +169,9 @@ class _TodayViewState extends State<TodayView> {
                       small: true,
                       icon: I.shuffle,
                       onTap: () {
-                        if (pager.hasClients)
+                        if (pager.hasClients) {
                           pager.animateToPage((i + 1) % list.length, duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
+                        }
                       },
                     ),
                   ],

@@ -403,7 +403,7 @@ class _EditItemState extends State<EditItem> {
     final s = context.storeRead;
     final x = it!;
     x.name = name.text.trim().isEmpty ? x.name : name.text.trim();
-    x.price = int.tryParse(price.text.replaceAll(RegExp(r'\D'), ''));
+    x.price = double.tryParse(price.text.replaceAll(RegExp(r'[^\d.]'), ''))?.round();
     final png = await editor.currentState?.export();
     if (png != null) x.image = await s.putBlob(png, 'png');
     s.putItems([x]);
@@ -672,7 +672,10 @@ class CutoutEditorState extends State<CutoutEditor> {
       final c = Completer<ui.Image>();
       ui.decodeImageFromPixels(Uint8List.fromList(rgba!), w, h, ui.PixelFormat.rgba8888, c.complete);
       final img = await c.future;
-      if (!mounted) return;
+      if (!mounted) {
+        img.dispose();
+        return;
+      }
       setState(() {
         view?.dispose();
         view = img;

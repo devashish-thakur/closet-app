@@ -81,6 +81,9 @@ class PhotoJob {
   double fraction = 0;
   Uint8List? thumb;
   String? message;
+
+  /// How many garments this photo gave.
+  int pieces = 0;
   PhotoJob(this.bytes);
 }
 
@@ -161,10 +164,9 @@ class CutoutQueue extends ChangeNotifier {
             _notify();
           },
         );
-        job.status = 'done';
-        job.thumb = r.thumb;
-        job.bytes = null;
-        job.fraction = 1;
+        // store the pieces first; the job only counts as done (and lets go of its photo) once
+        // everything is safely written, so a failure can be retried
+        final pieces = <Found>[];
         for (var n = 0; n < r.garments.length; n++) {
           final g = r.garments[n];
           final cat = _labelToCat[g.label] ?? Category.top;
@@ -176,8 +178,14 @@ class CutoutQueue extends ChangeNotifier {
             f.pngKey = await st.putBlob(g.png, 'png');
             f.srcKey = await st.putBlob(g.src, 'jpg');
           }
-          found.add(f);
+          pieces.add(f);
         }
+        found.addAll(pieces);
+        job.pieces = pieces.length;
+        job.status = 'done';
+        job.thumb = r.thumb;
+        job.bytes = null;
+        job.fraction = 1;
         persist();
       } catch (e) {
         job.status = 'error';
@@ -594,18 +602,50 @@ class ScanScreen extends StatefulWidget {
   State<ScanScreen> createState() => _ScanScreenState();
 }
 
-class _ScanScreenState extends State<ScanScreen> {
+class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   final q = CutoutQueue();
   CameraController? cam;
   bool? camOk;
   bool outfitMode = false;
+  final _told = <PhotoJob>{}; // jobs whose failure or empty result was already reported
 
   @override
   void initState() {
     super.initState();
-    q.addListener(() => setState(() {}));
+    WidgetsBinding.instance.addObserver(this);
+    q.addListener(_queueChanged);
     _initCamera();
     _warm();
+  }
+
+  void _queueChanged() {
+    if (!mounted) return;
+    setState(() {});
+    // say when a photo failed or had nothing in it (otherwise the camera just comes back)
+    for (final j in q.jobs) {
+      if (_told.contains(j)) continue;
+      if (j.status == 'error') {
+        _told.add(j);
+        context.toast(j.message ?? 'Could not cut out that photo');
+      } else if (j.status == 'done' && j.pieces == 0) {
+        _told.add(j);
+        context.toast('No clothes found — lay the piece flat and fill the frame');
+      }
+    }
+  }
+
+  /// The camera has to be let go when the app goes to the background and opened again after.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final c = cam;
+    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
+      if (c != null) {
+        setState(() => cam = null);
+        c.dispose();
+      }
+    } else if (state == AppLifecycleState.resumed && cam == null && camOk != false) {
+      _initCamera();
+    }
   }
 
   Future<void> _initCamera() async {
@@ -630,6 +670,7 @@ class _ScanScreenState extends State<ScanScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     cam?.dispose();
     q.dispose();
     super.dispose();
@@ -882,20 +923,24 @@ Future<void> addPhotoToItem(BuildContext context, Item item) async {
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (c) => AlertDialog(
-        backgroundColor: T.card,
-        content: ValueListenableBuilder<(String, double)>(
-          valueListenable: progress,
-          builder: (c, v, _) => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('${v.$1}…', style: T.small.copyWith(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 10),
-              ProgressBar(v.$2),
-              const SizedBox(height: 10),
-              const Text('Cut out on your phone — the photo never leaves it', style: T.tinyMuted),
-            ],
+      // Back must not close it: the pop below would then close the screen underneath instead
+      builder: (c) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          backgroundColor: T.card,
+          content: ValueListenableBuilder<(String, double)>(
+            valueListenable: progress,
+            builder: (c, v, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('${v.$1}…', style: T.small.copyWith(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 10),
+                ProgressBar(v.$2),
+                const SizedBox(height: 10),
+                const Text('Cut out on your phone — the photo never leaves it', style: T.tinyMuted),
+              ],
+            ),
           ),
         ),
       ),

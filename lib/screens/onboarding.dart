@@ -89,9 +89,13 @@ class Welcome extends StatelessWidget {
                             kind: BtnKind.link,
                             onTap: () async {
                               final s = context.storeRead;
-                              await seedSample(s);
-                              s.setSetting('onboarded', true);
+                              final n = await seedSample(s);
                               if (!context.mounted) return;
+                              if (n == 0) {
+                                context.toast('Could not load the sample clothes — add your own photos instead');
+                                return;
+                              }
+                              s.setSetting('onboarded', true);
                               context.toast('Sample closet added — replace it with your own photos any time');
                               goHome(context);
                             },
@@ -330,9 +334,10 @@ class _SetupState extends State<Setup> {
 }
 
 /// A small closet made from catalog products, so the app can be explored before adding photos.
-Future<void> seedSample(AppStore s) async {
+/// Fills the closet with sample pieces from the catalog; returns how many were added.
+Future<int> seedSample(AppStore s) async {
   final c = await s.loadCatalog();
-  if (c == null) return;
+  if (c == null) return 0;
   const pick = ['p005', 'p007', 'p002', 'p015', 'p018', 'p024', 'p028', 'p033', 'p038', 'p040', 'p013', 'p021', 'p044'];
   final items = <Item>[];
   var t = DateTime.now().millisecondsSinceEpoch;
@@ -363,4 +368,5 @@ Future<void> seedSample(AppStore s) async {
     s.logWear([items[1].id, items[3].id], addDays(today, -3));
     s.logWear([items[2].id, items[3].id], addDays(today, -8));
   }
+  return items.length;
 }

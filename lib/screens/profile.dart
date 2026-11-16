@@ -365,20 +365,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
     temp = TextEditingController(text: context.storeRead.setting<double>('manualTemp', 28).round().toString());
   }
 
+  bool _backingUp = false;
+
   Future<void> _backup() async {
-    final s = context.storeRead;
-    final (zip, bytes) = await s.exportBackup();
-    final path = zip ?? (bytes == null ? null : await s.storage.exportFile('fitted-closet-${todayISO()}.json', bytes));
-    if (path == null) {
-      if (mounted) context.toast('Backups are available in the phone app');
-      return;
+    if (_backingUp) return;
+    setState(() => _backingUp = true);
+    try {
+      final s = context.storeRead;
+      final (zip, bytes) = await s.exportBackup();
+      final path = zip ?? (bytes == null ? null : await s.storage.exportFile('fitted-closet-${todayISO()}.json', bytes));
+      if (path == null) {
+        if (mounted) context.toast('Backups are available in the phone app');
+        return;
+      }
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(path, mimeType: path.endsWith('.zip') ? 'application/zip' : 'application/json')],
+          subject: 'Fitted closet backup',
+        ),
+      );
+    } catch (e) {
+      if (mounted) context.toast('Could not make the backup — check free space and try again');
+    } finally {
+      if (mounted) setState(() => _backingUp = false);
     }
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(path, mimeType: path.endsWith('.zip') ? 'application/zip' : 'application/json')],
-        subject: 'Fitted closet backup',
-      ),
-    );
   }
 
   Future<void> _restore() async {
@@ -447,7 +457,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         section(
           'Closet',
           ListGroup([
-            ListRow(icon: I.download, title: 'Back up my closet', subtitle: 'One file with every item and photo — keep it in your own cloud', onTap: _backup),
+            ListRow(
+              icon: I.download,
+              title: _backingUp ? 'Packing your closet…' : 'Back up my closet',
+              subtitle: 'One file with every item and photo — keep it in your own cloud',
+              onTap: _backingUp ? null : _backup,
+            ),
             ListRow(icon: I.upload, title: 'Restore from a backup', onTap: _restore),
             ListRow(icon: I.user, title: 'Sizes, occasions & stores', chevron: true, onTap: () => context.go('/setup?next=back')),
           ]),
@@ -503,7 +518,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: TextField(
                         controller: temp,
                         keyboardType: const TextInputType.numberWithOptions(signed: true),
-                        onChanged: (v) => s.setSetting('manualTemp', (int.tryParse(v.replaceAll(RegExp(r'[^\d-]'), '')) ?? 0).toDouble()),
+                        onChanged: (v) => s.setSetting('manualTemp', (double.tryParse(v.replaceAll(RegExp(r'[^\d.-]'), '')) ?? 0).clamp(-40.0, 55.0)),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -553,8 +568,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               context,
               'Delete everything?',
               'Every item, outfit and setting on this phone will be deleted. Make a backup first if you want to keep them.',
-            ))
+            )) {
               return;
+            }
             importQueue.clear();
             await s.deleteAll();
             if (!context.mounted) return;

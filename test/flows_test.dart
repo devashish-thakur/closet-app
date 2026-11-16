@@ -112,6 +112,23 @@ void main() {
     await t.runAsync(s.flush);
   });
 
+  testWidgets('item: a price typed with separators and paise is read right', (t) async {
+    final s = await _app(t);
+    final it = s.itemsNewestFirst.first;
+    navigatorKey.currentState!.pushNamed('/item/${it.id}/edit');
+    await settle(t);
+    final field = find.byWidgetPredicate((w) => w is TextField && w.keyboardType == TextInputType.number);
+    await t.ensureVisible(field);
+    await t.enterText(field, '₹1,299.50');
+    final save = find.text('Save', skipOffstage: false);
+    await t.ensureVisible(save);
+    await settle(t);
+    await t.tap(save);
+    await settle(t);
+    expect(s.item(it.id)!.price, 1300);
+    await t.runAsync(s.flush);
+  });
+
   testWidgets('trip: plan four days into the planner', (t) async {
     final s = await _app(t);
     navigatorKey.currentState!.pushNamed('/trip');

@@ -89,11 +89,11 @@ class CutoutEngine {
     final opts = kIsWeb ? OrtSessionOptions() : OrtSessionOptions(intraOpNumThreads: 4);
     if (kIsWeb) {
       // the web plugin fetches the model by URL; Flutter serves assets under assets/
-      _cloth = await ort.createSession('assets/$clothAsset', options: opts);
-      _person = await ort.createSession('assets/$personAsset', options: opts);
+      _cloth ??= await ort.createSession('assets/$clothAsset', options: opts);
+      _person ??= await ort.createSession('assets/$personAsset', options: opts);
     } else {
-      _cloth = await ort.createSessionFromAsset(clothAsset, options: opts);
-      _person = await ort.createSessionFromAsset(personAsset, options: opts);
+      _cloth ??= await ort.createSessionFromAsset(clothAsset, options: opts);
+      _person ??= await ort.createSessionFromAsset(personAsset, options: opts);
     }
   }
 
