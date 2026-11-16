@@ -261,6 +261,16 @@ class AppStore extends ChangeNotifier {
         .toList();
   }
 
+  /// Outfits the user asked not to see again (owned piece keys, sorted, joined).
+  static String outfitKey(Iterable<String> keys) => (keys.where((k) => !k.startsWith('p:')).toList()..sort()).join('|');
+  Set<String> get hiddenOutfits => setting<List<String>>('hiddenOutfits', []).toSet();
+  void hideOutfit(Iterable<String> keys, bool hide) {
+    final h = hiddenOutfits;
+    final k = outfitKey(keys);
+    hide ? h.add(k) : h.remove(k);
+    setSetting('hiddenOutfits', h.toList());
+  }
+
   /// Pieces that can be suggested today (not in the wash).
   List<Piece> get available => pieces.where((p) => p.item?.inWash != true).toList();
 

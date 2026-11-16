@@ -274,6 +274,16 @@ void main() {
     expect(defaultName(Category.bottom, ['Black', 'Beige'], patterned: true, style: 'skirt'), 'Black & beige print skirt');
   });
 
+  test('hidden outfits', () async {
+    final s = AppStore(storage: MemStorage());
+    await s.load();
+    s.hideOutfit(['b', 'a', 'p:x'], true);
+    expect(s.hiddenOutfits, {'a|b'});
+    expect(AppStore.outfitKey(['a', 'b']), 'a|b');
+    s.hideOutfit(['a', 'b'], false);
+    expect(s.hiddenOutfits, isEmpty);
+  });
+
   test('dates', () {
     expect(addDays('2026-02-28', 1), '2026-03-01');
     expect(daysBetween('2026-11-10', '2026-11-16'), 6);

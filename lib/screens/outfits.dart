@@ -69,7 +69,8 @@ class _TodayViewState extends State<TodayView> {
     final ctx = s.outfitContext;
     final key = '${s.version}|${ctx.temp}|${ctx.rain}|${ctx.occasion}';
     if (key != cacheKey) {
-      outfits = generate(s.available, ctx);
+      final hidden = s.hiddenOutfits;
+      outfits = generate(s.available, ctx).where((o) => !hidden.contains(AppStore.outfitKey(o.pieces.map((p) => p.key)))).toList();
       cacheKey = key;
     }
     if (lastOcc != ctx.occasion) {
@@ -634,6 +635,19 @@ class _WhyScreenState extends State<WhyScreen> {
         const Text(
           'Worked out on your phone from colour rules, the weather, the occasion and what you\'ve worn. No AI model, nothing uploaded.',
           style: T.tinyMuted,
+        ),
+        Center(
+          child: Btn(
+            'Don’t suggest this outfit again',
+            kind: BtnKind.link,
+            color: T.muted,
+            onTap: () {
+              final keys = pieces.map((p) => p.key).toList();
+              s.hideOutfit(keys, true);
+              context.toast('You won’t see this one again', undo: () => s.hideOutfit(keys, false));
+              Navigator.of(context).maybePop();
+            },
+          ),
         ),
       ],
     );
