@@ -336,6 +336,7 @@ class _ImportPhotosState extends State<ImportPhotos> {
     super.initState();
     q.addListener(() => setState(() {}));
     if (widget.initial.isNotEmpty) q.add(widget.initial);
+    _warm();
   }
 
   @override
@@ -478,6 +479,7 @@ class _ScanScreenState extends State<ScanScreen> {
     super.initState();
     q.addListener(() => setState(() {}));
     _initCamera();
+    _warm();
   }
 
   Future<void> _initCamera() async {
@@ -1002,4 +1004,11 @@ class ClosetReady extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Start loading the cutout models while the user is still picking photos (the first time this
+/// also copies them out of the app package). Errors surface later, on the first photo.
+void _warm() {
+  if (cutoutProcessor != CutoutEngine.instance.process) return; // tests use a fake engine
+  CutoutEngine.instance.warmUp().catchError((Object _) {});
 }

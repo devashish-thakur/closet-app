@@ -115,7 +115,7 @@ class CutoutEngine {
   /// Cut every garment out of one photo (JPEG/PNG/HEIC bytes as the picker returns them).
   Future<CutoutResult> process(Uint8List bytes, {EngineProgress? onProgress}) async {
     final p = onProgress ?? (_, _) {};
-    p('Preparing the models', 0.02);
+    if (!ready) p('Preparing the models (first time takes a few seconds)', 0.02);
     await warmUp();
     p('Reading the photo', 0.04);
     final img = await decodeForEngine(bytes, maxSide);
