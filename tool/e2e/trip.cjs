@@ -1,0 +1,21 @@
+const { chromium } = require('playwright');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+  const errs = []; p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  await p.goto('http://127.0.0.1:8099/'); await sleep(4000);
+  await p.evaluate(() => document.querySelector('flt-semantics-placeholder')?.click()); await sleep(600);
+  await p.getByText('Explore with sample clothes').click(); await sleep(1500);
+  await p.getByRole('button', { name: 'Outfits' }).click(); await sleep(800);
+  await p.getByText('Planner').click(); await sleep(800);
+  await p.screenshot({ path: process.env.OUT + '/t1_planner.png' });
+  await p.getByText('Pack for a trip').click(); await sleep(1200);
+  await p.screenshot({ path: process.env.OUT + '/t2_trip.png' });
+  await p.mouse.wheel(0, 700); await sleep(800);
+  await p.screenshot({ path: process.env.OUT + '/t3_trip2.png' });
+  await p.getByText(/^Add \d+ days to my planner/).click({ force: true }); await sleep(1200);
+  await p.screenshot({ path: process.env.OUT + '/t4_planned.png' });
+  console.log('errors', JSON.stringify(errs.slice(0, 5)));
+  await b.close();
+})();

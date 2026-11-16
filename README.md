@@ -68,6 +68,24 @@ flutter test
 - `test/app_test.dart` — boots the app, onboards with the sample closet, opens every tab.
 - `test/engine_parity_test.dart` — runs the Dart cutout pipeline on recorded model outputs and compares it with the earlier, verified TypeScript engine (99.9%+ mask agreement on 6 photos). It needs the recorded data: set `PARITY_DIR` (written by `test/dump_parity.ts.txt` in the web app project); without it the test is skipped.
 
+### Browser checks of the running app
+
+With the web preview served on port 8099 (see above) and Playwright installed:
+
+```bash
+node tool/e2e/walk.cjs
+```
+
+```bash
+node tool/e2e/tabs.cjs
+```
+
+```bash
+node tool/e2e/engine.cjs photo1.jpg photo2.jpg
+```
+
+`walk.cjs` opens every screen and saves screenshots (to `$OUT`), `tabs.cjs` switches tabs in every order and checks that exactly the right one shows, `engine.cjs` cuts out real photos through the import screen. `trip.cjs` and `share.cjs` cover the trip planner and outfit sharing.
+
 ## How the cutout works (`lib/engine/`)
 
 1. **Parse** — a garment parser (U2-Net trained for clothing, weights at half precision, 88 MB) labels upper/lower/full-body clothing. Small subjects get a second, zoomed pass.

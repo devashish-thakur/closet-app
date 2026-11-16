@@ -1,0 +1,28 @@
+const { chromium } = require('playwright');
+const OUT = process.env.OUT; const files = process.argv.slice(2);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+  const errs = []; p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  await p.goto('http://127.0.0.1:8099/'); await sleep(4000);
+  await p.evaluate(() => document.querySelector('flt-semantics-placeholder')?.click()); await sleep(600);
+  await p.getByText('Explore with sample clothes').click(); await sleep(1500);
+  await p.getByText('Add from your photos').click(); await sleep(1000);
+  const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('button', { name: 'Choose photos' }).click()]);
+  await fc.setFiles(files);
+  const t0 = Date.now();
+  await sleep(6000); await p.screenshot({ path: `${OUT}/e1_working.png` });
+  await p.getByText(/^Add \d+ items? to closet/).waitFor({ timeout: 600000 });
+  console.log('cutouts done in', Math.round((Date.now() - t0) / 1000), 's');
+  await sleep(1000); await p.screenshot({ path: `${OUT}/e2_found.png` });
+  await p.mouse.wheel(0, 900); await sleep(800); await p.screenshot({ path: `${OUT}/e3_found2.png` });
+  await p.getByText(/^Add \d+ items? to closet/).click(); await sleep(1500);
+  await p.screenshot({ path: `${OUT}/e4_closet.png` });
+  await p.getByRole('button', { name: 'Outfits' }).click(); await sleep(1200);
+  await p.screenshot({ path: `${OUT}/e5_outfits.png` });
+  await p.getByText('Why this works').click(); await sleep(1200);
+  await p.screenshot({ path: `${OUT}/e6_why.png` });
+  console.log('errors', JSON.stringify(errs.slice(0, 8)));
+  await b.close();
+})();
