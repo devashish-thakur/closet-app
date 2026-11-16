@@ -409,7 +409,13 @@ void main() {
     s.logWear(['t', 'b']);
     expect(s.wearOn(todayISO())!.itemIds, ['t']);
     // saving the same outfit is recognised
-    expect(s.savedOutfit(['sh', 't', 'p:x'])?.id, 'o1');
+    expect(s.savedOutfit(['sh', 't'])?.id, 'o1');
+    expect(s.savedOutfit(['sh', 't', 'p:x']), isNull); // a look with a shop piece is a different outfit
+    // a shop top the catalog can't find right now still counts as the outfit's top
+    s.saveOutfit(Outfit(id: 'o2', name: 'y', itemIds: ['p:gone', 'sh'], createdAt: 2));
+    final sh = s.deleteItem('sh')!;
+    expect(s.outfits.map((o) => o.id), contains('o2'));
+    s.putItems([sh]);
   });
 
   test('the occasion picked for today does not stick to the next day', () async {

@@ -86,6 +86,7 @@ class AppStore extends ChangeNotifier {
     wears = list('wears').map(WearLog.fromJson).toList();
     outfits = list('outfits').map(Outfit.fromJson).toList();
     plans = {for (final p in list('plans').map(Plan.fromJson)) p.date: p};
+    _refsUndo.clear();
     // drop references to items that no longer exist (older versions kept them)
     final ids = {for (final it in items) it.id};
     bool live(String k) => k.startsWith('p:') || ids.contains(k);
@@ -264,15 +265,19 @@ class AppStore extends ChangeNotifier {
 
   /// Whether these item ids / catalog keys still make an outfit (a top or a dress).
   bool _hasBase(List<String> ids) => ids.any((k) {
-    final c = k.startsWith('p:') ? catalog?.product(k.substring(2))?.category : item(k)?.category;
+    if (k.startsWith('p:')) {
+      final p = catalog?.product(k.substring(2));
+      return p == null || p.category == Category.top || p.category == Category.dress; // unknown right now: keep it
+    }
+    final c = item(k)?.category;
     return c == Category.top || c == Category.dress;
   });
 
   /// Deletes the images of items that are gone for good (not restored in the meantime).
   Future<void> purgeImages(Iterable<Item> gone) async {
     for (final it in gone) {
+      _refsUndo.remove(it.id); // Undo is no longer on offer
       if (item(it.id) != null) continue; // restored
-      _refsUndo.remove(it.id);
       for (final k in [it.image, it.srcCrop]) {
         if (k != null) await storage.deleteBlob(k);
       }
@@ -400,10 +405,11 @@ class AppStore extends ChangeNotifier {
 
   /// The saved outfit made of these pieces, if there is one.
   Outfit? savedOutfit(Iterable<String> keys) {
-    final k = outfitKey(keys);
+    String all(Iterable<String> ks) => (ks.toList()..sort()).join('|'); // shop pieces count too
+    final k = all(keys);
     if (k.isEmpty) return null;
     for (final o in outfits) {
-      if (outfitKey(o.itemIds) == k) return o;
+      if (all(o.itemIds) == k) return o;
     }
     return null;
   }
@@ -529,6 +535,7 @@ class AppStore extends ChangeNotifier {
         use(j);
         settings['catalogCache'] = j;
         settings['catalogCacheUrl'] = custom;
+        _changed(); // keep the copy on disk for offline starts
       } else {
         use(await builtIn());
       }
@@ -537,7 +544,8 @@ class AppStore extends ChangeNotifier {
       // the last good copy of this same feed, else the built-in catalog — and say so
       final cached = settings['catalogCache'];
       try {
-        if (custom.isNotEmpty && cached is Map && settings['catalogCacheUrl'] == custom) {
+        // (a copy saved before the URL was recorded counts as this feed's)
+        if (custom.isNotEmpty && cached is Map && (settings['catalogCacheUrl'] ?? custom) == custom) {
           use(Map<String, dynamic>.from(cached));
           catalogError = 'Your product feed is offline — showing the last saved copy';
         } else if (custom.isNotEmpty) {

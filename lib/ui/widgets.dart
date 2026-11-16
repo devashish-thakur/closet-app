@@ -1,9 +1,11 @@
 // Shared UI: store access, icons, colour helpers; the rest lives in art.dart, controls.dart and layout.dart.
 
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/colors.dart';
 import '../models.dart';
+import '../nav.dart';
 import '../store/app_store.dart';
 import 'motion.dart';
 import 'theme.dart';
@@ -40,28 +42,35 @@ extension StoreX on BuildContext {
   void go(String route) => Navigator.of(this).pushNamed(route);
 
   /// A short message; with [undo] it gets an Undo button. [onGone] runs when it closes without Undo.
+  /// It goes up on the next frame, so a page closed or opened right after the call is settled first:
+  /// on the home tabs it then clears their floating "+" button, elsewhere it sits on the bottom bar.
   void toast(String msg, {VoidCallback? undo, VoidCallback? onGone}) {
     final m = ScaffoldMessenger.maybeOf(this);
-    m?.hideCurrentSnackBar();
+    if (m == null) {
+      onGone?.call();
+      return;
+    }
     _toastAt = DateTime.now();
     Haptics.success();
-    final c = m?.showSnackBar(
-      SnackBar(
-        content: Text(msg),
-        duration: Duration(milliseconds: undo != null ? 5000 : 2600),
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        action: undo == null ? null : SnackBarAction(label: 'Undo', textColor: const Color(0xFFB9AEFF), onPressed: undo),
-      ),
-    );
-    if (onGone != null) {
-      if (c == null) {
-        onGone();
-      } else {
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!m.mounted) return onGone?.call();
+      final home = !(navigatorKey.currentState?.canPop() ?? false);
+      m.hideCurrentSnackBar();
+      final c = m.showSnackBar(
+        SnackBar(
+          content: Text(msg),
+          duration: Duration(milliseconds: undo != null ? 5000 : 2600),
+          margin: EdgeInsets.fromLTRB(16, 0, 16, home ? 84 : 12),
+          action: undo == null ? null : SnackBarAction(label: 'Undo', textColor: const Color(0xFFB9AEFF), onPressed: undo),
+        ),
+      );
+      if (onGone != null) {
         c.closed.then((r) {
           if (r != SnackBarClosedReason.action) onGone();
         });
       }
-    }
+    });
+    SchedulerBinding.instance.scheduleFrame();
   }
 }
 

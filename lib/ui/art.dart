@@ -255,7 +255,8 @@ class Collage extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         child: Container(
           height: height,
-          color: bg ?? T.fill,
+          // on dark, one mid-grey stage so both black and white clothes stand out
+          color: T.dark ? const Color(0xFF5A5A64) : (bg ?? T.fill),
           child: LayoutBuilder(
             builder: (context, c) {
               final W = c.maxWidth;

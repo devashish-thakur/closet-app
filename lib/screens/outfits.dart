@@ -1246,7 +1246,11 @@ class _BuilderScreenState extends State<BuilderScreen> {
     final bestKey = anchor != null && slot != 'top' && by(slot).isNotEmpty && fit(by(slot).first) >= 0.85 ? by(slot).first.key : null;
     final top = chosen.where((p) => p.category == Category.top || p.category == Category.dress).firstOrNull;
     final bottom = chosen.where((p) => p.category == Category.bottom).firstOrNull;
-    final why = top != null && bottom != null ? relate(top.colour, bottom.colour).text : (top != null ? 'Now pick a bottom' : 'Pick a top to start');
+    final why = top != null && bottom != null
+        ? relate(top.colour, bottom.colour).text
+        : top?.category == Category.dress
+        ? 'A dress works on its own — add shoes or a layer'
+        : (top != null ? 'Now pick a bottom' : 'Pick a top or a dress to start');
     return Screen(
       bg: T.card,
       gap: 14,
