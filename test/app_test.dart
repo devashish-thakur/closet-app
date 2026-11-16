@@ -28,7 +28,7 @@ void main() {
     });
     await settle(t);
     expect(find.text('My closet'), findsOneWidget);
-    expect(store.items.length, 12);
+    expect(store.items.length, 13);
     shellTab.value = 1;
     await settle(t);
     expect(find.text('Why this works'), findsOneWidget);

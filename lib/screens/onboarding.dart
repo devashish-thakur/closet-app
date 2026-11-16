@@ -325,7 +325,7 @@ class _SetupState extends State<Setup> {
 Future<void> seedSample(AppStore s) async {
   final c = await s.loadCatalog();
   if (c == null) return;
-  const pick = ['p005', 'p007', 'p002', 'p015', 'p018', 'p024', 'p028', 'p033', 'p038', 'p040', 'p013', 'p021'];
+  const pick = ['p005', 'p007', 'p002', 'p015', 'p018', 'p024', 'p028', 'p033', 'p038', 'p040', 'p013', 'p021', 'p044'];
   final items = <Item>[];
   var t = DateTime.now().millisecondsSinceEpoch;
   for (final id in pick) {

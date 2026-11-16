@@ -346,6 +346,7 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
 List<ScoredOutfit> generate(List<Piece> pieces, OutfitContext ctx, [int limit = 40]) {
   List<Piece> by(Category c) => pieces.where((p) => p.category == c).toList();
   final tops = by(Category.top), bottoms = by(Category.bottom), dresses = by(Category.dress), outers = by(Category.outer), shoes = by(Category.shoes);
+  final extras = by(Category.accessory);
   final need = neededWarmth(ctx.temp);
   // every pair is ranked by a quick colour check first, so big closets still get their best
   // pairs considered (not just the first tops in the list)
@@ -391,6 +392,19 @@ List<ScoredOutfit> generate(List<Piece> pieces, OutfitContext ctx, [int limit = 
         if (v > bs) {
           bs = v;
           best = o;
+        }
+      }
+      if (best != null) set = [...set, best];
+    }
+    // an accessory joins only when its colour suits the base piece and the bottom
+    if (extras.isNotEmpty) {
+      Piece? best;
+      var bs = 0.85;
+      for (final a in extras) {
+        final v = math.min(relateScore(a.colour, combo.first.colour), combo.length > 1 ? relateScore(a.colour, combo[1].colour) : 1.0);
+        if (v >= bs) {
+          bs = v;
+          best = a;
         }
       }
       if (best != null) set = [...set, best];
@@ -474,7 +488,7 @@ String lookTitle(String occ, ScoredOutfit o) {
     'Travel': ['Airport easy', 'Travel day'],
   };
   final list = names[occ] ?? [occ];
-  final colours = o.pieces.where((p) => p.category != Category.shoes).map((p) => _lower(p.colour.name)).toSet().take(2).toList();
+  final colours = o.pieces.where((p) => p.category != Category.shoes && p.category != Category.accessory).map((p) => _lower(p.colour.name)).toSet().take(2).toList();
   return '${list[(o.pieces.first.key.length + colours.length) % list.length]} in ${colours.join(' & ')}';
 }
 

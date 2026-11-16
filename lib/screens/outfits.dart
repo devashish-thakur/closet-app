@@ -1050,7 +1050,7 @@ class BuilderScreen extends StatefulWidget {
 }
 
 class _BuilderScreenState extends State<BuilderScreen> {
-  static const slots = [('top', 'Top'), ('bottom', 'Bottom'), ('shoes', 'Shoes'), ('outer', 'Layer')];
+  static const slots = [('top', 'Top'), ('bottom', 'Bottom'), ('shoes', 'Shoes'), ('outer', 'Layer'), ('accessory', 'Extra')];
   String slot = 'top';
   final pick = <String, String?>{};
   final name = TextEditingController();

@@ -229,6 +229,21 @@ void main() {
     expect(Item.fromJson((item('z', Category.top, 'Red')..patterned = true).toJson()).patterned, isTrue);
   });
 
+  test('a matching accessory joins the outfit, a clashing one does not', () {
+    final ps = [
+      itemPiece(item('t', Category.top, 'White')),
+      itemPiece(item('b', Category.bottom, 'Navy')),
+      itemPiece(item('bag', Category.accessory, 'Camel')),
+    ];
+    expect(generate(ps, ctx).first.pieces.map((p) => p.key), contains('bag'));
+    final clash = [
+      itemPiece(item('t', Category.top, 'Red')),
+      itemPiece(item('b', Category.bottom, 'Green')),
+      itemPiece(item('bag', Category.accessory, 'Purple')),
+    ];
+    expect(generate(clash, ctx).first.pieces.map((p) => p.key), isNot(contains('bag')));
+  });
+
   test('dates', () {
     expect(addDays('2026-02-28', 1), '2026-03-01');
     expect(daysBetween('2026-11-10', '2026-11-16'), 6);

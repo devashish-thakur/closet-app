@@ -112,7 +112,10 @@ const _shapes = {
   'dress': SilShape('M38 10 L44 10 L50 18 L56 10 L62 10 L62 34 L78 88 L22 88 L38 34 Z', _box),
   'jacket': SilShape('M32 14 L44 10 L50 30 L56 10 L68 14 L82 30 L88 76 L78 78 L70 44 L70 90 L52 90 L50 34 L48 90 L30 90 L30 44 L22 78 L12 76 L18 30 Z', _box),
   'shoe': SilShape('M10 64 L12 44 L30 44 L44 52 L62 54 Q86 56 90 68 L90 76 L10 76 Z', Rect.fromLTWH(0, 20, 100, 70)),
-  'bag': SilShape('M22 38 L78 38 L82 86 L18 86 Z', _box),
+  'bag': SilShape('M20 42 L80 42 L85 88 L15 88 Z M33 42 Q33 16 50 16 Q67 16 67 42 L60 42 Q60 24 50 24 Q40 24 40 42 Z', _box),
+  'belt': SilShape('M6 42 L94 42 L94 58 L6 58 Z M62 36 L80 36 L80 64 L62 64 Z', Rect.fromLTWH(0, 20, 100, 60)),
+  'scarf': SilShape('M20 14 L80 14 L76 30 Q60 40 56 58 L62 92 L48 92 L44 60 Q40 40 24 30 Z', _box),
+  'hat': SilShape('M30 58 Q30 26 50 26 Q70 26 70 58 Z M12 58 L88 58 Q88 68 50 68 Q12 68 12 58 Z', Rect.fromLTWH(0, 10, 100, 70)),
 };
 
 SilShape shapeFor(String? style, Category category) {
@@ -124,6 +127,9 @@ SilShape shapeFor(String? style, Category category) {
   if (RegExp('jacket|overshirt|blazer|cardigan|coat').hasMatch(s)) return _shapes['jacket']!;
   if (RegExp('shirt|blouse|sweater|polo').hasMatch(s) && !RegExp('tee|t-shirt').hasMatch(s)) return _shapes['shirt']!;
   if (RegExp('sneaker|loafer|boot|sandal|shoe|heel').hasMatch(s)) return _shapes['shoe']!;
+  if (s.contains('belt')) return _shapes['belt']!;
+  if (s.contains('scarf')) return _shapes['scarf']!;
+  if (s.contains('hat') || s.contains('cap')) return _shapes['hat']!;
   return switch (category) {
     Category.top => _shapes['tee']!,
     Category.bottom => _shapes['pants']!,
@@ -301,6 +307,7 @@ class Collage extends StatelessWidget {
     final bottom = _f((p) => p.category == Category.bottom);
     final shoes = _f((p) => p.category == Category.shoes);
     final outer = _f((p) => p.category == Category.outer);
+    final extra = _f((p) => p.category == Category.accessory);
     return ClipRRect(
       borderRadius: BorderRadius.circular(20),
       child: Container(
@@ -324,6 +331,7 @@ class Collage extends StatelessWidget {
                 if (bottom != null) box(52, 10, 40, 176, bottom, 160 * k),
                 if (top != null) box(outer != null ? 22 : 6, 8, 44, 140 * (bottom != null ? 1 : 1.3), top, (bottom != null ? 120 : 170) * k),
                 if (shoes != null) box(bottom != null ? 10 : 58, 130, 34, 60, shoes, 84 * k),
+                if (extra != null) box(bottom != null ? 38 : 60, bottom != null ? 128 : 20, 22, 62, extra, 54 * k),
               ],
             );
           },
