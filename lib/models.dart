@@ -25,7 +25,7 @@ const occasionsAll = ['Office', 'College', 'Casual', 'Weekend', 'Evenings out', 
 const seasonsAll = ['Summer', 'Monsoon', 'Winter', 'All year'];
 
 const stylesByCategory = {
-  Category.top: ['tee', 'polo', 'shirt', 'blouse', 'sweater', 'tank', 'hoodie'],
+  Category.top: ['tee', 'long sleeve', 'polo', 'shirt', 'blouse', 'sweater', 'tank', 'hoodie'],
   Category.bottom: ['jeans', 'chinos', 'trousers', 'skirt', 'shorts', 'joggers'],
   Category.dress: ['dress', 'jumpsuit'],
   Category.outer: ['jacket', 'overshirt', 'blazer', 'cardigan', 'coat'],

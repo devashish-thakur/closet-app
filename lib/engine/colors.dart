@@ -225,6 +225,72 @@ double patternScore(Uint8List rgb, Float32List alpha, int w, int h) {
 
 /// Trousers, shorts or skirt, from the cutout's shape: legs show as two separate runs across the
 /// lower part of the garment; a skirt stays one piece. Shorts are legged and not much taller than wide.
+/// 'long sleeve' when the top's sleeves reach down beside the body, 'tee' when the body narrows
+/// below short sleeves, null when the shape doesn't say (sleeveless, arms crossed…).
+/// Long sleeves: most rows in the lower half split into separate runs (sleeve | body | sleeve) and
+/// the middle is as wide as the shoulders. Short sleeves: the shoulders are much wider than the body.
+String? upperStyle(Float32List alpha, int w, int h) {
+  var x0 = w, x1 = -1, y0 = h, y1 = -1;
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      if (alpha[y * w + x] > 0.5) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  if (x1 < 0) return null;
+  final gh = y1 - y0 + 1, gw = x1 - x0 + 1;
+  if (gh < 24 || gw < 24) return null;
+  int extent(int y) {
+    var l = -1, r = -1;
+    for (var x = x0; x <= x1; x++) {
+      if (alpha[y * w + x] > 0.5) {
+        if (l < 0) l = x;
+        r = x;
+      }
+    }
+    return l < 0 ? 0 : r - l + 1;
+  }
+
+  var shoulders = 0;
+  for (var y = y0 + (gh * 0.15).round(); y < y0 + (gh * 0.35).round(); y++) {
+    shoulders = math.max(shoulders, extent(y));
+  }
+  var midSum = 0, midN = 0;
+  for (var y = y0 + (gh * 0.45).round(); y < y0 + (gh * 0.6).round(); y++) {
+    final e = extent(y);
+    if (e > 0) {
+      midSum += e;
+      midN++;
+    }
+  }
+  if (shoulders == 0 || midN == 0) return null;
+  final ratio = midSum / midN / shoulders;
+  final minRun = math.max(2, (gw * 0.04).round());
+  var split = 0, rows = 0;
+  for (var y = y0 + (gh * 0.55).round(); y < y0 + (gh * 0.9).round(); y++) {
+    var runs = 0, len = 0;
+    for (var x = x0; x <= x1 + 1; x++) {
+      final on = x <= x1 && alpha[y * w + x] > 0.5;
+      if (on) {
+        len++;
+      } else {
+        if (len >= minRun) runs++;
+        len = 0;
+      }
+    }
+    rows++;
+    if (runs >= 2) split++;
+  }
+  final splitShare = rows == 0 ? 0 : split / rows;
+  if (splitShare >= 0.35 && ratio >= 0.9) return 'long sleeve';
+  if (splitShare < 0.3 && ratio <= 0.82) return 'tee';
+  return null;
+}
+
 String lowerStyle(Float32List alpha, int w, int h) {
   var x0 = w, x1 = -1, y0 = h, y1 = -1;
   for (var y = 0; y < h; y++) {

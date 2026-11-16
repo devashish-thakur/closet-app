@@ -81,17 +81,6 @@ void main() {
     final dots = List.generate(400, (_) => [r.nextInt(200), r.nextInt(240)]);
     expect(check((x, y) => dots.any((d) => (d[0] - x).abs() < 3 && (d[1] - y).abs() < 3) ? [250, 220, 60] : [30, 90, 60]), isTrue);
   });
-}
-
-(Float32List, int, int) shape(bool Function(int x, int y) on) {
-  const w = 120, h = 200;
-  final a = Float32List(w * h);
-  for (var y = 0; y < h; y++) {
-    for (var x = 0; x < w; x++) {
-      if (on(x, y)) a[y * w + x] = 1;
-    }
-  }
-  return (a, w, h);
 
   test('light and shadow on one colour make one colour; two colours stay two', () {
     // a navy piece lit from the left: bright, mid and deep shadow bands
@@ -108,4 +97,29 @@ void main() {
     final (rgb3, a3) = garment((x, y) => (y ~/ 30).isEven ? [22, 22, 24] : [58, 58, 62]);
     expect(analyseColours(rgb3, a3).length, 1);
   });
+
+  test('long sleeves, short sleeves, and no call when unsure', () {
+    String? style(bool Function(int x, int y) on) {
+      final (a, w, h) = shape(on);
+      return upperStyle(a, w, h);
+    }
+
+    // sleeves hang down beside the body to the hem
+    expect(style((x, y) => y > 10 && ((x > 30 && x < 90) || ((x > 4 && x < 26) || (x > 94 && x < 116)) || (y < 50 && x > 4 && x < 116))), 'long sleeve');
+    // short sleeves: wide at the shoulders, the body below is narrow
+    expect(style((x, y) => y > 10 && ((x > 30 && x < 90) || (y < 70 && x > 4 && x < 116))), 'tee');
+    // a plain column (sleeveless): no call
+    expect(style((x, y) => y > 10 && x > 30 && x < 90), isNull);
+  });
+}
+
+(Float32List, int, int) shape(bool Function(int x, int y) on) {
+  const w = 120, h = 200;
+  final a = Float32List(w * h);
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      if (on(x, y)) a[y * w + x] = 1;
+    }
+  }
+  return (a, w, h);
 }

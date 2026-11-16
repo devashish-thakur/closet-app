@@ -126,7 +126,10 @@ class T {
         dividerColor: line,
         todayBorder: BorderSide(color: accent),
         cancelButtonStyle: TextButton.styleFrom(foregroundColor: muted),
-        confirmButtonStyle: TextButton.styleFrom(foregroundColor: accent, textStyle: const TextStyle(fontWeight: FontWeight.w700)),
+        confirmButtonStyle: TextButton.styleFrom(
+          foregroundColor: accent,
+          textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: card,

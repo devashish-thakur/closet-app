@@ -7,7 +7,7 @@ Your closet, from photos you already have. Android and iOS app (Flutter) that:
 - plans the week (one tap fills it from each day's forecast and occasion, no repeats), saves outfits, has a manual outfit builder, and a wear log with cost per wear and closet-value insights;
 - **packs for a trip**: the fewest pieces that give a different outfit every day, straight into the planner;
 - keeps cutting out photos **in the background** while you use the rest of the app;
-- detects **patterns** (stripes, checks, prints) and the type of bottoms (trousers, shorts, skirt) from each cutout, keeps pieces that are **in the wash** out of suggestions, warns about **duplicates** on import, and shares any outfit as an image;
+- detects **patterns** (stripes, checks, prints), sleeve length, and the type of bottoms (trousers, shorts, skirt) from each cutout, keeps pieces that are **in the wash** out of suggestions, warns about **duplicates** on import, and shares any outfit as an image;
 - has a **dark theme** (Settings → Appearance: Light, Dark or Match phone);
 - lets people **shop a look**: complete outfits built on what they own, with only the missing pieces linked to stores through **affiliate links**, plus price comparison, a wishlist whose price drops show in the in-app notifications, and a "did you buy it?" step that adds the purchase to the closet.
 
@@ -135,7 +135,7 @@ Everything lives in the app's private folder (`closet.json` plus one file per im
 
 - **Not yet run on a physical phone.** Everything was verified with unit, widget and flow tests and in the web build (including the real cutout engine through ONNX Runtime Web). The Android/iOS builds come from the CI workflow; check speed, memory and the camera on a real device before release.
 - **No push notifications.** Price drops, weather and "rediscover" notes appear in the in-app Notifications (with a dot on the Profile tab). Real push needs background fetch (e.g. `workmanager`) plus `flutter_local_notifications`.
-- **Cutouts:** an open jacket over a top comes out as one piece; a white hem on a white backdrop can lose small bits; two people touching in the same dark colour merge. Shirts vs. tees are not told apart (bottoms are: trousers, shorts, skirt).
+- **Cutouts:** an open jacket over a top comes out as one piece; a white hem on a white backdrop can lose small bits; two people touching in the same dark colour merge. Sleeve length is read from the shape (long sleeve vs. tee), but shirts, polos and sweaters are not told apart; bottoms are (trousers, shorts, skirt).
 - **App size:** the two models add about 130 MB. To ship a smaller store download, host them and download on first use (the engine loads models through `createSessionFromAsset`; switch to `createSession(path)` after downloading).
 - **Sample shop data.** `assets/catalog.json` uses fictional stores and example.com links. Model licences are listed in Settings → Open-source licences; confirm them for commercial use.
 

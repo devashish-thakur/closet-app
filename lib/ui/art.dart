@@ -38,7 +38,7 @@ SilShape shapeFor(String? style, Category category) {
   if (s.contains('short')) return _shapes['shorts']!;
   if (s.contains('dress')) return _shapes['dress']!;
   if (RegExp('jacket|overshirt|blazer|cardigan|coat').hasMatch(s)) return _shapes['jacket']!;
-  if (RegExp('shirt|blouse|sweater|polo').hasMatch(s) && !RegExp('tee|t-shirt').hasMatch(s)) return _shapes['shirt']!;
+  if (RegExp('shirt|blouse|sweater|polo|long sleeve').hasMatch(s) && !RegExp('tee|t-shirt').hasMatch(s)) return _shapes['shirt']!;
   if (RegExp('sneaker|loafer|boot|sandal|shoe|heel').hasMatch(s)) return _shapes['shoe']!;
   if (s.contains('belt')) return _shapes['belt']!;
   if (s.contains('scarf')) return _shapes['scarf']!;

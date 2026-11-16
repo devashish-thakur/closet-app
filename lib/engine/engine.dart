@@ -195,7 +195,14 @@ CutoutResult _finish(RGBImage img, List<Float32List> P, Float32List F, Progress 
         g.colours,
         g.notes,
         patterned: isPatterned(g.rgb!, g.alpha!, cw, ch),
-        style: g.label == 'lower' && !partial ? lowerStyle(g.alpha!, cw, ch) : (g.label == 'full' ? 'dress' : null),
+        style: partial
+            ? (g.label == 'full' ? 'dress' : null)
+            : switch (g.label) {
+                'lower' => lowerStyle(g.alpha!, cw, ch),
+                'upper' => upperStyle(g.alpha!, cw, ch),
+                'full' => 'dress',
+                _ => null,
+              },
       ),
     );
   }

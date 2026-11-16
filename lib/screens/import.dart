@@ -27,6 +27,10 @@ const _defaultStyle = {
 /// "Navy top", or "Black & beige print bottoms" for a patterned piece.
 String defaultName(Category cat, List<String> colours, {bool patterned = false, String? style}) {
   final c = patterned && colours.length > 1 ? '${colours[0]} & ${colours[1].toLowerCase()} print' : (colours.isEmpty ? null : colours.first);
+  if (cat == Category.top && style == 'long sleeve') {
+    final s = '${c ?? ''} long-sleeve top'.trim();
+    return s[0].toUpperCase() + s.substring(1);
+  }
   if (cat == Category.bottom && style != null) {
     final s = '${c ?? ''} $style'.trim();
     return s[0].toUpperCase() + s.substring(1);
