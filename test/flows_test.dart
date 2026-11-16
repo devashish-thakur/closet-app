@@ -63,6 +63,11 @@ void main() {
     await t.tap(find.text('Add 1 item to closet'));
     await settle(t);
     expect(s.items.length, before + 1);
+    // the very first real cutouts get the "closet is ready" moment
+    expect(find.text('Your closet is ready'), findsOneWidget);
+    await t.tap(find.text('See my outfits'));
+    await settle(t);
+    expect(shellTab.value, 1);
     final added = s.itemsNewestFirst.first;
     expect(added.name, 'Navy top');
     expect(added.image, isNotNull);

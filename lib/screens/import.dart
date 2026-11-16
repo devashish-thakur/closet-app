@@ -6,7 +6,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/engine.dart';
+import '../logic/outfits.dart';
 import '../models.dart';
+import '../nav.dart';
 import '../store/app_store.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
@@ -364,10 +366,21 @@ class _ImportPhotosState extends State<ImportPhotos> {
                     onTap: n == 0 || q.busy
                         ? null
                         : () async {
-                            final k = await q.save(context.storeRead, 'photo');
+                            final store = context.storeRead;
+                            final first = store.items.where((i) => i.image != null).isEmpty;
+                            final k = await q.save(store, 'photo');
                             if (!context.mounted) return;
-                            context.toast('${plural(k, 'item')} added to your closet');
-                            Navigator.pop(context);
+                            if (first) {
+                              Navigator.of(context).pushReplacement(
+                                PageRouteBuilder(
+                                  pageBuilder: (_, a, _) => FadeTransition(opacity: a, child: const ClosetReady()),
+                                  transitionDuration: const Duration(milliseconds: 350),
+                                ),
+                              );
+                            } else {
+                              context.toast('${plural(k, 'item')} added to your closet');
+                              Navigator.pop(context);
+                            }
                           },
                   ),
                 ),
@@ -903,6 +916,89 @@ class _ScanningCardState extends State<ScanningCard> with SingleTickerProviderSt
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Shown once, after the very first photos: what was found, and the way into outfits.
+class ClosetReady extends StatelessWidget {
+  const ClosetReady({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final s = context.store;
+    final cut = s.itemsNewestFirst.where((i) => i.image != null).toList();
+    final outfits = generate(s.available, s.outfitContext).length;
+    return Scaffold(
+      backgroundColor: T.ink,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Spacer(),
+              SizedBox(
+                height: 230,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    for (final (k, it) in cut.take(4).indexed)
+                      FadeIn(
+                        index: k * 2,
+                        dy: 30,
+                        child: Transform.translate(
+                          offset: Offset((k - (cut.take(4).length - 1) / 2) * 62, k.isEven ? -8 : 10),
+                          child: Transform.rotate(
+                            angle: (k.isEven ? -1 : 1) * 0.07,
+                            child: Tile(
+                              width: 120,
+                              height: 150,
+                              radius: 24,
+                              color: tileBg(it),
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: ItemArt(item: it, size: 96),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 28),
+              FadeIn(
+                index: 6,
+                child: Text(
+                  'Your closet is ready',
+                  textAlign: TextAlign.center,
+                  style: T.d(30, color: Colors.white),
+                ),
+              ),
+              const SizedBox(height: 10),
+              FadeIn(
+                index: 7,
+                child: Text(
+                  outfits > 0
+                      ? '${plural(cut.length, 'piece')} cut out — that makes ${plural(outfits, 'outfit')} already.'
+                      : '${plural(cut.length, 'piece')} cut out. Add a top and a bottom (or a dress) and outfits appear.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: T.onDark, fontSize: 15, height: 1.45),
+                ),
+              ),
+              const Spacer(),
+              Btn(
+                outfits > 0 ? 'See my outfits' : 'Go to my closet',
+                kind: BtnKind.accent,
+                block: true,
+                onTap: () => openTab(context, outfits > 0 ? 1 : 0, view: 0),
+              ),
+              const SizedBox(height: 6),
+              Btn('Add more photos', kind: BtnKind.link, color: T.onDark, onTap: () => Navigator.of(context).pushReplacementNamed('/import')),
+            ],
+          ),
+        ),
       ),
     );
   }
