@@ -105,7 +105,7 @@ Buy opens the store in the browser with the affiliate link. When the user comes 
 
 ## Data & privacy
 
-Everything lives in the app's private folder (`closet.json` plus one file per image). **Settings → Back up my closet** shares one JSON file (images included) that **Restore from a backup** reads on another phone. **Delete my closet and data** wipes it. Network use: the product feed (if a custom one is set), the weather forecast and the city search. Location is only used, coarsely, for the weather.
+Everything lives in the app's private folder (`closet.json` plus one file per image). **Settings → Back up my closet** shares one `.zip` (the closet plus every image, streamed from disk so large closets do not run out of memory) that **Restore from a backup** reads on another phone. Restore also accepts JSON backups from the web version of Fitted. **Delete my closet and data** wipes it. Network use: the product feed (if a custom one is set), the weather forecast and the city search. Location is only used, coarsely, for the weather.
 
 ## Project map
 
