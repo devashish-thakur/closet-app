@@ -127,7 +127,11 @@ void main() {
   testWidgets('closet: long-press to select, bulk "in the wash", undo, bulk delete', (t) async {
     final s = await _app(t);
     final a = s.itemsNewestFirst[0], b = s.itemsNewestFirst[1];
+    await t.ensureVisible(find.text(a.name));
+    await settle(t);
     await t.longPress(find.text(a.name));
+    await settle(t);
+    await t.ensureVisible(find.text(b.name));
     await settle(t);
     await t.tap(find.text(b.name));
     await settle(t);
@@ -138,6 +142,8 @@ void main() {
     await t.tap(find.text('Undo'));
     await settle(t);
     expect(s.item(a.id)!.inWash || s.item(b.id)!.inWash, isFalse);
+    await t.ensureVisible(find.text(a.name));
+    await settle(t);
     await t.longPress(find.text(a.name));
     await settle(t);
     await t.tap(find.text('Delete'));
@@ -280,6 +286,19 @@ void main() {
     navigatorKey.currentState!.pop(); // swipe the sheet away
     await settle(t);
     expect(s.pendingPurchase, isNull);
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('closet: remove the sample clothes', (t) async {
+    final s = await _app(t);
+    final n = s.items.length;
+    expect(find.text('These are sample clothes to explore with'), findsOneWidget);
+    await t.tap(find.text('Remove samples'));
+    await settle(t);
+    expect(s.items, isEmpty);
+    await t.tap(find.text('Undo'));
+    await settle(t);
+    expect(s.items.length, n);
     await t.runAsync(s.flush);
   });
 }

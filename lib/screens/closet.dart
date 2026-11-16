@@ -238,6 +238,41 @@ class _ClosetTabState extends State<ClosetTab> {
             ],
           ),
           if (importQueue.working != null || importQueue.found.isNotEmpty) const ImportBanner(),
+          if (items.any((i) => i.notes.contains('sample item')))
+            FCard(
+              radius: 18,
+              color: T.warnSoft,
+              padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.auto_awesome_outlined, color: T.warnInk, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          items.any((i) => i.image != null) ? 'Sample clothes are still here' : 'These are sample clothes to explore with',
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: T.warnInk),
+                        ),
+                        Btn(
+                          'Remove samples',
+                          kind: BtnKind.link,
+                          color: T.warnInk,
+                          onTap: () {
+                            final st = context.storeRead;
+                            final gone = [for (final it in st.items.where((i) => i.notes.contains('sample item')).toList()) st.deleteItem(it.id)]
+                                .whereType<Item>()
+                                .toList();
+                            context.toast('${plural(gone.length, 'sample')} removed', undo: () => st.putItems(gone), onGone: () => st.purgeImages(gone));
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           FCard(
             color: T.ink,
             padding: const EdgeInsets.all(16),
