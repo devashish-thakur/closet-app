@@ -235,6 +235,54 @@ class _TodayViewState extends State<TodayView> {
                       ),
                   ],
                 ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Btn(
+                        wornNow ? 'Worn today' : 'Wear this',
+                        block: true,
+                        onTap: wornNow
+                            ? null
+                            : () {
+                                final ids = o.pieces.where((p) => p.owned).map((p) => p.key).toList();
+                                s.logWear(ids);
+                                context.toast('Logged as today’s outfit', undo: () => s.unlogWear(ids));
+                              },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      width: 64,
+                      child: Semantics(
+                        label: saved != null ? 'Remove from saved' : 'Save outfit',
+                        child: Btn(
+                          '',
+                          kind: BtnKind.ghost,
+                          icon: saved != null ? I.heartFull : I.heart,
+                          onTap: () {
+                            if (saved != null) {
+                              s.deleteOutfit(saved.id);
+                              context.toast('Removed from saved', undo: () => s.saveOutfit(saved));
+                              return;
+                            }
+                            s.saveOutfit(
+                              Outfit(
+                                id: uid(),
+                                name: '${ctx.occasion} · ${o.pieces.where((p) => p.category != Category.shoes).map((p) => _lower(p.colour.name)).join(' & ')}',
+                                itemIds: o.pieces.where((p) => p.owned).map((p) => p.key).toList(),
+                                createdAt: DateTime.now().millisecondsSinceEpoch,
+                                collection: ctx.occasion,
+                                source: 'auto',
+                              ),
+                            );
+                            context.toast('Saved to your outfits');
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -313,50 +361,6 @@ class _TodayViewState extends State<TodayView> {
                 ],
               ),
             ),
-          Row(
-            children: [
-              Expanded(
-                child: Btn(
-                  wornNow ? 'Worn today' : 'Wear this',
-                  block: true,
-                  onTap: wornNow
-                      ? null
-                      : () {
-                          final ids = o.pieces.where((p) => p.owned).map((p) => p.key).toList();
-                          s.logWear(ids);
-                          context.toast('Logged as today’s outfit', undo: () => s.unlogWear(ids));
-                        },
-                ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                width: 64,
-                child: Btn(
-                  '',
-                  kind: BtnKind.ghost,
-                  icon: saved != null ? I.heartFull : I.heart,
-                  onTap: () {
-                    if (saved != null) {
-                      s.deleteOutfit(saved.id);
-                      context.toast('Removed from saved', undo: () => s.saveOutfit(saved));
-                      return;
-                    }
-                    s.saveOutfit(
-                      Outfit(
-                        id: uid(),
-                        name: '${ctx.occasion} · ${o.pieces.where((p) => p.category != Category.shoes).map((p) => _lower(p.colour.name)).join(' & ')}',
-                        itemIds: o.pieces.where((p) => p.owned).map((p) => p.key).toList(),
-                        createdAt: DateTime.now().millisecondsSinceEpoch,
-                        collection: ctx.occasion,
-                        source: 'auto',
-                      ),
-                    );
-                    context.toast('Saved to your outfits');
-                  },
-                ),
-              ),
-            ],
-          ),
         ],
       ],
     );
