@@ -1,7 +1,9 @@
+import 'dart:math' as math;
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:image/image.dart' as im;
 import 'package:material_ui/material_ui.dart';
 
@@ -679,7 +681,23 @@ class CutoutEditorState extends State<CutoutEditor> {
     _rendering = false;
   }
 
-  void _paint(Offset local, Size box) {
+  Offset? _last; // previous point of the stroke, to fill in between pointer events
+
+  /// Paint along the segment from the previous point, dabs no further apart than half the brush,
+  /// so fast strokes leave no gaps.
+  void _stroke(Offset local, Size box) {
+    final from = _last ?? local;
+    _last = local;
+    final dist = (local - from).distance;
+    final steps = math.max(1, (dist / (brush / 4)).ceil());
+    for (var i = 1; i <= steps; i++) {
+      _dab(Offset.lerp(from, local, i / steps)!, box);
+    }
+    dirty = true;
+    _render();
+  }
+
+  void _dab(Offset local, Size box) {
     if (rgba == null) return;
     final k = w / box.width;
     final cx = local.dx * k, cy = local.dy * k, r = brush / 2 * k;
@@ -700,8 +718,6 @@ class CutoutEditorState extends State<CutoutEditor> {
         }
       }
     }
-    dirty = true;
-    _render();
   }
 
   void _begin() {
@@ -745,15 +761,24 @@ class CutoutEditorState extends State<CutoutEditor> {
                                   final size = Size(c.maxWidth, c.maxHeight);
                                   return Semantics(
                                     label: 'Cutout — drag to brush',
-                                    child: GestureDetector(
-                                      onPanStart: (d) {
-                                        _begin();
-                                        _paint(d.localPosition, size);
-                                      },
-                                      onPanUpdate: (d) => _paint(d.localPosition, size),
-                                      onTapDown: (d) {
-                                        _begin();
-                                        _paint(d.localPosition, size);
+                                    // claims the pointer at once, so the page does not scroll while brushing
+                                    child: RawGestureDetector(
+                                      gestures: {
+                                        _EagerPan: GestureRecognizerFactoryWithHandlers<_EagerPan>(() => _EagerPan(), (g) {
+                                          g
+                                            ..dragStartBehavior = DragStartBehavior.down
+                                            ..onStart = (d) {
+                                              _begin();
+                                              _last = null;
+                                              _stroke(d.localPosition, size);
+                                            }
+                                            ..onUpdate = (d) {
+                                              _stroke(d.localPosition, size);
+                                            }
+                                            ..onEnd = (_) {
+                                              _last = null;
+                                            };
+                                        }),
                                       },
                                       child: RawImage(image: view, fit: BoxFit.fill),
                                     ),
@@ -897,4 +922,13 @@ void _planWith(BuildContext context, AppStore s, Item item) {
       },
     ),
   );
+}
+
+/// A pan recognizer that wins the gesture arena as soon as the finger touches down.
+class _EagerPan extends PanGestureRecognizer {
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
+  }
 }
