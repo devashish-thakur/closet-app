@@ -29,11 +29,17 @@ android {
         versionName = flutter.versionName
     }
 
+    // The two cutout models ship uncompressed so they load straight from the APK.
+    androidResources {
+        noCompress += listOf("onnx")
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // Signed with the debug key so `flutter run --release` and CI APKs install directly.
+            // For the Play Store, add your own signing config here.
             signingConfig = signingConfigs.getByName("debug")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }
