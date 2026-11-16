@@ -33,7 +33,14 @@ void main() {
     sw = Stopwatch()..start();
     planTrip(pieces, ctx, 7);
     final trip = sw.elapsedMilliseconds;
+    sw = Stopwatch()..start();
+    planWeek(pieces, List.filled(7, ctx));
+    final week = sw.elapsedMilliseconds;
+    sw = Stopwatch()..start();
+    outfitsWith(pieces[3], pieces, ctx, 12);
+    final withOne = sw.elapsedMilliseconds;
     // ignore: avoid_print
-    print('generate ${gen}ms, buildLooks ${looks}ms, trip ${trip}ms');
+    print('generate ${gen}ms, buildLooks ${looks}ms, trip ${trip}ms, week ${week}ms, outfitsWith ${withOne}ms');
+    expect(gen + week + withOne, lessThan(6000)); // generous: test machines vary
   });
 }
