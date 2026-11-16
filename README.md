@@ -1,17 +1,116 @@
-# fitted
+# Fitted — Flutter app
 
-A new Flutter project.
+Your closet, from photos you already have. Android and iOS app (Flutter) that:
 
-## Getting Started
+- **cuts every garment out of your photos on the phone** — two small neural networks run with ONNX Runtime on the device; no server, no per-photo cost, photos never leave the phone;
+- builds **outfits with the reasons behind them** (colour rules, layers vs. today's weather, occasion, rotation) — rules, not an AI model;
+- plans the week, saves outfits, has a manual outfit builder and a wear log with cost per wear;
+- lets people **shop a look**: complete outfits built on what they own, with only the missing pieces linked to stores through **affiliate links**, plus price comparison, wishlist with price-drop alerts, and a "did you buy it?" step that adds the purchase to the closet.
 
-This project is a starting point for a Flutter application.
+## Get the Android app without installing anything
 
-A few resources to get you started if this is your first Flutter project:
+Push this folder to a GitHub repository. The workflow in `.github/workflows/build.yml` runs the tests and builds the APKs. Open the run under **Actions**, download **fitted-android-apk**, and install the APK for your phone (almost all current phones: `app-arm64-v8a-release.apk`).
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+The two models are 130 MB, so the repository stores them with Git LFS (`.gitattributes`). Run `git lfs install` once before the first commit.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Build it yourself
+
+You need Flutter (stable, 3.50 or newer). For Android you also need Android Studio (or the Android SDK); for iOS, a Mac with Xcode.
+
+```bash
+flutter pub get
+```
+
+```bash
+flutter run
+```
+
+```bash
+flutter build apk --release --split-per-abi
+```
+
+```bash
+flutter build ios --release
+```
+
+For the Play Store, build an app bundle (`flutter build appbundle`) and set up signing as described in Flutter's Android deployment guide. iOS needs iOS 16 or newer (the ONNX Runtime package requires it).
+
+## Web preview
+
+The same code runs in a browser (the cutout engine too, through ONNX Runtime Web). Storage is in memory there, so it is only a preview.
+
+```bash
+flutter build web --release --no-web-resources-cdn
+```
+
+```bash
+python3 tool/serve.py build/web 8099
+```
+
+Then open http://127.0.0.1:8099. The server sends the cross-origin isolation headers that multi-threaded ONNX Runtime Web needs.
+
+## Tests
+
+```bash
+flutter test
+```
+
+- `test/logic_test.dart` — colour names and relations, outfit engine, layers vs. temperature, taste votes, affiliate links, rupee formatting, shop looks, storage backup/restore.
+- `test/app_test.dart` — boots the app, onboards with the sample closet, opens every tab.
+- `test/engine_parity_test.dart` — runs the Dart cutout pipeline on recorded model outputs and compares it with the earlier, verified TypeScript engine (99.9%+ mask agreement on 6 photos). It needs the recorded data: set `PARITY_DIR` (written by `test/dump_parity.ts.txt` in the web app project); without it the test is skipped.
+
+## How the cutout works (`lib/engine/`)
+
+1. **Parse** — a garment parser (U2-Net trained for clothing, weights at half precision, 88 MB) labels upper/lower/full-body clothing. Small subjects get a second, zoomed pass.
+2. **Person** — a foreground matte (IS-Net, 8-bit quantised, 46 MB) tells whether someone is wearing the clothes and where skin and backdrop are.
+3. **Split** — class maps become garments; a "full" piece under a top is re-labelled as a lower; regions merge only when colours on both sides of their shared edge match.
+4. **Product shots** — the object is found from the parser, the matte and a flood-fill of the plain backdrop; the outline is refined against the backdrop.
+5. **Worn clothes** — skin the parser swallowed is released using a colour model of the person's own skin (any skin tone, tattoos included); backdrop outside the person is trimmed; the skin border is tidied.
+6. **Hidden parts** — where a hand bites into the outline, the outline is rebuilt from the visible edges and the gap is filled by copying real patches of the same garment.
+7. **Edges** — a colour-guided filter puts the edge on the real pixel edge, with colours un-mixed from the background.
+
+The networks run on the main isolate through `flutter_onnxruntime`; everything else (about 2–6 s per photo) runs in a background isolate. `engine.dart` is the entry point, `pipeline.dart` the image logic, `imageops.dart` the low-level operations, `colors.dart` the colour naming.
+
+Each cutout carries notes ("released 4.5% skin/hair leak"), shown on the review screen. Anything still wrong can be fixed with the **Keep / Erase** brushes on the Edit screen.
+
+Known weak spots: an open jacket over a top comes out as one piece; a white hem on a white backdrop can lose small bits; two people touching in the same dark colour come out as one.
+
+## Outfit engine (`lib/logic/outfits.dart`)
+
+Every top × bottom (and each dress) is scored, the best shoes added, a layer added when it is cold:
+
+- **Colour (45%)** — neutral pairs, one accent against neutrals, tonal, neighbouring hues, opposites, clashes; plus contrast.
+- **Weather (25%)** — warmth of the layers vs. the temperature (Open-Meteo, free, no key); rain notes.
+- **Occasion (15%)** — the occasion tags on each piece.
+- **Rotation (15%)** — days since each piece was worn.
+
+"More like this / Not my style" on *Why this outfit* nudges the colour weights. A plan for today is shown first on the Today screen.
+
+## Affiliate shop (`assets/catalog.json`, `lib/logic/shop.dart`)
+
+The bundled catalog is **sample data** (fictional stores, example.com links). To earn commission:
+
+1. Join affiliate programmes for the stores you want (in India e.g. Amazon Associates, Flipkart Affiliate, or networks such as Cuelinks, EarnKaro or Admitad that cover Myntra, Ajio and others).
+2. Produce a feed in the same JSON shape: `stores` with an `affiliate` URL template (`{url}` and `{tag}` are filled in) and `products` with `offers` per store.
+3. Host it and enter its URL in **Settings → Product feed**, or replace `assets/catalog.json` before building.
+
+Buy opens the store in the browser with the affiliate link. When the user comes back to the app, it asks whether they bought it; "yes" adds the piece to the closet as *arriving*, and **Add a photo** on the item replaces the outline with a real cutout when it arrives.
+
+## Data & privacy
+
+Everything lives in the app's private folder (`closet.json` plus one file per image). **Settings → Back up my closet** shares one JSON file (images included) that **Restore from a backup** reads on another phone. **Delete my closet and data** wipes it. Network use: the product feed (if a custom one is set), the weather forecast and the city search. Location is only used, coarsely, for the weather.
+
+## Project map
+
+```
+lib/engine/        cutout engine (models, pipeline, image ops, colours)
+lib/logic/         outfits, shop/affiliate, weather
+lib/store/         app state and on-device storage
+lib/screens/       onboarding, closet, import/camera, item, outfits, shop, profile
+lib/ui/            theme and shared widgets
+assets/models/     cloth.onnx (garment parser), person.onnx (person matte)
+assets/catalog.json  sample product feed
+test/              unit, widget and engine parity tests
+tool/serve.py      local server for the web preview
+.github/workflows/ CI: tests, Android APKs, iOS build
+```

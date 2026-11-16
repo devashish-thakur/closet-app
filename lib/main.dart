@@ -134,7 +134,6 @@ class HomeShell extends StatelessWidget {
       valueListenable: shellTab,
       builder: (context, tab, _) => Scaffold(
         backgroundColor: T.bg,
-        extendBody: true,
         body: IndexedStack(index: tab, children: const [ClosetTab(), OutfitsTab(), DiscoverTab(), ProfileTab()]),
         bottomNavigationBar: _TabBar(tab: tab),
       ),
@@ -148,44 +147,31 @@ class _TabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const tabs = [(I.hanger, 'Closet'), (I.layers, 'Outfits'), (I.bag, 'Shop'), (I.user, 'Profile')];
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 22 + MediaQuery.paddingOf(context).bottom * 0.5),
-      child: Container(
-        height: 68,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        decoration: BoxDecoration(
-          color: T.ink,
-          borderRadius: BorderRadius.circular(34),
-          boxShadow: const [BoxShadow(color: Color(0x471A1714), blurRadius: 30, offset: Offset(0, 12))],
-        ),
-        child: Row(children: [
-          for (var i = 0; i < tabs.length; i++)
-            Expanded(
-              child: Semantics(
-                selected: i == tab,
-                button: true,
-                label: tabs[i].$2,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(28),
-                  onTap: () => shellTab.value = i,
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(tabs[i].$1, size: 22, color: i == tab ? T.card : T.card.withValues(alpha: 0.6)),
-                    const SizedBox(height: 3),
+    return Container(
+      decoration: const BoxDecoration(color: Color(0xF5FFFFFF), border: Border(top: BorderSide(color: Color(0xFFE6E6EB)))),
+      padding: EdgeInsets.only(top: 10, bottom: 12 + MediaQuery.of(context).padding.bottom),
+      child: Row(children: [
+        for (var i = 0; i < tabs.length; i++)
+          Expanded(
+            child: Semantics(
+              selected: i == tab,
+              button: true,
+              label: tabs[i].$2,
+              child: InkWell(
+                onTap: () => shellTab.value = i,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(tabs[i].$1, size: 24, color: i == tab ? T.accent : T.muted),
+                    const SizedBox(height: 4),
                     Text(tabs[i].$2,
-                        style: TextStyle(
-                            fontFamily: T.body,
-                            fontSize: 10,
-                            letterSpacing: 0.2,
-                            fontWeight: i == tab ? FontWeight.w600 : FontWeight.w500,
-                            color: i == tab ? T.card : T.card.withValues(alpha: 0.6))),
-                    const SizedBox(height: 3),
-                    Container(width: 4, height: 4, decoration: BoxDecoration(shape: BoxShape.circle, color: i == tab ? T.accentOnDark : Colors.transparent)),
+                        style: TextStyle(fontFamily: T.body, fontSize: 11, fontWeight: i == tab ? FontWeight.w600 : FontWeight.w500, color: i == tab ? T.accent : T.muted)),
                   ]),
                 ),
               ),
             ),
-        ]),
-      ),
+          ),
+      ]),
     );
   }
 }

@@ -206,7 +206,7 @@ class FoundCard extends StatelessWidget {
             width: 26,
             height: 26,
             decoration: BoxDecoration(
-                color: f.include ? T.accent : Colors.white, shape: BoxShape.circle, border: f.include ? null : Border.all(color: const Color(0xFFCFC6B8), width: 1.5)),
+                color: f.include ? T.accent : Colors.white, shape: BoxShape.circle, border: f.include ? null : Border.all(color: const Color(0xFFCFCFD6), width: 1.5)),
             child: f.include ? const Icon(I.check, size: 16, color: Colors.white) : null,
           ),
         ]),
@@ -229,7 +229,7 @@ class _Thumb extends StatelessWidget {
         Image.memory(job.thumb ?? job.bytes, fit: BoxFit.cover, cacheWidth: 200, gaplessPlayback: true),
         if (job.status != 'done')
           Container(
-            color: const Color(0x731A1714),
+            color: const Color(0x73111114),
             alignment: Alignment.center,
             padding: const EdgeInsets.all(6),
             child: Text(
@@ -323,7 +323,7 @@ class _ImportPhotosState extends State<ImportPhotos> {
                 child: Container(
                   width: 84,
                   height: 108,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFCFC6B8), width: 1.5)),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFCFCFD6), width: 1.5)),
                   child: const Icon(I.plus, color: T.muted, size: 26),
                 ),
               ),
@@ -552,7 +552,7 @@ class _ScanScreenState extends State<ScanScreen> {
                   child: Container(
                     width: 52,
                     height: 52,
-                    decoration: BoxDecoration(color: const Color(0xFF2E2A26), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white, width: 2)),
+                    decoration: BoxDecoration(color: const Color(0xFF2A2A30), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white, width: 2)),
                     child: const Icon(I.photo, color: Colors.white),
                   ),
                 ),
@@ -578,4 +578,92 @@ class _ScanScreenState extends State<ScanScreen> {
       ]),
     );
   }
+}
+
+/// Give an existing item (a sample, or one bought through the app) a real cutout from a photo.
+Future<void> addPhotoToItem(BuildContext context, Item item) async {
+  final source = await showFSheet<bool>(
+      context,
+      (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Photo of ${item.name.toLowerCase()}', style: T.h2),
+            const SizedBox(height: 6),
+            const Text('Lay it flat or wear it — it is cut out on your phone.', style: T.smallMuted),
+            const SizedBox(height: 10),
+            ListRow(icon: I.camera, title: 'Take a photo', chevron: true, onTap: () => Navigator.pop(c, true)),
+            ListRow(icon: I.photo, title: 'Choose from your photos', chevron: true, onTap: () => Navigator.pop(c, false)),
+          ]));
+  if (source == null || !context.mounted) return;
+  Uint8List bytes;
+  try {
+    final f = await ImagePicker().pickImage(source: source ? ImageSource.camera : ImageSource.gallery, requestFullMetadata: false);
+    if (f == null) return;
+    bytes = await f.readAsBytes();
+  } catch (e) {
+    if (context.mounted) context.toast('Could not open the camera or photos');
+    return;
+  }
+  if (!context.mounted) return;
+  final store = context.storeRead;
+  final progress = ValueNotifier<(String, double)>(('Starting', 0));
+  final nav = Navigator.of(context);
+  unawaited(showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (c) => AlertDialog(
+      backgroundColor: T.card,
+      content: ValueListenableBuilder<(String, double)>(
+        valueListenable: progress,
+        builder: (c, v, _) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('${v.$1}…', style: T.small.copyWith(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 10),
+          ProgressBar(v.$2),
+          const SizedBox(height: 10),
+          const Text('Cut out on your phone — the photo never leaves it', style: T.tinyMuted),
+        ]),
+      ),
+    ),
+  ));
+  CutoutResult? r;
+  try {
+    r = await CutoutEngine.instance.process(bytes, onProgress: (s, f) => progress.value = (s, f));
+  } catch (_) {}
+  nav.pop();
+  if (!context.mounted) return;
+  if (r == null || r.garments.isEmpty) {
+    context.toast(r == null ? 'Could not cut out that photo — try another' : 'No garment found — try a photo with the piece in full view');
+    return;
+  }
+  // the garment that matches the item's category comes first
+  final gs = [...r.garments]..sort((a, b) => ((_labelToCat[b.label] == item.category) ? 1 : 0) - ((_labelToCat[a.label] == item.category) ? 1 : 0));
+  CutoutGarment? g = gs.first;
+  if (gs.length > 1) {
+    g = await showFSheet<CutoutGarment>(
+        context,
+        (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Which one is it?', style: T.h2),
+              const SizedBox(height: 14),
+              Wrap(spacing: 10, runSpacing: 10, children: [
+                for (final x in gs)
+                  GestureDetector(
+                    onTap: () => Navigator.pop(c, x),
+                    child: SizedBox(
+                      width: 110,
+                      height: 130,
+                      child: Checker(child: Padding(padding: const EdgeInsets.all(8), child: Image.memory(x.png, fit: BoxFit.contain))),
+                    ),
+                  ),
+              ]),
+            ]));
+    if (g == null || !context.mounted) return;
+  }
+  final it = item.copy();
+  it.image = await store.putBlob(g.png, 'png');
+  it.srcCrop = await store.putBlob(g.src, 'jpg');
+  it.imageW = g.w;
+  it.imageH = g.h;
+  if (g.colours.isNotEmpty) it.colours = g.colours;
+  it.notes = g.notes;
+  it.arriving = false;
+  store.putItems([it]);
+  if (context.mounted) context.toast('Photo added — ${it.name} now has a real cutout');
 }

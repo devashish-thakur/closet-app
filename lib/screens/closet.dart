@@ -32,7 +32,7 @@ class ItemTile extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Tile(
-            height: 224,
+            height: 176,
             color: tileBg(item),
             overlays: [
               if (tag != null) Positioned(left: 10, top: 10, child: Pill(tag!.$1, tone: tag!.$2)),
@@ -103,13 +103,12 @@ class _ClosetTabState extends State<ClosetTab> {
         tooltip: 'Add clothes',
         child: const Icon(I.plus, size: 28),
       ),
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 100),
       children: [
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${_greeting()}${name.isNotEmpty ? ', $name' : ''}'.toUpperCase(), style: T.label),
-              const SizedBox(height: 4),
+              Text('${_greeting()}${name.isNotEmpty ? ', $name' : ''}', style: T.smallMuted.copyWith(fontWeight: FontWeight.w500)),
               const Text('My closet', style: T.h1),
             ]),
           ),
@@ -132,7 +131,7 @@ class _ClosetTabState extends State<ClosetTab> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Add from your photos', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
                 SizedBox(height: 3),
-                Text('Pick outfit pics — every piece is cut out for you', style: TextStyle(fontSize: 13, color: Color(0xFFCFC7BC), height: 1.35)),
+                Text('Pick outfit pics — every piece is cut out for you', style: TextStyle(fontSize: 13, color: Color(0xFFC9C9D1), height: 1.35)),
               ]),
             ),
             const Icon(I.chevron, color: Colors.white),
@@ -228,7 +227,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         color: hexColor(p.hex),
                         shape: BoxShape.circle,
                         border: Border.all(color: Colors.white, width: 2),
-                        boxShadow: [BoxShadow(color: cols.contains(p.name) ? T.accent : const Color(0xFFCFC6B8), spreadRadius: cols.contains(p.name) ? 2.5 : 1)],
+                        boxShadow: [BoxShadow(color: cols.contains(p.name) ? T.accent : const Color(0xFFCFCFD6), spreadRadius: cols.contains(p.name) ? 2.5 : 1)],
                       ),
                     ),
                   ),

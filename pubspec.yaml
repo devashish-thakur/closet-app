@@ -75,11 +75,11 @@ flutter:
           weight: 600
         - asset: assets/fonts/Inter-700.ttf
           weight: 700
-    - family: Fraunces
+    - family: SpaceGrotesk
       fonts:
-        - asset: assets/fonts/Fraunces-600.ttf
-          weight: 600
-        - asset: assets/fonts/Fraunces-700.ttf
+        - asset: assets/fonts/SpaceGrotesk-500.ttf
+          weight: 500
+        - asset: assets/fonts/SpaceGrotesk-700.ttf
           weight: 700
 
   # The following line ensures that the Material Icons font is

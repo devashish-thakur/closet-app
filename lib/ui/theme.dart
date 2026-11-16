@@ -2,36 +2,36 @@ import 'package:material_ui/material_ui.dart';
 
 /// Design tokens (same as the design canvas).
 class T {
-  static const bg = Color(0xFFF5F1EA);
-  static const card = Color(0xFFFFFDF9);
-  static const ink = Color(0xFF1A1714);
-  static const ink2 = Color(0xFF3A342E);
-  static const muted = Color(0xFF6B645C);
-  static const line = Color(0xFFE4DDD2);
-  static const line2 = Color(0xFFE4DDD2);
-  static const accent = Color(0xFFB4472B);
-  static const accentSoft = Color(0xFFF6E3DA);
-  static const accentInk = Color(0xFF7A2A16);
-  static const accentText = Color(0xFF7A2A16);
-  static const accentOnDark = Color(0xFFD9714F);
-  static const onDark = Color(0xFFCFC7BC);
-  static const okSoft = Color(0xFFE4EFE6);
-  static const okInk = Color(0xFF2F5D3A);
-  static const warnSoft = Color(0xFFF8EAD0);
-  static const warnInk = Color(0xFF7A4B0B);
-  static const danger = Color(0xFF9C2F1B);
-  static const heart = Color(0xFFB4472B);
-  static const greyPill = Color(0xFFEFE9DF);
-  static const greyPillInk = Color(0xFF4F4943);
-  static const radius = 18.0;
+  static const bg = Color(0xFFF4F4F6);
+  static const card = Color(0xFFFFFFFF);
+  static const ink = Color(0xFF111114);
+  static const ink2 = Color(0xFF2E3038);
+  static const muted = Color(0xFF5E6068);
+  static const line = Color(0xFFE2E2E7);
+  static const line2 = Color(0xFFECECF0);
+  static const accent = Color(0xFF4F3BF0);
+  static const accentSoft = Color(0xFFECE9FF);
+  static const accentInk = Color(0xFF2A1DA0);
+  static const accentText = Color(0xFF3A28C4);
+  static const accentOnDark = Color(0xFF8B7BFF);
+  static const onDark = Color(0xFFC9C9D1);
+  static const okSoft = Color(0xFFE7F4EE);
+  static const okInk = Color(0xFF0B5C45);
+  static const warnSoft = Color(0xFFFDF0DC);
+  static const warnInk = Color(0xFF8A4B00);
+  static const danger = Color(0xFFB23A12);
+  static const heart = Color(0xFFE0552B);
+  static const greyPill = Color(0xFFEBEBEF);
+  static const greyPillInk = Color(0xFF4A4C55);
+  static const radius = 22.0;
 
-  static const display = 'Fraunces';
+  static const display = 'SpaceGrotesk';
   static const body = 'Inter';
 
-  static TextStyle d(double size, {Color color = ink, FontWeight weight = FontWeight.w600}) =>
-      TextStyle(fontFamily: display, fontSize: size, fontWeight: weight, color: color, letterSpacing: -0.2, height: 1.15);
-  static const h1 = TextStyle(fontFamily: display, fontSize: 34, fontWeight: FontWeight.w600, letterSpacing: -0.2, color: ink, height: 1.12);
-  static const h2 = TextStyle(fontFamily: display, fontSize: 24, fontWeight: FontWeight.w600, letterSpacing: -0.2, color: ink, height: 1.2);
+  static TextStyle d(double size, {Color color = ink, FontWeight weight = FontWeight.w700}) =>
+      TextStyle(fontFamily: display, fontSize: size, fontWeight: weight, color: color, letterSpacing: -0.4, height: 1.15);
+  static const h1 = TextStyle(fontFamily: display, fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: ink, height: 1.12);
+  static const h2 = TextStyle(fontFamily: display, fontSize: 22, fontWeight: FontWeight.w700, color: ink, height: 1.2);
   /// Small uppercase section label.
   static const label = TextStyle(fontFamily: body, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.9, color: muted);
   static const h3 = TextStyle(fontFamily: body, fontSize: 16, fontWeight: FontWeight.w600, color: ink);
@@ -58,9 +58,9 @@ class T {
         fillColor: card,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        hintStyle: const TextStyle(color: Color(0xFF9A9187), fontSize: 15),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDCD3C6))),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDCD3C6))),
+        hintStyle: const TextStyle(color: Color(0xFF8E8E99), fontSize: 15),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDADAE0))),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDADAE0))),
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: accent, width: 2)),
       ),
       snackBarTheme: SnackBarThemeData(
@@ -69,7 +69,7 @@ class T {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         contentTextStyle: const TextStyle(fontFamily: body, fontSize: 14, color: Colors.white),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(backgroundColor: card, surfaceTintColor: Colors.transparent, showDragHandle: true, dragHandleColor: Color(0xFFDCD3C6)),
+      bottomSheetTheme: const BottomSheetThemeData(backgroundColor: card, surfaceTintColor: Colors.transparent, showDragHandle: true, dragHandleColor: Color(0xFFDADAE0)),
       sliderTheme: const SliderThemeData(activeTrackColor: accent, thumbColor: accent),
       progressIndicatorTheme: const ProgressIndicatorThemeData(color: accent),
     );

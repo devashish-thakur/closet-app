@@ -154,7 +154,7 @@ class ProfileTab extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Sleeping', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: T.warnInk)),
               Text(plural(sleeping, 'item'), style: T.d(18)),
-              const Text('not worn in 90 days', style: TextStyle(fontSize: 12, color: Color(0xFF7A4B0B))),
+              const Text('not worn in 90 days', style: TextStyle(fontSize: 12, color: Color(0xFF8A4B00))),
             ]),
           ),
         ),
@@ -179,13 +179,13 @@ class NotificationsScreen extends StatelessWidget {
       Tone.ok: (T.okSoft, T.okInk),
       Tone.warn: (T.warnSoft, T.warnInk),
       Tone.accent: (T.accentSoft, T.accentText),
-      Tone.grey: (Color(0xFFEFE9DF), T.ink2),
+      Tone.grey: (Color(0xFFE8E8EC), T.ink2),
     };
     return Screen(gap: 8, children: [
       Row(children: [
         const BackBtn(),
         const SizedBox(width: 12),
-        const Expanded(child: Text('Notifications', style: TextStyle(fontFamily: T.display, fontSize: 28, fontWeight: FontWeight.w600))),
+        const Expanded(child: Text('Notifications', style: TextStyle(fontFamily: T.display, fontSize: 26, fontWeight: FontWeight.w700))),
         Btn('Mark all read', kind: BtnKind.link, onTap: () => s.setSetting('notifSeen', {...seen, ...notes.map((n) => n.id)}.toList())),
       ]),
       const SizedBox(height: 8),
@@ -197,7 +197,7 @@ class NotificationsScreen extends StatelessWidget {
           return FCard(
             radius: 18,
             padding: const EdgeInsets.all(12),
-            color: unread ? T.card : const Color(0xFFFAF7F2),
+            color: unread ? T.card : const Color(0xFFFAFAFB),
             border: Border.all(color: unread ? T.card : T.line2),
             onTap: () {
               s.setSetting('notifSeen', {...seen, n.id}.toList());
@@ -217,7 +217,7 @@ class NotificationsScreen extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(n.body, style: T.small.copyWith(color: T.greyPillInk)),
                   const SizedBox(height: 3),
-                  Text(n.when, style: const TextStyle(fontSize: 12, color: Color(0xFF6B645C))),
+                  Text(n.when, style: const TextStyle(fontSize: 12, color: Color(0xFF5E6068))),
                 ]),
               ),
               Container(
@@ -293,11 +293,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final place = Place.fromJson(s.settings['place']);
     final feed = s.setting<String>('catalogUrl', '');
     Widget section(String t, Widget child) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(padding: const EdgeInsets.only(left: 4, bottom: 8), child: Text(t.toUpperCase(), style: T.label)),
+          Padding(padding: const EdgeInsets.only(left: 4, bottom: 8), child: Text(t, style: T.smallMuted.copyWith(fontWeight: FontWeight.w600))),
           child,
         ]);
     return Screen(children: [
-      const Row(children: [BackBtn(), SizedBox(width: 12), Text('Settings', style: TextStyle(fontFamily: T.display, fontSize: 28, fontWeight: FontWeight.w600))]),
+      const Row(children: [BackBtn(), SizedBox(width: 12), Text('Settings', style: TextStyle(fontFamily: T.display, fontSize: 26, fontWeight: FontWeight.w700))]),
       const Banner2('Cutouts and outfit picks are worked out on this phone. Photos are never uploaded.', icon: I.lock),
       section(
           'Closet',

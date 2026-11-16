@@ -13,6 +13,7 @@ import '../nav.dart';
 import '../store/app_store.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
+import 'import.dart' show addPhotoToItem;
 
 class ItemDetail extends StatelessWidget {
   final String id;
@@ -74,6 +75,7 @@ class ItemDetail extends StatelessWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 onSelected: (v) async {
                   if (v == 'edit') context.go('/item/${item.id}/edit');
+                  if (v == 'photo') await addPhotoToItem(context, item);
                   if (v == 'delete') {
                     if (!await confirm(context, 'Delete ${item.name}?', 'This cannot be undone.')) return;
                     await s.deleteItem(item.id);
@@ -84,6 +86,7 @@ class ItemDetail extends StatelessWidget {
                 },
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: 'edit', child: Row(children: [Icon(I.edit), SizedBox(width: 12), Text('Edit details')])),
+                  PopupMenuItem(value: 'photo', child: Row(children: [Icon(I.camera), SizedBox(width: 12), Text('New photo')])),
                   PopupMenuItem(value: 'delete', child: Row(children: [Icon(I.trash, color: T.danger), SizedBox(width: 12), Text('Delete', style: TextStyle(color: T.danger))])),
                 ],
                 child: IgnorePointer(child: IconBtn(I.more, label: 'More options', glass: true, onTap: () {})),
@@ -111,6 +114,25 @@ class ItemDetail extends StatelessWidget {
                 ),
                 Swatches(item.colours.take(3).map((c) => c.hex).toList()),
               ]),
+              if (item.image == null) ...[
+                const SizedBox(height: 16),
+                FCard(
+                  color: T.accentSoft,
+                  radius: 18,
+                  onTap: () => addPhotoToItem(context, item),
+                  child: Row(children: [
+                    Container(width: 44, height: 44, decoration: BoxDecoration(color: T.accent, borderRadius: BorderRadius.circular(14)), child: const Icon(I.camera, color: Colors.white)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(item.arriving ? 'Arrived? Add a photo' : 'Add a photo of it', style: T.b14.copyWith(color: T.accentInk)),
+                        const Text('Swap the outline for a real cutout', style: TextStyle(fontSize: 12, color: T.accentText)),
+                      ]),
+                    ),
+                    const Icon(I.chevron, color: T.accentText),
+                  ]),
+                ),
+              ],
               const SizedBox(height: 18),
               Row(children: [
                 Expanded(child: _Stat('$worn', worn == 1 ? 'time worn' : 'times worn')),
@@ -136,7 +158,7 @@ class ItemDetail extends StatelessWidget {
               ],
               const SizedBox(height: 18),
               FCard(
-                border: Border.all(color: const Color(0xFFE4DDD2)),
+                border: Border.all(color: const Color(0xFFE6E6EB)),
                 radius: 18,
                 onTap: () => openTab(context, 2),
                 child: Row(children: [

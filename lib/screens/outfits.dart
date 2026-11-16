@@ -61,7 +61,13 @@ class _TodayViewState extends State<TodayView> {
       lastOcc = ctx.occasion;
       i = 0;
     }
-    final o = outfits.isEmpty ? null : outfits[i % outfits.length];
+    // a plan for today comes first
+    final plan = s.plans[todayISO()];
+    final planned = plan == null ? <Piece>[] : s.resolve(plan.itemIds);
+    final hasPlan = planned.any((p) => p.category == Category.top || p.category == Category.dress);
+    final list = hasPlan ? [scoreOutfit(planned, ctx.copyWith(occasion: plan!.occasion)), ...outfits] : outfits;
+    final o = list.isEmpty ? null : list[i % list.length];
+    final isPlanned = hasPlan && i % list.length == 0;
     final todayLog = s.wearOn(todayISO());
     final wornNow = o != null && todayLog != null && o.pieces.where((p) => p.owned).every((p) => todayLog.itemIds.contains(p.key));
     final occList = {...s.occasions, ctx.occasion}.toList();
@@ -90,6 +96,7 @@ class _TodayViewState extends State<TodayView> {
             Row(children: [
               Expanded(
                 child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  if (isPlanned) const Pill('Planned', tone: Tone.accent),
                   Pill('${_wd[DateTime.now().weekday - 1]} · ${ctx.temp.round()}°${s.weather?.live == true ? '' : ' (set in Settings)'}'),
                   PopupMenuButton<String>(
                     tooltip: 'Occasion',
@@ -229,7 +236,7 @@ class _WhyScreenState extends State<WhyScreen> {
 
     Widget layerRow(String label, Widget value, {bool dashed = false}) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(color: dashed ? null : T.accentSoft, borderRadius: BorderRadius.circular(12), border: dashed ? Border.all(color: const Color(0xFFCFC6B8)) : null),
+          decoration: BoxDecoration(color: dashed ? null : T.accentSoft, borderRadius: BorderRadius.circular(12), border: dashed ? Border.all(color: const Color(0xFFCFCFD6)) : null),
           child: Row(children: [
             SizedBox(width: 50, child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: dashed ? T.muted : T.accentText))),
             Expanded(child: value),
@@ -269,7 +276,7 @@ class _WhyScreenState extends State<WhyScreen> {
                     Container(
                         width: 30,
                         height: 30,
-                        decoration: BoxDecoration(color: hexColor(p.colour.hex), shape: BoxShape.circle, border: Border.all(color: const Color(0xFFCFC6B8), width: 1.5))),
+                        decoration: BoxDecoration(color: hexColor(p.colour.hex), shape: BoxShape.circle, border: Border.all(color: const Color(0xFFCFCFD6), width: 1.5))),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -294,7 +301,7 @@ class _WhyScreenState extends State<WhyScreen> {
               return SizedBox(
                 height: 16,
                 child: Stack(clipBehavior: Clip.none, children: [
-                  Positioned(left: 0, right: 0, top: 4, child: Container(height: 8, decoration: BoxDecoration(color: const Color(0xFFEFE9DF), borderRadius: BorderRadius.circular(4)))),
+                  Positioned(left: 0, right: 0, top: 4, child: Container(height: 8, decoration: BoxDecoration(color: const Color(0xFFE8E8EC), borderRadius: BorderRadius.circular(4)))),
                   Positioned(left: 0, top: 4, child: Container(width: x, height: 8, decoration: BoxDecoration(color: T.accent, borderRadius: BorderRadius.circular(4)))),
                   Positioned(
                       left: (x - 8).clamp(0, c.maxWidth - 16),
@@ -346,10 +353,10 @@ class _ScoreCard extends StatelessWidget {
             width: 84,
             height: 84,
             child: Stack(alignment: Alignment.center, children: [
-              SizedBox.expand(child: CircularProgressIndicator(value: o.score, strokeWidth: 8, backgroundColor: const Color(0xFF3A342E), color: const Color(0xFFD9714F), strokeCap: StrokeCap.round)),
+              SizedBox.expand(child: CircularProgressIndicator(value: o.score, strokeWidth: 8, backgroundColor: const Color(0xFF2E3038), color: const Color(0xFF8B7BFF), strokeCap: StrokeCap.round)),
               Column(mainAxisSize: MainAxisSize.min, children: [
                 Text('$pct', style: T.d(26, color: Colors.white)),
-                const Text('match', style: TextStyle(fontSize: 11, color: Color(0xFFCFC7BC))),
+                const Text('match', style: TextStyle(fontSize: 11, color: Color(0xFFC9C9D1))),
               ]),
             ]),
           ),
@@ -358,13 +365,13 @@ class _ScoreCard extends StatelessWidget {
             child: Column(children: [
               for (final (k, label, w) in parts) ...[
                 Row(children: [
-                  Expanded(child: Text('$label · $w%', style: const TextStyle(fontSize: 12, color: Color(0xFFCFC7BC), fontWeight: FontWeight.w500))),
+                  Expanded(child: Text('$label · $w%', style: const TextStyle(fontSize: 12, color: Color(0xFFC9C9D1), fontWeight: FontWeight.w500))),
                   Text('${((o.parts[k] ?? 0) * 100).round()}', style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600)),
                 ]),
                 const SizedBox(height: 4),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(3),
-                  child: LinearProgressIndicator(value: o.parts[k] ?? 0, minHeight: 5, backgroundColor: const Color(0xFF3A342E), color: const Color(0xFFD9714F)),
+                  child: LinearProgressIndicator(value: o.parts[k] ?? 0, minHeight: 5, backgroundColor: const Color(0xFF2E3038), color: const Color(0xFF8B7BFF)),
                 ),
                 const SizedBox(height: 8),
               ],
@@ -372,14 +379,14 @@ class _ScoreCard extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 4),
-        Text('How it scored · ${ctx.occasion} · ${ctx.temp.round()}°', style: const TextStyle(fontSize: 12, color: Color(0xFFCFC7BC))),
+        Text('How it scored · ${ctx.occasion} · ${ctx.temp.round()}°', style: const TextStyle(fontSize: 12, color: Color(0xFFC9C9D1))),
         const SizedBox(height: 10),
         for (final (k, label) in [('occasion', 'Occasion'), ('rotation', 'Rotation')])
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text.rich(TextSpan(children: [
               TextSpan(text: '$label: ', style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white)),
-              TextSpan(text: '${o.reason(k)}.', style: const TextStyle(color: Color(0xFFDCD3C6))),
+              TextSpan(text: '${o.reason(k)}.', style: const TextStyle(color: Color(0xFFDADAE0))),
             ]), style: const TextStyle(fontSize: 13, height: 1.4)),
           ),
       ]),
@@ -449,7 +456,7 @@ class _PlannerViewState extends State<PlannerView> {
       decoration: BoxDecoration(
         color: ps.isNotEmpty ? T.card : Colors.transparent,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: d == sel ? T.accent : (ps.isNotEmpty ? T.card : const Color(0xFFCFC6B8)), width: d == sel ? 2 : 1.5),
+        border: Border.all(color: d == sel ? T.accent : (ps.isNotEmpty ? T.card : const Color(0xFFCFCFD6)), width: d == sel ? 2 : 1.5),
       ),
       child: Row(children: [
         Tile(
@@ -542,7 +549,7 @@ class _SavedViewState extends State<SavedView> {
     final cols = ['All', ...outfits.map((o) => o.collection).whereType<String>().toSet()];
     final shown = col == 'All' ? outfits : outfits.where((o) => o.collection == col).toList();
     return Screen(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 100),
       fab: FloatingActionButton.extended(
         onPressed: () => context.go('/builder'),
         backgroundColor: T.accent,
@@ -569,7 +576,7 @@ class _SavedViewState extends State<SavedView> {
                   Stack(children: [
                     GestureDetector(
                       onTap: () => context.go('/why?ids=${o.itemIds.join(',')}'),
-                      child: Collage(pieces: ps, height: 176, bg: ps.isNotEmpty ? tint(ps.first.colour.hex) : const Color(0xFFEFE9DF)),
+                      child: Collage(pieces: ps, height: 176, bg: ps.isNotEmpty ? tint(ps.first.colour.hex) : const Color(0xFFE8E8EC)),
                     ),
                     Positioned(
                       right: 8,
@@ -642,7 +649,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
               }),
       ]),
       Stack(children: [
-        Collage(pieces: chosen, height: 300, bg: const Color(0xFFEFE9DF)),
+        Collage(pieces: chosen, height: 300, bg: const Color(0xFFE8E8EC)),
         Positioned(
           left: 12,
           right: 12,

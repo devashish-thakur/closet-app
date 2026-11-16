@@ -212,9 +212,9 @@ class _ShopLookState extends State<ShopLook> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                    color: r.$2 ? const Color(0xFFF3F8F2) : null,
+                    color: r.$2 ? const Color(0xFFF6FBF8) : null,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: r.$2 ? const Color(0xFFD3E3D2) : T.line2)),
+                    border: Border.all(color: r.$2 ? const Color(0xFFD4EBDF) : T.line2)),
                 child: Row(children: [
                   Tile(
                     width: 52,
@@ -357,12 +357,12 @@ class _ProductPageState extends State<ProductPage> {
                   onTap: () => setState(() => offer = k),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    decoration: BoxDecoration(color: T.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: k == offer ? T.accent : const Color(0xFFE4DDD2), width: 1.5)),
+                    decoration: BoxDecoration(color: T.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: k == offer ? T.accent : const Color(0xFFE6E6EB), width: 1.5)),
                     child: Row(children: [
                       Container(
                         width: 20,
                         height: 20,
-                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: k == offer ? T.accent : const Color(0xFFCFC6B8), width: 2)),
+                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: k == offer ? T.accent : const Color(0xFFCFCFD6), width: 2)),
                         alignment: Alignment.center,
                         child: k == offer ? Container(width: 10, height: 10, decoration: const BoxDecoration(color: T.accent, shape: BoxShape.circle)) : null,
                       ),
@@ -408,7 +408,7 @@ class Handoff extends StatelessWidget {
     Widget badge(String letter, Color bg) => Container(
           width: 64,
           height: 64,
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(18)),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
           alignment: Alignment.center,
           child: Text(letter, style: T.d(22, color: Colors.white)),
         );
@@ -424,7 +424,7 @@ class Handoff extends StatelessWidget {
               badge('F', T.accent),
               const SizedBox(width: 14),
               Row(children: [
-                for (final col in const [Color(0xFFCFC6B8), Color(0xFF9A9187), T.ink]) ...[
+                for (final col in const [Color(0xFFCFCFD6), Color(0xFF8E8E99), T.ink]) ...[
                   Container(width: 6, height: 6, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
                   const SizedBox(width: 10),
                 ]
@@ -438,7 +438,7 @@ class Handoff extends StatelessWidget {
             const SizedBox(height: 22),
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: T.bg, borderRadius: BorderRadius.circular(18)),
+              decoration: BoxDecoration(color: T.bg, borderRadius: BorderRadius.circular(20)),
               child: Row(children: [
                 Tile(width: 64, height: 64, radius: 14, color: tint(p.colourHex), child: Silhouette(style: p.style, category: p.category, hex: p.colourHex, size: 48)),
                 const SizedBox(width: 14),
@@ -559,17 +559,17 @@ class WishlistScreen extends StatelessWidget {
     final drops = rows.where((r) => bestOffer(r.$2).price < r.$1.savedPrice).toList();
     final saving = drops.fold<int>(0, (a, r) => a + r.$1.savedPrice - bestOffer(r.$2).price);
     return Screen(children: [
-      const Row(children: [BackBtn(), SizedBox(width: 12), Text('Wishlist', style: TextStyle(fontFamily: T.display, fontSize: 28, fontWeight: FontWeight.w600))]),
+      const Row(children: [BackBtn(), SizedBox(width: 12), Text('Wishlist', style: TextStyle(fontFamily: T.display, fontSize: 26, fontWeight: FontWeight.w700))]),
       if (drops.isNotEmpty)
         FCard(
           color: T.ink,
           child: Row(children: [
-            Container(width: 44, height: 44, decoration: BoxDecoration(color: const Color(0xFF2F5D3A), borderRadius: BorderRadius.circular(14)), child: const Icon(I.trend, color: Colors.white)),
+            Container(width: 44, height: 44, decoration: BoxDecoration(color: const Color(0xFF0B5C45), borderRadius: BorderRadius.circular(14)), child: const Icon(I.trend, color: Colors.white)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${plural(drops.length, 'price')} dropped', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
-                Text('You\'d save ${inr(saving)} buying ${drops.length == 1 ? 'it' : 'them'} today', style: const TextStyle(fontSize: 12, color: Color(0xFFCFC7BC))),
+                Text('You\'d save ${inr(saving)} buying ${drops.length == 1 ? 'it' : 'them'} today', style: const TextStyle(fontSize: 12, color: Color(0xFFC9C9D1))),
               ]),
             ),
           ]),
@@ -603,7 +603,7 @@ class WishlistScreen extends StatelessWidget {
                   label: e.alert ? 'Turn off price alert' : 'Turn on price alert',
                   bg: e.alert ? T.accent : T.card,
                   fg: e.alert ? Colors.white : T.greyPillInk,
-                  borderColor: e.alert ? T.accent : const Color(0xFFDCD3C6),
+                  borderColor: e.alert ? T.accent : const Color(0xFFDADAE0),
                   onTap: () => s.putWish(WishEntry(e.productId, e.savedAt, e.savedPrice, !e.alert))),
             ]),
           ),

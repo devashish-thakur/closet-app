@@ -210,7 +210,7 @@ class _SetupState extends State<Setup> {
           children: [
             Text(
               'Make it yours',
-              style: TextStyle(fontFamily: T.display, fontSize: 30, fontWeight: FontWeight.w600),
+              style: TextStyle(fontFamily: T.display, fontSize: 28, fontWeight: FontWeight.w700),
             ),
             SizedBox(height: 6),
             Text('Used to pick outfits and to show only things that fit you.', style: T.smallMuted),
