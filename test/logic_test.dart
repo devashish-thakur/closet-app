@@ -247,6 +247,7 @@ void main() {
       itemPiece(item('bag', Category.accessory, 'Camel')),
     ];
     expect(generate(ps, ctx).first.pieces.map((p) => p.key), contains('bag'));
+    expect(generate(ps, ctx).first.reason('colour'), contains('camel accessory finishes it'));
     final clash = [
       itemPiece(item('t', Category.top, 'Red')),
       itemPiece(item('b', Category.bottom, 'Green')),

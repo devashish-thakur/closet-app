@@ -285,6 +285,13 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
     }
   }
   if (outer != null) colourScore = 0.85 * colourScore + 0.15 * relate(outer.colour, base.colour).score;
+  final extra = _find(pieces, (p) => p.category == Category.accessory);
+  if (extra != null) {
+    final echo = pieces.where((p) => p != extra && p.category != Category.shoes && p.colour.name == extra.colour.name).firstOrNull;
+    colourText += echo != null
+        ? '; the ${_lower(extra.name)} picks up the ${_lower(extra.colour.name)}'
+        : '; the ${_lower(extra.name)} finishes it';
+  }
   final prints = pieces.where((p) => p.patterned && p.category != Category.shoes).toList();
   if (prints.length >= 2) {
     colourScore -= patternClash;
