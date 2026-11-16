@@ -806,7 +806,18 @@ class _PlannerViewState extends State<PlannerView> {
                             child: Text(_wd[parseISO(d).weekday - 1], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                           ),
                           Text('${int.parse(d.substring(8))}', style: T.d(17, color: d == sel ? Colors.white : T.ink)),
-                          Opacity(opacity: 0.75, child: Text('${temp(d).round()}°', style: const TextStyle(fontSize: 12))),
+                          Opacity(
+                            opacity: 0.75,
+                            child: (s.weather?.dayOf(d)?.rain ?? 0) > 0.5
+                                ? Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.umbrella_outlined, size: 11, color: d == sel ? Colors.white : T.ink),
+                                      Text('${temp(d).round()}°', style: const TextStyle(fontSize: 12)),
+                                    ],
+                                  )
+                                : Text('${temp(d).round()}°', style: const TextStyle(fontSize: 12)),
+                          ),
                           const SizedBox(height: 2),
                           Container(
                             width: 5,
