@@ -391,3 +391,43 @@ String lookTitle(String occ, ScoredOutfit o) {
 }
 
 ColourInfo colourInfoOf(Colour c, [double share = 1]) => ColourInfo(hex: c.hex, name: c.name, share: share, lab: c.lab, neutral: c.neutral);
+
+class TripPlan {
+  final List<ScoredOutfit> days;
+  final List<Piece> pack;
+  TripPlan(this.days, this.pack);
+}
+
+/// Outfits for [nights] days that share as many pieces as possible: each day takes the outfit
+/// that adds the fewest new pieces to the bag (ties go to the better-scored outfit), never the
+/// same outfit twice in a row.
+TripPlan planTrip(List<Piece> pieces, OutfitContext ctx, int days) {
+  final options = generate(pieces, ctx, 80);
+  final pack = <String, Piece>{};
+  final chosen = <ScoredOutfit>[];
+  final usedCount = <String, int>{};
+  for (var d = 0; d < days && options.isNotEmpty; d++) {
+    ScoredOutfit? best;
+    var bestCost = double.infinity;
+    for (final o in options) {
+      final key = o.pieces.map((p) => p.key).join('|');
+      if (chosen.isNotEmpty && chosen.last.pieces.map((p) => p.key).join('|') == key) continue;
+      final repeats = usedCount[key] ?? 0;
+      final added = o.pieces.where((p) => !pack.containsKey(p.key)).length;
+      final cost = added + 1.2 * repeats - o.score;
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = o;
+      }
+    }
+    best ??= options.first;
+    chosen.add(best);
+    final key = best.pieces.map((p) => p.key).join('|');
+    usedCount[key] = (usedCount[key] ?? 0) + 1;
+    for (final p in best.pieces) {
+      pack[p.key] = p;
+    }
+  }
+  final list = pack.values.toList()..sort((a, b) => a.category.index - b.category.index);
+  return TripPlan(chosen, list);
+}

@@ -765,6 +765,31 @@ class _PlannerViewState extends State<PlannerView> {
     return Screen(
       children: [
         widget.header,
+        FCard(
+          radius: 18,
+          color: T.accentSoft,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          onTap: () => context.go('/trip'),
+          child: const Row(
+            children: [
+              Icon(Icons.luggage_outlined, color: T.accentInk),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pack for a trip',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: T.accentInk),
+                    ),
+                    Text('Fewest pieces, a new outfit every day', style: TextStyle(fontSize: 12, color: T.accentText)),
+                  ],
+                ),
+              ),
+              Icon(I.chevron, color: T.accentText),
+            ],
+          ),
+        ),
         Row(
           children: [
             for (final (k, d) in days.indexed) ...[

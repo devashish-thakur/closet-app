@@ -14,7 +14,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 Item item(String id, Category c, String colour, {List<String> occ = const [], int warmth = 1}) {
   final p = palette.firstWhere((x) => x.name == colour);
-  return Item(id: id, createdAt: 0, name: '$colour ${c.name}', category: c, colours: [colourInfoOf(colourOf(name: p.name, hex: p.hex))], occasions: occ, warmth: warmth);
+  return Item(
+    id: id,
+    createdAt: 0,
+    name: '$colour ${c.name}',
+    category: c,
+    colours: [colourInfoOf(colourOf(name: p.name, hex: p.hex))],
+    occasions: occ,
+    warmth: warmth,
+  );
 }
 
 class MemStorage implements Storage {
@@ -102,7 +110,10 @@ void main() {
 
   test('shop looks use owned pieces and only buy what is missing', () async {
     final cat = Catalog.fromJson(jsonDecode(await File('assets/catalog.json').readAsString()) as Map<String, dynamic>);
-    final closet = [itemPiece(item('t', Category.top, 'White', occ: ['Office'])), itemPiece(item('b', Category.bottom, 'Navy', occ: ['Office']))];
+    final closet = [
+      itemPiece(item('t', Category.top, 'White', occ: ['Office'])),
+      itemPiece(item('b', Category.bottom, 'Navy', occ: ['Office'])),
+    ];
     final looks = buildLooks(closet, cat.products, ctx, ['Office']);
     expect(looks, isNotEmpty);
     for (final l in looks) {
@@ -162,6 +173,23 @@ void main() {
     expect(s.pieces.map((p) => p.key), contains('b'));
     expect(generate(s.available, ctx).every((o) => o.pieces.every((p) => p.key != 'b')), isTrue);
     expect(Item.fromJson(s.item('b')!.toJson()).inWash, isTrue);
+  });
+
+  test('trip packing reuses pieces', () {
+    final pieces = [
+      for (final c in ['White', 'Navy', 'Red', 'Beige']) itemPiece(item('t$c', Category.top, c)),
+      for (final c in ['Denim', 'Black', 'Olive']) itemPiece(item('b$c', Category.bottom, c)),
+      itemPiece(item('s', Category.shoes, 'White')),
+    ];
+    final t = planTrip(pieces, ctx, 5);
+    expect(t.days.length, 5);
+    expect(t.pack.length, lessThan(pieces.length));
+    for (var i = 1; i < t.days.length; i++) {
+      expect(t.days[i].pieces.map((p) => p.key).join(), isNot(t.days[i - 1].pieces.map((p) => p.key).join()));
+    }
+    expect(t.days.expand((o) => o.pieces).every((p) => t.pack.contains(p)), isTrue);
+    // variety: at least three different looks over five days
+    expect(t.days.map((o) => o.pieces.map((p) => p.key).join()).toSet().length, greaterThanOrEqualTo(3));
   });
 
   test('dates', () {

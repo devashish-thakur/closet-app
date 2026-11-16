@@ -57,6 +57,7 @@ void main() {
         '/wishlist',
         '/notifications',
         '/settings',
+        '/trip',
       ]) {
         navigatorKey.currentState!.pushNamed(r);
         await t.pumpAndSettle();

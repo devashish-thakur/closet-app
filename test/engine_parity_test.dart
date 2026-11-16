@@ -31,7 +31,9 @@ void main() {
       final ms = sw.elapsedMilliseconds;
       final want = (meta['garments'] as List).cast<Map<String, dynamic>>();
       // ignore: avoid_print
-      print('${d.path.split('/').last}: ${r.mode} ${r.garments.map((g) => '${g.label} ${g.bbox} ${g.colours.map((c) => c.name).toList()} ${g.notes}').toList()} ${ms}ms');
+      print(
+        '${d.path.split('/').last}: ${r.mode} ${r.garments.map((g) => '${g.label} ${g.bbox} ${g.colours.map((c) => c.name).toList()} ${g.notes}').toList()} ${ms}ms',
+      );
       expect(r.mode, meta['mode']);
       expect(r.person, meta['person']);
       expect(r.garments.length, want.length);

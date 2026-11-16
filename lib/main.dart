@@ -9,6 +9,7 @@ import 'screens/onboarding.dart';
 import 'screens/outfits.dart';
 import 'screens/profile.dart';
 import 'screens/shop.dart';
+import 'screens/trip.dart';
 import 'store/app_store.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
@@ -112,6 +113,8 @@ Route<dynamic>? onRoute(RouteSettings settings) {
         if (seg.length >= 2) page = ProductPage(id: seg[1]);
       case 'leaving':
         if (seg.length >= 3) page = Handoff(id: seg[1], offer: int.tryParse(seg[2]) ?? 0, size: q['size'] ?? '');
+      case 'trip':
+        page = const TripScreen();
       case 'wishlist':
         page = const WishlistScreen();
       case 'notifications':

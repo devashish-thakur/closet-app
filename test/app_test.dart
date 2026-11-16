@@ -2,6 +2,7 @@ import 'package:fitted/main.dart';
 import 'package:fitted/nav.dart';
 import 'package:fitted/store/app_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import 'dart:ui' show Size;
 
 import 'logic_test.dart' show MemStorage;
