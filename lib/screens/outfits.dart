@@ -1016,8 +1016,9 @@ class _SavedViewState extends State<SavedView> {
                       children: [
                         Stack(
                           children: [
-                            GestureDetector(
+                            Pressable(
                               onTap: () => context.go('/why?ids=${o.itemIds.join(',')}'),
+                              onLongPress: () => _manage(context, s, o),
                               child: Collage(pieces: ps, height: 176, bg: ps.isNotEmpty ? tint(ps.first.colour.hex) : const Color(0xFFE8E8EC)),
                             ),
                             Positioned(
@@ -1265,4 +1266,74 @@ class _MissingPieces extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Long-press on a saved outfit: rename, move to a collection, wear, remove.
+void _manage(BuildContext context, AppStore s, Outfit o) {
+  final name = TextEditingController(text: o.name);
+  final cols = {...s.outfits.map((x) => x.collection).whereType<String>(), ...s.occasions};
+  var col = o.collection;
+  showFSheet(
+    context,
+    (c) => StatefulBuilder(
+      builder: (c, set) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Collage(pieces: s.resolve(o.itemIds), height: 150),
+          const SizedBox(height: 14),
+          const FieldLabel('Name'),
+          TextField(controller: name),
+          const SizedBox(height: 14),
+          const FieldLabel('Collection'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [for (final x in cols) FChip(x, on: col == x, onTap: () => set(() => col = x))],
+          ),
+          const SizedBox(height: 18),
+          Btn(
+            'Save changes',
+            block: true,
+            onTap: () {
+              o.name = name.text.trim().isEmpty ? o.name : name.text.trim();
+              o.collection = col;
+              s.saveOutfit(o);
+              Navigator.pop(c);
+            },
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Btn(
+                  'Wear today',
+                  kind: BtnKind.ghost,
+                  block: true,
+                  onTap: () {
+                    final ids = o.itemIds.where((k) => !k.startsWith('p:')).toList();
+                    s.logWear(ids);
+                    Navigator.pop(c);
+                    context.toast('Logged as today’s outfit', undo: () => s.unlogWear(ids));
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Btn(
+                  'Remove',
+                  kind: BtnKind.danger,
+                  block: true,
+                  onTap: () {
+                    s.deleteOutfit(o.id);
+                    Navigator.pop(c);
+                    context.toast('Removed from saved', undo: () => s.saveOutfit(o));
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 }

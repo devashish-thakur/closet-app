@@ -5,11 +5,13 @@ import 'dart:ui' show Size;
 import 'package:fitted/engine/colors.dart';
 import 'package:fitted/engine/engine.dart';
 import 'package:fitted/main.dart';
+import 'package:fitted/models.dart';
 import 'package:fitted/nav.dart';
 import 'package:fitted/screens/import.dart';
 import 'package:fitted/screens/onboarding.dart';
 import 'package:fitted/screens/shop.dart';
 import 'package:fitted/store/app_store.dart';
+import 'package:fitted/ui/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as im;
 import 'package:material_ui/material_ui.dart';
@@ -140,6 +142,27 @@ void main() {
     await settle(t);
     expect(s.item(a.id), isNull);
     await t.pump(const Duration(seconds: 9));
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('saved outfits: long-press to rename and move', (t) async {
+    final s = await _app(t);
+    final ids =
+        s.pieces.where((p) => p.category == Category.top).take(1).map((p) => p.key).toList() +
+        s.pieces.where((p) => p.category == Category.bottom).take(1).map((p) => p.key).toList();
+    s.saveOutfit(Outfit(id: 'o1', name: 'Old name', itemIds: ids, createdAt: 1, collection: 'Office'));
+    shellTab.value = 1;
+    outfitsView.value = 2;
+    await settle(t);
+    await t.longPress(find.byType(Collage).first);
+    await settle(t);
+    await t.enterText(find.byType(TextField).last, 'Monday meeting');
+    await t.tap(find.text('Weekend').last);
+    await t.tap(find.text('Save changes'));
+    await settle(t);
+    final o = s.outfits.firstWhere((x) => x.id == 'o1');
+    expect(o.name, 'Monday meeting');
+    expect(o.collection, 'Weekend');
     await t.runAsync(s.flush);
   });
 }
