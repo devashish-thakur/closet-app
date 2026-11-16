@@ -404,19 +404,7 @@ class _ImportPhotosState extends State<ImportPhotos> {
           ),
         ),
         const Banner2('Cut out on your phone — your photos never leave it', icon: I.lock),
-        if (working != null)
-          FCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${working.stage}…', style: T.small.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                ProgressBar(working.fraction),
-                const SizedBox(height: 8),
-                const Text('Running on your phone’s processor', style: T.tinyMuted),
-              ],
-            ),
-          ),
+        if (working != null) ScanningCard(job: working),
         if (error != null) Banner2(error.message ?? 'Failed', tone: Tone.warn),
         if (q.jobs.isEmpty)
           EmptyState(
@@ -539,18 +527,13 @@ class _ScanScreenState extends State<ScanScreen> {
               Btn('Close', kind: BtnKind.link, onTap: () => Navigator.pop(context)),
             ],
           ),
-          if (working != null)
-            FCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('${working.stage}…', style: T.small.copyWith(fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 8),
-                  ProgressBar(working.fraction),
-                ],
-              ),
+          if (working != null) ScanningCard(job: working),
+          for (final (k, f) in q.found.indexed)
+            FadeIn(
+              key: ValueKey(f.key),
+              index: k,
+              child: FoundCard(f: f, onChanged: () => setState(() {})),
             ),
-          for (final f in q.found) FoundCard(key: ValueKey(f.key), f: f, onChanged: () => setState(() {})),
         ],
       );
     }
@@ -832,4 +815,80 @@ Item? similarItem(List<Item> items, Category cat, List<String> colours) {
     if (it.colours.first.name == colours.first && (mine.length == 1 || theirs.length == 1 || mine.containsAll(theirs))) return it;
   }
   return null;
+}
+
+/// The photo being cut out, with a scan line sweeping over it and the current step.
+class ScanningCard extends StatefulWidget {
+  final PhotoJob job;
+  const ScanningCard({super.key, required this.job});
+  @override
+  State<ScanningCard> createState() => _ScanningCardState();
+}
+
+class _ScanningCardState extends State<ScanningCard> with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat(reverse: true);
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final j = widget.job;
+    return FCard(
+      padding: const EdgeInsets.all(10),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              width: 96,
+              height: 124,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.memory(j.bytes, fit: BoxFit.cover, cacheWidth: 240, gaplessPlayback: true),
+                  Container(color: const Color(0x334F3BF0)),
+                  AnimatedBuilder(
+                    animation: c,
+                    builder: (context, _) => Align(
+                      alignment: Alignment(0, -1 + 2 * Curves.easeInOut.transform(c.value)),
+                      child: Container(
+                        height: 3,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          boxShadow: [BoxShadow(color: Color(0xCC8B7BFF), blurRadius: 12, spreadRadius: 2)],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  child: Text('${j.stage}…', key: ValueKey(j.stage), style: T.b14),
+                ),
+                const SizedBox(height: 10),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(end: j.fraction),
+                  duration: const Duration(milliseconds: 400),
+                  builder: (context, v, _) => ProgressBar(v),
+                ),
+                const SizedBox(height: 8),
+                Text('${(j.fraction * 100).round()}% · on your phone, nothing uploaded', style: T.tinyMuted),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
