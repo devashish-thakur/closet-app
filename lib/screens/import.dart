@@ -110,8 +110,7 @@ class CutoutQueue extends ChangeNotifier {
         }
       } catch (e) {
         job.status = 'error';
-        final msg = e.toString().replaceFirst(RegExp(r'^\w*(Exception|Error)\(?'), '');
-        job.message = 'Could not cut out this photo. ${msg.length > 140 ? '${msg.substring(0, 140)}…' : msg}';
+        job.message = cutoutErrorMessage(e, modelsReady: cutoutProcessor != CutoutEngine.instance.process || CutoutEngine.instance.ready);
       }
       _notify();
     }
@@ -1015,4 +1014,20 @@ class ClosetReady extends StatelessWidget {
 void _warm() {
   if (cutoutProcessor != CutoutEngine.instance.process) return; // tests use a fake engine
   CutoutEngine.instance.warmUp().catchError((Object _) {});
+}
+
+/// What to tell people when a photo could not be cut out.
+String cutoutErrorMessage(Object e, {required bool modelsReady}) {
+  final raw = e.toString();
+  if (!modelsReady) {
+    return 'The cutout models could not start on this phone. Close other apps to free memory and try again.';
+  }
+  if (RegExp('decod|codec|image format|Invalid image', caseSensitive: false).hasMatch(raw)) {
+    return 'This photo could not be opened. Try a JPEG or PNG, or take a screenshot of it.';
+  }
+  if (RegExp('memory|OOM|alloc', caseSensitive: false).hasMatch(raw)) {
+    return 'The phone ran out of memory on this photo. Close other apps and try again.';
+  }
+  final msg = raw.replaceFirst(RegExp(r'^\w*(Exception|Error)\(?'), '');
+  return 'Could not cut out this photo. ${msg.length > 120 ? '${msg.substring(0, 120)}…' : msg}';
 }

@@ -7,7 +7,7 @@ import 'package:fitted/engine/imageops.dart';
 import 'package:fitted/logic/outfits.dart';
 import 'package:fitted/logic/shop.dart';
 import 'package:fitted/models.dart';
-import 'package:fitted/screens/import.dart' show similarItem;
+import 'package:fitted/screens/import.dart' show similarItem, cutoutErrorMessage;
 import 'package:fitted/store/app_store.dart';
 import 'package:fitted/store/storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -259,6 +259,12 @@ void main() {
     expect(scoreOutfit([coat, jeans], hot).reason('weather'), contains('winter piece'));
     expect(quickScore([coat, jeans], hot), closeTo(scoreOutfit([coat, jeans], hot).score, 1e-9));
     expect(offSeason([coat, jeans], ctx.copyWith(temp: 19)), isEmpty);
+  });
+
+  test('cutout errors in plain words', () {
+    expect(cutoutErrorMessage(Exception('x'), modelsReady: false), contains('models could not start'));
+    expect(cutoutErrorMessage(Exception('Failed to decode image'), modelsReady: true), contains('could not be opened'));
+    expect(cutoutErrorMessage(Exception('std::bad_alloc'), modelsReady: true), contains('out of memory'));
   });
 
   test('dates', () {
