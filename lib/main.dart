@@ -183,6 +183,9 @@ class _TabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const tabs = [(I.hanger, 'Closet'), (I.layers, 'Outfits'), (I.bag, 'Shop'), (I.user, 'Profile')];
+    final store = context.store;
+    final seen = store.setting<List<String>>('notifSeen', []);
+    final unread = notificationsFor(store).where((n) => !seen.contains(n.id)).length;
     return Container(
       decoration: const BoxDecoration(
         color: Color(0xF5FFFFFF),
@@ -207,7 +210,26 @@ class _TabBar extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(tabs[i].$1, size: 24, color: i == tab ? T.accent : T.muted),
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Icon(tabs[i].$1, size: 24, color: i == tab ? T.accent : T.muted),
+                            if (i == 3 && unread > 0)
+                              Positioned(
+                                right: -3,
+                                top: -2,
+                                child: Container(
+                                  width: 9,
+                                  height: 9,
+                                  decoration: BoxDecoration(
+                                    color: T.heart,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white, width: 1.5),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                         const SizedBox(height: 4),
                         Text(
                           tabs[i].$2,
