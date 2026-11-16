@@ -283,7 +283,33 @@ class PieceArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (piece.item != null) return ItemArt(item: piece.item!, size: size);
+    if (piece.product != null) return ProductArt(product: piece.product!, size: size);
     return Silhouette(style: piece.style, category: piece.category, hex: piece.colour.hex, size: size);
+  }
+}
+
+/// A shop product: the feed's photo when it has one, otherwise the drawn outline.
+class ProductArt extends StatelessWidget {
+  final Product product;
+  final double size;
+  const ProductArt({super.key, required this.product, required this.size});
+  @override
+  Widget build(BuildContext context) {
+    final sil = Silhouette(style: product.style, category: product.category, hex: product.colourHex, size: size);
+    final url = product.image;
+    if (url == null) return sil;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size / 10),
+      child: Image.network(
+        url,
+        width: size,
+        height: size * 1.15,
+        fit: BoxFit.contain,
+        cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+        loadingBuilder: (context, child, p) => p == null ? child : Shimmer(width: size, height: size * 1.15),
+        errorBuilder: (context, _, _) => sil,
+      ),
+    );
   }
 }
 

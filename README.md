@@ -98,7 +98,7 @@ Every top × bottom (and each dress) is scored, the best shoes added, a layer ad
 The bundled catalog is **sample data** (fictional stores, example.com links). To earn commission:
 
 1. Join affiliate programmes for the stores you want (in India e.g. Amazon Associates, Flipkart Affiliate, or networks such as Cuelinks, EarnKaro or Admitad that cover Myntra, Ajio and others).
-2. Produce a feed in the same JSON shape: `stores` with an `affiliate` URL template (`{url}` and `{tag}` are filled in) and `products` with `offers` per store.
+2. Produce a feed in the same JSON shape: `stores` with an `affiliate` URL template (`{url}` and `{tag}` are filled in) and `products` with `offers` per store. An optional `image` URL per product shows the product photo (the app falls back to a drawn outline).
 3. Host it and enter its URL in **Settings → Product feed**, or replace `assets/catalog.json` before building.
 
 Buy opens the store in the browser with the affiliate link. When the user comes back to the app, it asks whether they bought it; "yes" adds the piece to the closet as *arriving*, and **Add a photo** on the item replaces the outline with a real cutout when it arrives.

@@ -216,6 +216,7 @@ class Product {
   final List<String> occasions;
   final List<Offer> offers;
   final int? wasPrice;
+  final String? image; // product photo URL from the feed, if any
   Product({
     required this.id,
     required this.title,
@@ -227,6 +228,7 @@ class Product {
     required this.occasions,
     required this.offers,
     this.wasPrice,
+    this.image,
   });
   factory Product.fromJson(Map<String, dynamic> j) => Product(
     id: j['id'] as String,
@@ -239,6 +241,7 @@ class Product {
     occasions: _strs(j['occasions']),
     offers: (j['offers'] as List).map((o) => Offer.fromJson(Map<String, dynamic>.from(o as Map))).toList(),
     wasPrice: (j['wasPrice'] as num?)?.toInt(),
+    image: (j['image'] as String?)?.trim().isEmpty ?? true ? null : (j['image'] as String).trim(),
   );
 }
 

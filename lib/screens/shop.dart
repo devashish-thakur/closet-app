@@ -45,7 +45,7 @@ class ProductTile extends StatelessWidget {
             overlays: [if (p.wasPrice != null && p.wasPrice! > o.price) const Positioned(left: 10, top: 10, child: Pill('Price drop', tone: Tone.ok))],
             child: Hero(
               tag: 'product-${p.id}',
-              child: Silhouette(style: p.style, category: p.category, hex: p.colourHex, size: 96),
+              child: ProductArt(product: p, size: 96),
             ),
           ),
           const SizedBox(height: 8),
@@ -306,7 +306,9 @@ class _ShopLookState extends State<ShopLook> {
                           color: tint(r.$1.colour.hex),
                           child: r.$2
                               ? PieceArt(piece: r.$1, size: 44)
-                              : Silhouette(style: r.$3?.style, category: r.$1.category, hex: r.$3?.colourHex ?? r.$1.colour.hex, size: 44),
+                              : (r.$3 != null
+                                    ? ProductArt(product: r.$3!, size: 44)
+                                    : Silhouette(style: r.$1.style, category: r.$1.category, hex: r.$1.colour.hex, size: 44)),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -445,7 +447,7 @@ class _ProductPageState extends State<ProductPage> {
                 alignment: Alignment.center,
                 child: Hero(
                   tag: 'product-${p.id}',
-                  child: Silhouette(style: p.style, category: p.category, hex: p.colourHex, size: 190),
+                  child: ProductArt(product: p, size: 190),
                 ),
               ),
               Positioned(left: 20, top: top + 16, child: const BackBtn(glass: true)),
@@ -655,7 +657,7 @@ class Handoff extends StatelessWidget {
                               height: 64,
                               radius: 14,
                               color: tint(p.colourHex),
-                              child: Silhouette(style: p.style, category: p.category, hex: p.colourHex, size: 48),
+                              child: ProductArt(product: p, size: 48),
                             ),
                             const SizedBox(width: 14),
                             Expanded(
@@ -727,7 +729,7 @@ Future<void> showBought(BuildContext context) async {
                     height: 64,
                     radius: 16,
                     color: tint(p.colourHex),
-                    child: Silhouette(style: p.style, category: p.category, hex: p.colourHex, size: 48),
+                    child: ProductArt(product: p, size: 48),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -909,7 +911,7 @@ class WishlistScreen extends StatelessWidget {
                     height: 68,
                     radius: 14,
                     color: tint(p.colourHex),
-                    child: Silhouette(style: p.style, category: p.category, hex: p.colourHex, size: 52),
+                    child: ProductArt(product: p, size: 52),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

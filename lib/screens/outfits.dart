@@ -240,7 +240,7 @@ class _TodayViewState extends State<TodayView> {
                     height: 44,
                     radius: 12,
                     color: Colors.white,
-                    child: Silhouette(style: suggestion.$1.style, category: suggestion.$1.category, hex: suggestion.$1.colourHex, size: 32),
+                    child: ProductArt(product: suggestion.$1, size: 32),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
