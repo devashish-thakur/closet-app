@@ -485,6 +485,27 @@ class _ProductPageState extends State<ProductPage> {
               children: [
                 Text(p.title, style: T.d(24)),
                 Text('${p.colourName} · ${p.occasions.join(', ')}', style: T.smallMuted),
+                if (fitsWith(p, s.pieces).isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Text('Goes with', style: T.small.copyWith(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  HScroll(
+                    children: [
+                      for (final q in fitsWith(p, s.pieces).take(8))
+                        Tile(
+                          width: 64,
+                          height: 64,
+                          radius: 14,
+                          color: tint(q.colour.hex),
+                          onTap: q.item == null ? null : () => context.go('/item/${q.key}'),
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: PieceArt(piece: q, size: 44),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Text('Size', style: T.small.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),

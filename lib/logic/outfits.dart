@@ -465,10 +465,15 @@ List<Category> _partners(Category c) => switch (c) {
 };
 
 /// How many outfits from the closet a product would complete (pairs at a good colour score).
-int fitsCount(Product p, List<Piece> closet) {
+int fitsCount(Product p, List<Piece> closet) => fitsWith(p, closet).length;
+
+/// The closet pieces a product pairs well with, best matches first.
+List<Piece> fitsWith(Product p, List<Piece> closet) {
   final pc = productPiece(p);
   final cats = _partners(p.category);
-  return closet.where((q) => cats.contains(q.category) && relateScore(pc.colour, q.colour) >= 0.75).length;
+  final out = closet.where((q) => cats.contains(q.category) && relateScore(pc.colour, q.colour) >= 0.75).toList();
+  out.sort((a, b) => relateScore(pc.colour, b.colour).compareTo(relateScore(pc.colour, a.colour)));
+  return out;
 }
 
 class Look {
