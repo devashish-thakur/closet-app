@@ -561,6 +561,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           },
         ),
         const Text('Fitted 1.0 · weather by Open-Meteo', textAlign: TextAlign.center, style: T.tinyMuted),
+        Center(
+          child: Btn(
+            'Open-source licences',
+            kind: BtnKind.link,
+            color: T.muted,
+            onTap: () => showLicensePage(context: context, applicationName: 'Fitted', applicationVersion: '1.0'),
+          ),
+        ),
       ],
     );
   }

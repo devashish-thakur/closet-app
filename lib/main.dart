@@ -20,6 +20,7 @@ void main() {
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent));
   // In release builds a broken screen shows a calm card instead of a grey box.
   if (kReleaseMode) ErrorWidget.builder = (details) => const _ScreenError();
+  LicenseRegistry.addLicense(_extraLicences);
   final store = AppStore();
   store.load().then((_) => importQueue.attach(store));
   runApp(FittedApp(store: store));
@@ -313,4 +314,19 @@ class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin 
     opacity: CurvedAnimation(parent: c, curve: Curves.easeOut),
     child: widget.child,
   );
+}
+
+/// Licences of the bundled fonts and models (packages register their own).
+Stream<LicenseEntry> _extraLicences() async* {
+  yield const LicenseEntryWithLineBreaks([
+    'Inter',
+    'Space Grotesk',
+  ], 'SIL Open Font License 1.1. Inter: https://github.com/rsms/inter — Space Grotesk: https://github.com/floriankarsten/space-grotesk');
+  yield const LicenseEntryWithLineBreaks(
+    ['Garment parser (U2-Net cloth segmentation)'],
+    'Model weights from https://github.com/levindabhi/cloth-segmentation (MIT License), as packaged by rembg (https://github.com/danielgatis/rembg, MIT License). Stored at half precision for phones.',
+  );
+  yield const LicenseEntryWithLineBreaks([
+    'Person matte (IS-Net, DIS)',
+  ], 'Model from https://github.com/xuebinqin/DIS (Apache License 2.0), as packaged by rembg (MIT License). Quantised to 8 bits for phones.');
 }
