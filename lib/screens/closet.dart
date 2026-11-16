@@ -21,21 +21,46 @@ class ItemTile extends StatelessWidget {
   final Item item;
   final String? meta;
   final (String, Tone)? tag;
-  const ItemTile({super.key, required this.item, this.meta, this.tag});
+
+  /// Selection mode (closet bulk actions): null = not selecting.
+  final bool? selected;
+  final VoidCallback? onSelect;
+  const ItemTile({super.key, required this.item, this.meta, this.tag, this.selected, this.onSelect});
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
       label: item.name,
+      selected: selected ?? false,
       child: Pressable(
-        onTap: () => context.go('/item/${item.id}'),
+        onTap: selected != null ? onSelect : () => context.go('/item/${item.id}'),
+        onLongPress: onSelect,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Tile(
               height: 176,
               color: tileBg(item),
-              overlays: [if (tag != null) Positioned(left: 10, top: 10, child: Pill(tag!.$1, tone: tag!.$2))],
+              border: selected == true ? Border.all(color: T.accent, width: 2.5) : null,
+              overlays: [
+                if (tag != null) Positioned(left: 10, top: 10, child: Pill(tag!.$1, tone: tag!.$2)),
+                if (selected != null)
+                  Positioned(
+                    right: 10,
+                    top: 10,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: selected! ? T.accent : Colors.white,
+                        shape: BoxShape.circle,
+                        border: selected! ? null : Border.all(color: const Color(0xFFB8B8C2), width: 1.5),
+                      ),
+                      child: selected! ? const Icon(I.check, size: 16, color: Colors.white) : null,
+                    ),
+                  ),
+              ],
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Hero(
@@ -104,6 +129,37 @@ const _sorts = ['Newest', 'Most worn', 'Least worn', 'Colour'];
 class _ClosetTabState extends State<ClosetTab> {
   Category? cat;
   String sort = 'Newest';
+  Set<String>? sel; // null when not selecting
+
+  void _toggle(String id) => setState(() {
+    final x = sel ?? <String>{};
+    x.contains(id) ? x.remove(id) : x.add(id);
+    sel = x.isEmpty ? null : x;
+  });
+
+  void _bulkWash(bool v) {
+    final s = context.storeRead, ids = sel!.toList();
+    for (final id in ids) {
+      s.setInWash(id, v);
+    }
+    setState(() => sel = null);
+    context.toast(
+      v ? '${plural(ids.length, 'piece')} in the wash' : '${plural(ids.length, 'piece')} back in rotation',
+      undo: () {
+        for (final id in ids) {
+          s.setInWash(id, !v);
+        }
+      },
+    );
+  }
+
+  void _bulkDelete() {
+    final s = context.storeRead;
+    final gone = [for (final id in sel!) s.deleteItem(id)].whereType<Item>().toList();
+    setState(() => sel = null);
+    context.toast('${plural(gone.length, 'piece')} deleted', undo: () => s.putItems(gone));
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.store;
@@ -118,16 +174,39 @@ class _ClosetTabState extends State<ClosetTab> {
     }
     final cats = categories.where((c) => items.any((i) => i.category == c.id)).toList();
     final name = s.name;
+    final selecting = sel != null;
+    final allWashed = selecting && sel!.every((id) => s.item(id)?.inWash ?? false);
     return Screen(
-      fab: FloatingActionButton(
-        heroTag: null,
-        onPressed: () => showAddSheet(context),
-        backgroundColor: T.accent,
-        foregroundColor: Colors.white,
-        shape: const CircleBorder(),
-        tooltip: 'Add clothes',
-        child: const Icon(I.plus, size: 28),
-      ),
+      bottom: !selecting
+          ? null
+          : ActionBar(
+              children: [
+                IconBtn(I.close, label: 'Cancel selection', onTap: () => setState(() => sel = null)),
+                Expanded(
+                  flex: 2,
+                  child: Text('${sel!.length} selected', style: T.b15, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+                Flexible(
+                  flex: 3,
+                  child: Btn(allWashed ? 'Back from wash' : 'In the wash', small: true, kind: BtnKind.ghost, onTap: () => _bulkWash(!allWashed)),
+                ),
+                Flexible(
+                  flex: 2,
+                  child: Btn('Delete', small: true, kind: BtnKind.danger, onTap: _bulkDelete),
+                ),
+              ],
+            ),
+      fab: selecting
+          ? null
+          : FloatingActionButton(
+              heroTag: null,
+              onPressed: () => showAddSheet(context),
+              backgroundColor: T.accent,
+              foregroundColor: Colors.white,
+              shape: const CircleBorder(),
+              tooltip: 'Add clothes',
+              child: const Icon(I.plus, size: 28),
+            ),
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 100),
       children: [
         Row(
@@ -223,6 +302,8 @@ class _ClosetTabState extends State<ClosetTab> {
                 index: k,
                 child: ItemTile(
                   item: it,
+                  selected: selecting ? sel!.contains(it.id) : null,
+                  onSelect: () => _toggle(it.id),
                   meta: wornText(counts[it.id] ?? 0, last[it.id]),
                   tag: it.arriving
                       ? ('Arriving', Tone.accent)

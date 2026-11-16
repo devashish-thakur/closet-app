@@ -114,4 +114,27 @@ void main() {
     expect(outfitsView.value, 1);
     await t.runAsync(s.flush);
   });
+
+  testWidgets('closet: long-press to select, bulk "in the wash", undo, bulk delete', (t) async {
+    final s = await _app(t);
+    final a = s.itemsNewestFirst[0], b = s.itemsNewestFirst[1];
+    await t.longPress(find.text(a.name));
+    await settle(t);
+    await t.tap(find.text(b.name));
+    await settle(t);
+    expect(find.text('2 selected'), findsOneWidget);
+    await t.tap(find.text('In the wash'));
+    await settle(t);
+    expect(s.item(a.id)!.inWash && s.item(b.id)!.inWash, isTrue);
+    await t.tap(find.text('Undo'));
+    await settle(t);
+    expect(s.item(a.id)!.inWash || s.item(b.id)!.inWash, isFalse);
+    await t.longPress(find.text(a.name));
+    await settle(t);
+    await t.tap(find.text('Delete'));
+    await settle(t);
+    expect(s.item(a.id), isNull);
+    await t.pump(const Duration(seconds: 9));
+    await t.runAsync(s.flush);
+  });
 }

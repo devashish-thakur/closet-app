@@ -11,10 +11,10 @@ class Haptics {
 /// Shrinks a little while pressed, with a selection tick on tap.
 class Pressable extends StatefulWidget {
   final Widget child;
-  final VoidCallback? onTap;
+  final VoidCallback? onTap, onLongPress;
   final double scale;
   final bool haptic;
-  const Pressable({super.key, required this.child, this.onTap, this.scale = 0.97, this.haptic = true});
+  const Pressable({super.key, required this.child, this.onTap, this.onLongPress, this.scale = 0.97, this.haptic = true});
   @override
   State<Pressable> createState() => _PressableState();
 }
@@ -37,6 +37,13 @@ class _PressableState extends State<Pressable> {
           : () {
               if (widget.haptic) Haptics.tap();
               widget.onTap!();
+            },
+      onLongPress: widget.onLongPress == null
+          ? null
+          : () {
+              _set(false);
+              Haptics.success();
+              widget.onLongPress!();
             },
       child: AnimatedScale(scale: down ? widget.scale : 1, duration: const Duration(milliseconds: 120), curve: Curves.easeOut, child: widget.child),
     );
