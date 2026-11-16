@@ -8,7 +8,12 @@ Your closet, from photos you already have. Android and iOS app (Flutter) that:
 - **packs for a trip**: the fewest pieces that give a different outfit every day, straight into the planner;
 - keeps cutting out photos **in the background** while you use the rest of the app;
 - detects **patterns** (stripes, checks, prints) and the type of bottoms (trousers, shorts, skirt) from each cutout, keeps pieces that are **in the wash** out of suggestions, warns about **duplicates** on import, and shares any outfit as an image;
+- has a **dark theme** (Settings → Appearance: Light, Dark or Match phone);
 - lets people **shop a look**: complete outfits built on what they own, with only the missing pieces linked to stores through **affiliate links**, plus price comparison, a wishlist whose price drops show in the in-app notifications, and a "did you buy it?" step that adds the purchase to the closet.
+
+![Screens](docs/screens.jpg)
+
+Dark theme: [docs/screens-dark.jpg](docs/screens-dark.jpg)
 
 ## Get the Android app without installing anything
 
@@ -58,7 +63,7 @@ Then open http://127.0.0.1:8099. The server sends the cross-origin isolation hea
 flutter test
 ```
 
-- `test/flows_test.dart` — whole user flows with a fake cutout engine: photo → review → closet, back from a store → "did you buy it?" → closet, delete → undo, bulk select → in the wash → undo, trip → planner.
+- `test/flows_test.dart` — whole user flows with a fake cutout engine: photo → review → closet, back from a store → "did you buy it?" → closet, delete → undo (plans and saved outfits included), bulk select → in the wash → undo, trip → planner, outfit builder, dark theme switch on every tab.
 - `test/large_text_test.dart` — opens every screen at 135% text on a small phone and on a large phone; any layout overflow fails.
 - `test/big_closet_test.dart`, `test/perf_logic_test.dart` — a 300-piece closet stays lazy and the outfit engine stays fast.
 - `test/pattern_test.dart` — the solid/patterned detector on synthetic garments.
@@ -83,7 +88,7 @@ node tool/e2e/tabs.cjs
 node tool/e2e/engine.cjs photo1.jpg photo2.jpg
 ```
 
-`walk.cjs` opens every screen and saves screenshots (to `$OUT`), `tabs.cjs` switches tabs in every order and checks that exactly the right one shows, `engine.cjs` cuts out real photos through the import screen. `trip.cjs` and `share.cjs` cover the trip planner and outfit sharing.
+`walk.cjs` opens every screen and saves screenshots (to `$OUT`; with `DARK=1` it switches to the dark theme first), `tabs.cjs` switches tabs in every order and checks that exactly the right one shows, `engine.cjs` cuts out real photos through the import screen. `trip.cjs` and `share.cjs` cover the trip planner and outfit sharing.
 
 ## How the cutout works (`lib/engine/`)
 
@@ -132,7 +137,6 @@ Everything lives in the app's private folder (`closet.json` plus one file per im
 - **No push notifications.** Price drops, weather and "rediscover" notes appear in the in-app Notifications (with a dot on the Profile tab). Real push needs background fetch (e.g. `workmanager`) plus `flutter_local_notifications`.
 - **Cutouts:** an open jacket over a top comes out as one piece; a white hem on a white backdrop can lose small bits; two people touching in the same dark colour merge. Shirts vs. tees are not told apart (bottoms are: trousers, shorts, skirt).
 - **App size:** the two models add about 130 MB. To ship a smaller store download, host them and download on first use (the engine loads models through `createSessionFromAsset`; switch to `createSession(path)` after downloading).
-- **Light theme only.** Colours are design tokens in `lib/ui/theme.dart`; a dark theme would mean making those tokens theme-aware.
 - **Sample shop data.** `assets/catalog.json` uses fictional stores and example.com links. Model licences are listed in Settings → Open-source licences; confirm them for commercial use.
 
 ## Project map
