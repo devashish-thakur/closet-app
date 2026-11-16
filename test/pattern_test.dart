@@ -92,4 +92,20 @@ void main() {
     }
   }
   return (a, w, h);
+
+  test('light and shadow on one colour make one colour; two colours stay two', () {
+    // a navy piece lit from the left: bright, mid and deep shadow bands
+    final (rgb, a) = garment((x, y) {
+      final f = 0.45 + 0.9 * (1 - x / 200);
+      return [(35 * f).round().clamp(0, 255), (48 * f).round().clamp(0, 255), (79 * f).round().clamp(0, 255)];
+    });
+    final cols = analyseColours(rgb, a);
+    expect(cols.map((c) => c.name).toList(), ['Navy']);
+    // navy and white halves
+    final (rgb2, a2) = garment((x, y) => x < 100 ? [35, 48, 79] : [245, 245, 242]);
+    expect(analyseColours(rgb2, a2).map((c) => c.name).toSet(), {'Navy', 'White'});
+    // a black piece with charcoal folds
+    final (rgb3, a3) = garment((x, y) => (y ~/ 30).isEven ? [22, 22, 24] : [58, 58, 62]);
+    expect(analyseColours(rgb3, a3).length, 1);
+  });
 }
