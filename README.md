@@ -57,6 +57,11 @@ Then open http://127.0.0.1:8099. The server sends the cross-origin isolation hea
 flutter test
 ```
 
+- `test/flows_test.dart` — whole user flows with a fake cutout engine: photo → review → closet, back from a store → "did you buy it?" → closet, delete → undo, bulk select → in the wash → undo, trip → planner.
+- `test/large_text_test.dart` — opens every screen at 135% text on a small phone and on a large phone; any layout overflow fails.
+- `test/big_closet_test.dart`, `test/perf_logic_test.dart` — a 300-piece closet stays lazy and the outfit engine stays fast.
+- `test/pattern_test.dart` — the solid/patterned detector on synthetic garments.
+
 - `test/logic_test.dart` — colour names and relations, outfit engine, layers vs. temperature, taste votes, affiliate links, rupee formatting, shop looks, storage backup/restore.
 - `test/app_test.dart` — boots the app, onboards with the sample closet, opens every tab.
 - `test/engine_parity_test.dart` — runs the Dart cutout pipeline on recorded model outputs and compares it with the earlier, verified TypeScript engine (99.9%+ mask agreement on 6 photos). It needs the recorded data: set `PARITY_DIR` (written by `test/dump_parity.ts.txt` in the web app project); without it the test is skipped.
@@ -81,7 +86,7 @@ Known weak spots: an open jacket over a top comes out as one piece; a white hem 
 
 Every top × bottom (and each dress) is scored, the best shoes added, a layer added when it is cold:
 
-- **Colour (45%)** — neutral pairs, one accent against neutrals, tonal, neighbouring hues, opposites, clashes; plus contrast.
+- **Colour (45%)** — neutral pairs, one accent against neutrals, tonal, neighbouring hues, opposites, clashes; plus contrast. Two patterned pieces are marked down (the cutout engine detects stripes, checks and prints).
 - **Weather (25%)** — warmth of the layers vs. the temperature (Open-Meteo, free, no key); rain notes.
 - **Occasion (15%)** — the occasion tags on each piece.
 - **Rotation (15%)** — days since each piece was worn.
