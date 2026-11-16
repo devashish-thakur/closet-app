@@ -155,10 +155,22 @@ List<ColourInfo> analyseColours(Uint8List rgb, Float32List alpha, [int k = 3]) {
     out.add(ColourInfo(hex: m > 0 ? rgbToHex(r / m, g / m, b / m) : '#888888', name: named.name, share: share, lab: cents[j], neutral: named.neutral));
   }
   out.sort((a, b) => b.share.compareTo(a.share));
-  // merge clusters that got the same name
+  // merge clusters that got the same name, or are only light and shadow on one colour:
+  // same hue, mostly a change in lightness (a navy top's folds are not black and denim)
+  bool shadeOf(List<double> a, List<double> b) {
+    final ca = math.sqrt(a[1] * a[1] + a[2] * a[2]), cb = math.sqrt(b[1] * b[1] + b[2] * b[2]);
+    final de = math.sqrt(math.pow(a[0] - b[0], 2) + math.pow(a[1] - b[1], 2) + math.pow(a[2] - b[2], 2));
+    if (de < 12) return true;
+    if (ca < 8 && cb < 8) return (a[0] - b[0]).abs() < 24; // black and charcoal folds of one dark piece
+    if (ca < 6 || cb < 6) return false; // a true grey/black/white next to a colour is its own colour
+    var dh = (math.atan2(a[2], a[1]) - math.atan2(b[2], b[1])).abs() * 180 / math.pi;
+    if (dh > 180) dh = 360 - dh;
+    return dh < 22 && (a[0] - b[0]).abs() < 38 && (ca - cb).abs() < 30;
+  }
+
   final merged = <ColourInfo>[];
   for (final c in out) {
-    final same = merged.where((m) => m.name == c.name);
+    final same = merged.where((m) => m.name == c.name || shadeOf(m.lab, c.lab));
     if (same.isNotEmpty) {
       same.first.share += c.share;
     } else {
