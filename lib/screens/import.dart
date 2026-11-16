@@ -5,6 +5,7 @@ import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../engine/colors.dart';
 import '../engine/engine.dart';
 import '../logic/outfits.dart';
 import '../models.dart';
@@ -52,7 +53,24 @@ class Found {
   bool include = true;
   Category category;
   String name;
+  String? pngKey, srcKey; // already stored on the phone (kept across restarts until reviewed)
   Found(this.key, this.g, this.category, this.name);
+
+  Map<String, dynamic> toJson() => {
+    'key': key,
+    'label': g.label,
+    'w': g.w,
+    'h': g.h,
+    'colours': g.colours.map((c) => c.toJson()).toList(),
+    'notes': g.notes,
+    'patterned': g.patterned,
+    'style': g.style,
+    'include': include,
+    'category': category.name,
+    'name': name,
+    'png': pngKey,
+    'src': srcKey,
+  };
 }
 
 class PhotoJob {
@@ -74,6 +92,39 @@ class CutoutQueue extends ChangeNotifier {
   final found = <Found>[];
   bool _running = false;
   bool _disposed = false;
+  AppStore? _store;
+
+  /// Keep found pieces on the phone until they are reviewed, and bring back any left from last time.
+  Future<void> attach(AppStore store) async {
+    _store = store;
+    final saved = store.settings['pendingImports'];
+    if (saved is! List || found.isNotEmpty) return;
+    for (final m in saved.whereType<Map>()) {
+      final png = await store.blob(m['png'] as String? ?? ''), src = await store.blob(m['src'] as String? ?? '');
+      if (png == null || src == null) continue;
+      final g = CutoutGarment(
+        m['label'] as String,
+        png,
+        src,
+        (m['w'] as num).toInt(),
+        (m['h'] as num).toInt(),
+        ((m['colours'] as List?) ?? []).map((c) => ColourInfo.fromJson(Map<String, dynamic>.from(c as Map))).toList(),
+        ((m['notes'] as List?) ?? []).map((e) => '$e').toList(),
+        patterned: m['patterned'] as bool? ?? false,
+        style: m['style'] as String?,
+      );
+      found.add(
+        Found(m['key'] as String, g, categoryFrom(m['category'] as String), m['name'] as String)
+          ..include = m['include'] as bool? ?? true
+          ..pngKey = m['png'] as String
+          ..srcKey = m['src'] as String,
+      );
+    }
+    _notify();
+  }
+
+  /// Save the review state (names, ticks, categories) so it survives a restart.
+  void persist() => _store?.setSetting('pendingImports', found.isEmpty ? null : found.map((f) => f.toJson()).toList());
 
   PhotoJob? get working => jobs.where((j) => j.status == 'working').firstOrNull;
   bool get busy => jobs.any((j) => j.status == 'working' || j.status == 'waiting');
@@ -116,11 +167,16 @@ class CutoutQueue extends ChangeNotifier {
           final g = r.garments[n];
           final cat = _labelToCat[g.label] ?? Category.top;
           // pieces cut off by the photo's edge start unticked: usually only part of them shows
-          found.add(
-            Found('$i-$n', g, cat, defaultName(cat, g.colours.map((c) => c.name).toList(), patterned: g.patterned, style: g.style))
-              ..include = !g.notes.contains('partly outside the photo'),
-          );
+          final f = Found(uid(), g, cat, defaultName(cat, g.colours.map((c) => c.name).toList(), patterned: g.patterned, style: g.style))
+            ..include = !g.notes.contains('partly outside the photo');
+          final st = _store;
+          if (st != null) {
+            f.pngKey = await st.putBlob(g.png, 'png');
+            f.srcKey = await st.putBlob(g.src, 'jpg');
+          }
+          found.add(f);
         }
+        persist();
       } catch (e) {
         job.status = 'error';
         job.message = cutoutErrorMessage(e, modelsReady: cutoutProcessor != CutoutEngine.instance.process || CutoutEngine.instance.ready);
@@ -134,7 +190,17 @@ class CutoutQueue extends ChangeNotifier {
   void clear() {
     jobs.removeWhere((j) => j.status == 'done' || j.status == 'error');
     if (!busy) jobs.clear();
+    // stored images of pieces that were not added are no longer needed
+    final st = _store;
+    if (st != null) {
+      for (final f in found) {
+        for (final k in [f.pngKey, f.srcKey]) {
+          if (k != null) st.storage.deleteBlob(k);
+        }
+      }
+    }
     found.clear();
+    persist();
     _notify();
   }
 
@@ -144,8 +210,8 @@ class CutoutQueue extends ChangeNotifier {
     final items = <Item>[];
     for (var k = 0; k < chosen.length; k++) {
       final f = chosen[k];
-      final png = await store.putBlob(f.g.png, 'png');
-      final src = await store.putBlob(f.g.src, 'jpg');
+      final png = f.pngKey ?? await store.putBlob(f.g.png, 'png');
+      final src = f.srcKey ?? await store.putBlob(f.g.src, 'jpg');
       items.add(
         Item(
           id: uid(),
@@ -166,6 +232,8 @@ class CutoutQueue extends ChangeNotifier {
       );
     }
     store.putItems(items);
+    found.removeWhere(chosen.contains); // their images now belong to the new items
+    persist();
     return items.length;
   }
 
@@ -483,7 +551,13 @@ class _ImportPhotosState extends State<ImportPhotos> {
             FadeIn(
               key: ValueKey(f.key),
               index: k,
-              child: FoundCard(f: f, onChanged: () => setState(() {})),
+              child: FoundCard(
+                f: f,
+                onChanged: () {
+                  q.persist();
+                  setState(() {});
+                },
+              ),
             ),
         ],
         if (q.jobs.any((j) => j.status == 'done') && q.found.isEmpty && working == null)

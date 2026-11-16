@@ -20,7 +20,8 @@ void main() {
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent));
   // In release builds a broken screen shows a calm card instead of a grey box.
   if (kReleaseMode) ErrorWidget.builder = (details) => const _ScreenError();
-  final store = AppStore()..load();
+  final store = AppStore();
+  store.load().then((_) => importQueue.attach(store));
   runApp(FittedApp(store: store));
 }
 
