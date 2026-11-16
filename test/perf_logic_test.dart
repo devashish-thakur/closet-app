@@ -11,14 +11,17 @@ void main() {
     final cat = Catalog.fromJson(jsonDecode(await File('assets/catalog.json').readAsString()) as Map<String, dynamic>);
     final pieces = [
       for (var i = 0; i < 300; i++)
-        itemPiece(Item(
-          id: 'i$i',
-          createdAt: i,
-          name: 'Piece $i',
-          category: Category.values[i % 5],
-          colours: [colourInfoOf(colourOf(name: palette[i % palette.length].name, hex: palette[i % palette.length].hex))],
-          occasions: [occasionsAll[i % occasionsAll.length]],
-        ), i % 40),
+        itemPiece(
+          Item(
+            id: 'i$i',
+            createdAt: i,
+            name: 'Piece $i',
+            category: Category.values[i % 5],
+            colours: [colourInfoOf(colourOf(name: palette[i % palette.length].name, hex: palette[i % palette.length].hex))],
+            occasions: [occasionsAll[i % occasionsAll.length]],
+          ),
+          i % 40,
+        ),
     ];
     const ctx = OutfitContext(temp: 18, rain: 0, occasion: 'Office');
     var sw = Stopwatch()..start();

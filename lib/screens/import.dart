@@ -54,6 +54,9 @@ class PhotoJob {
 }
 
 /// Runs photos through the engine one at a time and collects the garments for review.
+/// The cutout engine the screens use (tests swap in a fake).
+Future<CutoutResult> Function(Uint8List bytes, {EngineProgress? onProgress}) cutoutProcessor = CutoutEngine.instance.process;
+
 class CutoutQueue extends ChangeNotifier {
   final jobs = <PhotoJob>[];
   final found = <Found>[];
@@ -83,7 +86,7 @@ class CutoutQueue extends ChangeNotifier {
       job.status = 'working';
       _notify();
       try {
-        final r = await CutoutEngine.instance.process(
+        final r = await cutoutProcessor(
           job.bytes,
           onProgress: (stage, f) {
             job.stage = stage;
@@ -315,7 +318,9 @@ Future<List<Uint8List>> _pick(BuildContext context, {bool camera = false}) async
 }
 
 class ImportPhotos extends StatefulWidget {
-  const ImportPhotos({super.key});
+  /// Photos to start with (e.g. shared into the app); the picker adds more.
+  final List<Uint8List> initial;
+  const ImportPhotos({super.key, this.initial = const []});
   @override
   State<ImportPhotos> createState() => _ImportPhotosState();
 }
@@ -327,6 +332,7 @@ class _ImportPhotosState extends State<ImportPhotos> {
   void initState() {
     super.initState();
     q.addListener(() => setState(() {}));
+    if (widget.initial.isNotEmpty) q.add(widget.initial);
   }
 
   @override
@@ -419,8 +425,11 @@ class _ImportPhotosState extends State<ImportPhotos> {
         if (q.found.isNotEmpty) ...[
           Row(
             children: [
-              Expanded(child: Text('Found ${plural(q.found.length, 'piece')}', style: T.h3)),
-              const Text('Tap a cutout to leave it out', style: T.smallMuted),
+              Text('Found ${plural(q.found.length, 'piece')}', style: T.h3),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text('Tap a cutout to leave it out', style: T.smallMuted, textAlign: TextAlign.end, maxLines: 2),
+              ),
             ],
           ),
           for (final (k, f) in q.found.indexed)
@@ -752,7 +761,7 @@ Future<void> addPhotoToItem(BuildContext context, Item item) async {
   );
   CutoutResult? r;
   try {
-    r = await CutoutEngine.instance.process(bytes, onProgress: (s, f) => progress.value = (s, f));
+    r = await cutoutProcessor(bytes, onProgress: (s, f) => progress.value = (s, f));
   } catch (_) {}
   nav.pop();
   if (!context.mounted) return;

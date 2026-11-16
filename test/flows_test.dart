@@ -1,0 +1,117 @@
+// End-to-end user flows with a fake cutout engine (the real one needs the phone's ONNX Runtime).
+import 'dart:typed_data';
+import 'dart:ui' show Size;
+
+import 'package:fitted/engine/colors.dart';
+import 'package:fitted/engine/engine.dart';
+import 'package:fitted/main.dart';
+import 'package:fitted/nav.dart';
+import 'package:fitted/screens/import.dart';
+import 'package:fitted/screens/onboarding.dart';
+import 'package:fitted/screens/shop.dart';
+import 'package:fitted/store/app_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as im;
+import 'package:material_ui/material_ui.dart';
+
+import 'helpers.dart';
+import 'logic_test.dart' show MemStorage;
+
+Uint8List _png(int r, int g, int b) => im.encodePng(im.Image(width: 40, height: 48, numChannels: 4)..clear(im.ColorRgba8(r, g, b, 255)));
+
+Future<AppStore> _app(WidgetTester t) async {
+  t.view.physicalSize = const Size(390, 844) * 3;
+  t.view.devicePixelRatio = 3;
+  addTearDown(t.view.reset);
+  final s = AppStore(storage: MemStorage());
+  await t.runAsync(() async {
+    await s.load();
+    await seedSample(s);
+  });
+  s.setSetting('onboarded', true);
+  shellTab.value = 0;
+  await t.pumpWidget(FittedApp(store: s));
+  await settle(t);
+  return s;
+}
+
+void main() {
+  testWidgets('import: photo → cutouts → review → closet', (t) async {
+    cutoutProcessor = (bytes, {onProgress}) async {
+      onProgress?.call('Finding clothes', 0.3);
+      ColourInfo c(String n, String hex) => ColourInfo(hex: hex, name: n, share: 1, lab: hexToLab(hex), neutral: true);
+      return CutoutResult(
+        'worn',
+        true,
+        [
+          CutoutGarment('upper', _png(35, 48, 79), _png(35, 48, 79), 40, 48, [c('Navy', '#23304f')], ['released 2.0% skin/hair leak']),
+          CutoutGarment('lower', _png(76, 106, 146), _png(76, 106, 146), 40, 48, [c('Denim', '#4c6a92')], ['partly outside the photo']),
+        ],
+        [],
+        _png(1, 2, 3),
+        {},
+      );
+    };
+    final s = await _app(t);
+    final before = s.items.length;
+    navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => ImportPhotos(initial: [Uint8List(8)])));
+    await settle(t);
+    expect(find.text('Found 2 pieces'), findsOneWidget);
+    if (const bool.fromEnvironment('STOP')) return;
+    // the cut-off bottoms start unticked, so only one is added
+    expect(find.text('Add 1 item to closet'), findsOneWidget);
+    await t.tap(find.text('Add 1 item to closet'));
+    await settle(t);
+    expect(s.items.length, before + 1);
+    final added = s.itemsNewestFirst.first;
+    expect(added.name, 'Navy top');
+    expect(added.image, isNotNull);
+    expect(await t.runAsync(() => s.blob(added.image!)), isNotNull);
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('shop: back from the store → "Did you buy it?" → arriving item', (t) async {
+    final s = await _app(t);
+    final p = s.catalog!.products.first;
+    s.pendingPurchase = PendingPurchase(p.id, p.offers.first.store, p.offers.first.price, 0);
+    showBought(navigatorKey.currentContext!);
+    await settle(t);
+    expect(find.textContaining('Did you buy the'), findsOneWidget);
+    await t.tap(find.text('Yes, add to my closet'));
+    await settle(t);
+    expect(find.text('Added to your closet'), findsOneWidget);
+    final it = s.items.firstWhere((i) => i.productId == p.id);
+    expect(it.arriving, isTrue);
+    expect(s.pendingPurchase, isNull);
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('item: delete, then undo', (t) async {
+    final s = await _app(t);
+    final it = s.itemsNewestFirst.first;
+    navigatorKey.currentState!.pushNamed('/item/${it.id}');
+    await settle(t);
+    await t.tap(find.bySemanticsLabel('More options'));
+    await settle(t);
+    await t.tap(find.text('Delete'));
+    await settle(t);
+    expect(s.item(it.id), isNull);
+    await t.tap(find.text('Undo'));
+    await settle(t);
+    expect(s.item(it.id), isNotNull);
+    await t.pump(const Duration(seconds: 9)); // the deferred image clean-up timer
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('trip: plan four days into the planner', (t) async {
+    final s = await _app(t);
+    navigatorKey.currentState!.pushNamed('/trip');
+    await settle(t);
+    await t.tap(find.text('Add 4 days to my planner'));
+    await settle(t);
+    expect(s.plans.length, 4);
+    expect(shellTab.value, 1);
+    expect(outfitsView.value, 1);
+    await t.runAsync(s.flush);
+  });
+}

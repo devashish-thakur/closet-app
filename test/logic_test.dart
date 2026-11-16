@@ -208,7 +208,11 @@ void main() {
       itemPiece(item('s', Category.shoes, 'White')),
       itemPiece(item('o', Category.outer, 'Camel', warmth: 2), 40),
     ];
-    for (final c in [ctx, ctx.copyWith(temp: 9), const OutfitContext(temp: 16, rain: 0.8, occasion: 'Weekend', votes: {'accent': 2})]) {
+    for (final c in [
+      ctx,
+      ctx.copyWith(temp: 9),
+      const OutfitContext(temp: 16, rain: 0.8, occasion: 'Weekend', votes: {'accent': 2}),
+    ]) {
       expect(quickScore(ps, c), closeTo(scoreOutfit(ps, c).score, 1e-9));
       expect(quickScore(ps.sublist(0, 2), c), closeTo(scoreOutfit(ps.sublist(0, 2), c).score, 1e-9));
     }
