@@ -532,37 +532,38 @@ class _ImportPhotosState extends State<ImportPhotos> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text('Add from photos', style: T.h2),
-                  Text(q.jobs.isNotEmpty ? '${plural(q.jobs.length, 'photo')} selected' : 'Outfit photos, mirror selfies, product shots', style: T.smallMuted),
+                  Text(q.jobs.isNotEmpty ? '${plural(q.jobs.length, 'photo')} selected' : 'Every piece in them is cut out for you', style: T.smallMuted),
                 ],
               ),
             ),
           ],
         ),
-        SizedBox(
-          height: 108,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              for (final j in q.jobs) ...[_Thumb(j), const SizedBox(width: 10)],
-              Semantics(
-                button: true,
-                label: 'Add photos',
-                child: GestureDetector(
-                  onTap: _add,
-                  child: Container(
-                    width: 84,
-                    height: 108,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFCFCFD6), width: 1.5),
+        if (q.jobs.isNotEmpty)
+          SizedBox(
+            height: 108,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final j in q.jobs) ...[_Thumb(j), const SizedBox(width: 10)],
+                Semantics(
+                  button: true,
+                  label: 'Add photos',
+                  child: GestureDetector(
+                    onTap: _add,
+                    child: Container(
+                      width: 84,
+                      height: 108,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFCFCFD6), width: 1.5),
+                      ),
+                      child: const Icon(I.plus, color: T.muted, size: 26),
                     ),
-                    child: const Icon(I.plus, color: T.muted, size: 26),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
         const Banner2('Cut out on your phone — your photos never leave it', icon: I.lock),
         if (working != null) ScanningCard(job: working),
         if (error != null)
@@ -571,12 +572,47 @@ class _ImportPhotosState extends State<ImportPhotos> {
             tone: Tone.warn,
             trailing: q.busy ? null : Btn('Try again', kind: BtnKind.link, onTap: q.retryFailed),
           ),
-        if (q.jobs.isEmpty)
-          EmptyState(
-            icon: I.photo,
-            text: 'Pick a few photos of yourself or of clothes. Every garment in them will be cut out.',
-            action: Btn('Choose photos', onTap: _add),
+        if (q.jobs.isEmpty) ...[
+          FCard(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Photos that work best', style: T.h3),
+                const SizedBox(height: 6),
+                for (final (icon, title, sub) in const [
+                  (Icons.accessibility_new_rounded, 'Outfit photos and mirror selfies', 'Every piece you have on becomes its own item'),
+                  (Icons.dry_cleaning_outlined, 'Clothes laid flat or on a hanger', 'Whole piece in frame, on a plain background'),
+                  (Icons.storefront_outlined, 'Screenshots from a store', 'Product shots cut out cleanly'),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(color: T.accentSoft, borderRadius: BorderRadius.circular(12)),
+                          child: Icon(icon, color: T.accent, size: 21),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                              Text(sub, style: T.smallMuted),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ),
+          Btn('Choose photos', block: true, icon: I.photo, onTap: _add),
+        ],
         if (q.found.isNotEmpty) ...[
           Row(
             children: [
