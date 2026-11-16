@@ -488,7 +488,12 @@ String lookTitle(String occ, ScoredOutfit o) {
     'Travel': ['Airport easy', 'Travel day'],
   };
   final list = names[occ] ?? [occ];
-  final colours = o.pieces.where((p) => p.category != Category.shoes && p.category != Category.accessory).map((p) => _lower(p.colour.name)).toSet().take(2).toList();
+  final colours = o.pieces
+      .where((p) => p.category != Category.shoes && p.category != Category.accessory)
+      .map((p) => _lower(p.colour.name))
+      .toSet()
+      .take(2)
+      .toList();
   return '${list[(o.pieces.first.key.length + colours.length) % list.length]} in ${colours.join(' & ')}';
 }
 

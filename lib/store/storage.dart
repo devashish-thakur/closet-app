@@ -14,6 +14,13 @@ abstract class Storage {
 
   /// Writes a file the user can share (backups). Returns its path, or null on web.
   Future<String?> exportFile(String name, Uint8List bytes);
+
+  /// Backup as a .zip: closet.json plus every image file, streamed from disk (no big strings in
+  /// memory). Returns the path, or null where files are not available (web).
+  Future<String?> exportZip(String name, String dbJson, List<String> blobKeys);
+
+  /// Restores the images from a backup .zip and returns its closet.json, or null if it is not one.
+  Future<String?> importZip(String path);
 }
 
 Storage createStorage() => impl.create();

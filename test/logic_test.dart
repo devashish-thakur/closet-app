@@ -46,6 +46,10 @@ class MemStorage implements Storage {
 
   @override
   Future<String?> exportFile(String name, Uint8List bytes) async => null;
+  @override
+  Future<String?> exportZip(String name, String dbJson, List<String> blobKeys) async => null;
+  @override
+  Future<String?> importZip(String path) async => null;
 }
 
 void main() {

@@ -2,19 +2,28 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive_io.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'storage.dart';
 
-Storage create() => _IoStorage();
+Storage create() => IoStorage();
 
-class _IoStorage implements Storage {
+class IoStorage implements Storage {
+  /// [root] and [temp] are for tests; the app uses its private and temporary folders.
+  IoStorage({Directory? root, Directory? temp}) : _given = root, _temp = temp;
+  final Directory? _given;
   Directory? _root;
+  final Directory? _temp;
+  Future<Directory> _tmp() async => _temp ?? await getTemporaryDirectory();
 
   Future<Directory> _dir() async {
     if (_root != null) return _root!;
-    final base = await getApplicationSupportDirectory();
-    final d = Directory('${base.path}/fitted');
+    if (_given != null) {
+      await Directory('${_given.path}/blobs').create(recursive: true);
+      return _root = _given;
+    }
+    final d = Directory('${(await getApplicationSupportDirectory()).path}/fitted');
     await Directory('${d.path}/blobs').create(recursive: true);
     return _root = d;
   }
@@ -59,9 +68,45 @@ class _IoStorage implements Storage {
 
   @override
   Future<String?> exportFile(String name, Uint8List bytes) async {
-    final t = await getTemporaryDirectory();
+    final t = await _tmp();
     final f = File('${t.path}/$name');
     await f.writeAsBytes(bytes, flush: true);
     return f.path;
+  }
+
+  @override
+  Future<String?> exportZip(String name, String dbJson, List<String> blobKeys) async {
+    final d = await _dir();
+    final t = await _tmp();
+    final path = '${t.path}/$name';
+    final zip = ZipFileEncoder()..create(path, level: 0); // images are already compressed
+    zip.addArchiveFile(ArchiveFile.string('closet.json', dbJson));
+    for (final k in blobKeys) {
+      final f = File('${d.path}/blobs/$k');
+      if (await f.exists()) await zip.addFile(f, 'blobs/$k', 0);
+    }
+    await zip.close();
+    return path;
+  }
+
+  @override
+  Future<String?> importZip(String path) async {
+    final d = await _dir();
+    final t = await _tmp();
+    final out = Directory('${t.path}/restore-${DateTime.now().millisecondsSinceEpoch}');
+    try {
+      await extractFileToDisk(path, out.path);
+      final db = File('${out.path}/closet.json');
+      if (!await db.exists()) return null;
+      final blobs = Directory('${out.path}/blobs');
+      if (await blobs.exists()) {
+        await for (final f in blobs.list()) {
+          if (f is File) await f.copy('${d.path}/blobs/${f.uri.pathSegments.last}');
+        }
+      }
+      return db.readAsString();
+    } finally {
+      if (await out.exists()) await out.delete(recursive: true);
+    }
   }
 }

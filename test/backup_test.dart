@@ -1,0 +1,84 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:fitted/models.dart';
+import 'package:fitted/store/app_store.dart';
+import 'package:fitted/store/storage_io.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'logic_test.dart' show item;
+
+void main() {
+  test('zip backup on the phone: export, wipe, restore', () async {
+    final tmp = await Directory.systemTemp.createTemp('fitted');
+    final s = AppStore(
+      storage: IoStorage(root: Directory('${tmp.path}/a'), temp: Directory('${tmp.path}/t')..createSync()),
+    );
+    await s.load();
+    final png = await s.putBlob(Uint8List.fromList(List.generate(5000, (i) => i % 251)), 'png');
+    s.putItems([item('x', Category.top, 'Navy')..image = png]);
+    s.logWear(['x']);
+    final (zip, bytes) = await s.exportBackup();
+    expect(zip, endsWith('.zip'));
+    expect(bytes, isNull);
+    // a fresh phone
+    final s2 = AppStore(
+      storage: IoStorage(root: Directory('${tmp.path}/b'), temp: Directory('${tmp.path}/t')),
+    );
+    await s2.load();
+    await s2.importBackup(path: zip);
+    expect(s2.item('x')?.name, 'Navy top');
+    expect((await s2.blob(png))!.length, 5000);
+    expect(s2.wearCounts['x'], 1);
+    await tmp.delete(recursive: true);
+  });
+
+  test('restores a backup from the web version (data-URL images, settings list)', () async {
+    final tmp = await Directory.systemTemp.createTemp('fitted');
+    final s = AppStore(
+      storage: IoStorage(root: Directory('${tmp.path}/a'), temp: tmp),
+    );
+    await s.load();
+    final web = {
+      'app': 'fitted',
+      'version': 1,
+      'items': [
+        {
+          'id': 'w1',
+          'createdAt': 1,
+          'name': 'Red tee',
+          'category': 'top',
+          'colours': [
+            {
+              'hex': '#d1302b',
+              'name': 'Red',
+              'share': 1,
+              'lab': [50, 60, 40],
+              'neutral': false,
+            },
+          ],
+          'occasions': [],
+          'seasons': [],
+          'warmth': 1,
+          'image': 'data:image/png;base64,${base64Encode([137, 80, 78, 71, 1, 2, 3])}',
+          'source': 'photo',
+          'notes': [],
+        },
+      ],
+      'wears': [],
+      'outfits': [],
+      'plans': [],
+      'wishlist': [],
+      'settings': [
+        {'key': 'name', 'value': 'Asha'},
+      ],
+    };
+    await s.importBackup(bytes: Uint8List.fromList(utf8.encode(jsonEncode(web))));
+    final it = s.item('w1')!;
+    expect(it.image, endsWith('.png'));
+    expect(await s.blob(it.image!), [137, 80, 78, 71, 1, 2, 3]);
+    expect(s.name, 'Asha');
+    await tmp.delete(recursive: true);
+  });
+}

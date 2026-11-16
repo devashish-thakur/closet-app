@@ -365,15 +365,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _backup() async {
     final s = context.storeRead;
-    final bytes = await s.exportAll();
-    final path = await s.storage.exportFile('fitted-closet-${todayISO()}.json', bytes);
+    final (zip, bytes) = await s.exportBackup();
+    final path = zip ?? (bytes == null ? null : await s.storage.exportFile('fitted-closet-${todayISO()}.json', bytes));
     if (path == null) {
       if (mounted) context.toast('Backups are available in the phone app');
       return;
     }
     await SharePlus.instance.share(
       ShareParams(
-        files: [XFile(path, mimeType: 'application/json')],
+        files: [XFile(path, mimeType: path.endsWith('.zip') ? 'application/zip' : 'application/json')],
         subject: 'Fitted closet backup',
       ),
     );
@@ -382,10 +382,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _restore() async {
     try {
       final store = context.storeRead;
-      final r = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
+      final r = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['zip', 'json']);
       if (r.isEmpty) return;
-      final bytes = await r.single.readAsBytes();
-      await store.importAll(bytes);
+      final f = r.single;
+      if (f.path != null && f.path!.toLowerCase().endsWith('.zip')) {
+        await store.importBackup(path: f.path);
+      } else {
+        await store.importBackup(bytes: await f.readAsBytes());
+      }
       if (mounted) context.toast('Closet restored');
     } catch (e) {
       if (mounted) context.toast(e is FormatException ? e.message : 'Could not read that file');

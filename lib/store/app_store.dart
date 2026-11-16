@@ -431,6 +431,32 @@ class AppStore extends ChangeNotifier {
     return Uint8List.fromList(utf8.encode(jsonEncode(j)));
   }
 
+  /// A backup file the user can keep: a .zip on the phone (streamed), one JSON file elsewhere.
+  /// Returns (path, null) or (null, bytes).
+  Future<(String?, Uint8List?)> exportBackup() async {
+    final keys = [
+      for (final it in items) ...[?it.image, ?it.srcCrop],
+    ];
+    final path = await storage.exportZip('fitted-closet-${todayISO()}.zip', jsonEncode({...toJson(), 'exportedAt': DateTime.now().toIso8601String()}), keys);
+    if (path != null) return (path, null);
+    return (null, await exportAll());
+  }
+
+  /// Restore from a .zip backup (by path) or a JSON backup (bytes) — including backups from the
+  /// web version of Fitted, whose images are embedded as data URLs.
+  Future<void> importBackup({String? path, Uint8List? bytes}) async {
+    final head = bytes ?? Uint8List(0);
+    final isZip = (path != null && path.toLowerCase().endsWith('.zip')) || (head.length > 1 && head[0] == 0x50 && head[1] == 0x4B);
+    if (isZip) {
+      if (path == null) throw const FormatException('Open the backup from a file on this phone');
+      final db = await storage.importZip(path);
+      if (db == null) throw const FormatException('Not a Fitted backup file');
+      await importAll(Uint8List.fromList(utf8.encode(db)));
+      return;
+    }
+    await importAll(bytes!);
+  }
+
   Future<void> importAll(Uint8List bytes) async {
     final j = jsonDecode(utf8.decode(bytes));
     if (j is! Map || j['app'] != 'fitted') throw const FormatException('Not a Fitted backup file');
@@ -439,6 +465,25 @@ class AppStore extends ChangeNotifier {
       final b = base64Decode(e.value as String);
       await storage.writeBlob(e.key as String, b);
       _blobCache[e.key as String] = b;
+    }
+    // web-version backups: settings as a list of {key, value}; images as data URLs
+    if (j['settings'] is List) {
+      j['settings'] = {for (final x in j['settings'] as List) (x as Map)['key']: x['value']};
+    }
+    for (final it in (j['items'] as List?) ?? const []) {
+      final m = it as Map;
+      for (final k in ['image', 'srcCrop']) {
+        final v = m[k];
+        if (v is String && v.startsWith('data:')) {
+          final data = base64Decode(v.substring(v.indexOf(',') + 1));
+          final key = '${uid()}.${v.startsWith('data:image/png') ? 'png' : 'jpg'}';
+          await storage.writeBlob(key, data);
+          _blobCache[key] = data;
+          m[k] = key;
+        } else if (v is! String) {
+          m.remove(k);
+        }
+      }
     }
     final keep = settings;
     _fromJson(Map<String, dynamic>.from(j));
