@@ -10,6 +10,7 @@ import 'package:fitted/screens/import.dart';
 import 'package:fitted/screens/onboarding.dart';
 import 'package:fitted/screens/shop.dart';
 import 'package:fitted/store/app_store.dart';
+import 'package:fitted/ui/theme.dart';
 import 'package:fitted/ui/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as im;
@@ -317,5 +318,23 @@ void main() {
     await settle(t);
     expect(s.items.length, n);
     await t.runAsync(s.flush);
+  });
+
+  testWidgets('appearance: dark theme switches in place and every tab renders', (t) async {
+    final s = await _app(t);
+    addTearDown(() => T.dark = false);
+    s.setSetting('appearance', 'dark');
+    await settle(t);
+    expect(T.dark, isTrue);
+    final bg = (Scaffold s) => s.backgroundColor;
+    expect(t.widgetList<Scaffold>(find.byType(Scaffold)).map(bg).whereType<Color>().any((c) => c.computeLuminance() < 0.05), isTrue);
+    for (var k = 0; k < 4; k++) {
+      shellTab.value = k;
+      await settle(t);
+      expect(t.takeException(), isNull);
+    }
+    s.setSetting('appearance', 'light');
+    await settle(t);
+    expect(T.dark, isFalse);
   });
 }

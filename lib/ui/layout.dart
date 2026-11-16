@@ -7,7 +7,7 @@ import 'widgets.dart';
 
 class Screen extends StatelessWidget {
   final List<Widget> children;
-  final Color bg;
+  final Color? bg;
   final Widget? bottom;
   final Widget? fab;
   final EdgeInsets padding;
@@ -18,7 +18,7 @@ class Screen extends StatelessWidget {
     super.key,
     this.onRefresh,
     required this.children,
-    this.bg = T.bg,
+    this.bg,
     this.bottom,
     this.fab,
     this.padding = const EdgeInsets.fromLTRB(20, 18, 20, 32),
@@ -29,7 +29,7 @@ class Screen extends StatelessWidget {
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
     value: SystemUiOverlayStyle.dark,
     child: Scaffold(
-      backgroundColor: bg,
+      backgroundColor: bg ?? T.bg,
       floatingActionButton: fab == null
           ? null
           : Padding(

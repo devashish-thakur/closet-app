@@ -47,3 +47,4 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 e2e-out/
+e2e-dark/

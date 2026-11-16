@@ -148,7 +148,7 @@ class ItemDetail extends StatelessWidget {
                           value: 'photo',
                           child: Row(children: [Icon(I.camera), SizedBox(width: 12), Text('New photo')]),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'delete',
                           child: Row(
                             children: [
@@ -174,7 +174,7 @@ class ItemDetail extends StatelessWidget {
           Transform.translate(
             offset: const Offset(0, -24),
             child: Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: T.card,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
               ),
@@ -226,11 +226,11 @@ class ItemDetail extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(item.arriving ? 'Arrived? Add a photo' : 'Add a photo of it', style: T.b14.copyWith(color: T.accentInk)),
-                                const Text('Swap the outline for a real cutout', style: TextStyle(fontSize: 12, color: T.accentText)),
+                                Text('Swap the outline for a real cutout', style: TextStyle(fontSize: 12, color: T.accentText)),
                               ],
                             ),
                           ),
-                          const Icon(I.chevron, color: T.accentText),
+                          Icon(I.chevron, color: T.accentText),
                         ],
                       ),
                     ),
@@ -257,7 +257,7 @@ class ItemDetail extends StatelessWidget {
                       runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        const Text('Worn', style: T.tinyMuted),
+                        Text('Worn', style: T.tinyMuted),
                         for (final d in history.take(6)) Pill(_shortDate(d)),
                         if (history.length > 6) Pill('+${history.length - 6} more'),
                       ],
@@ -267,10 +267,10 @@ class ItemDetail extends StatelessWidget {
                     const SizedBox(height: 18),
                     Row(
                       children: [
-                        const Expanded(child: Text('Wear it with', style: T.h3)),
+                        Expanded(child: Text('Wear it with', style: T.h3)),
                         GestureDetector(
                           onTap: () => context.go('/builder?with=${item.id}'),
-                          child: const Text(
+                          child: Text(
                             'Build outfit',
                             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: T.accent),
                           ),
@@ -297,7 +297,7 @@ class ItemDetail extends StatelessWidget {
                   ],
                   if (withIt.isNotEmpty) ...[
                     const SizedBox(height: 18),
-                    const Text('Outfits with it', style: T.h3),
+                    Text('Outfits with it', style: T.h3),
                     const SizedBox(height: 10),
                     HScroll(
                       gap: 10,
@@ -322,7 +322,7 @@ class ItemDetail extends StatelessWidget {
                   ],
                   const SizedBox(height: 18),
                   FCard(
-                    border: Border.all(color: const Color(0xFFE6E6EB)),
+                    border: Border.all(color: T.divider),
                     radius: 18,
                     onTap: () => openTab(context, 2),
                     child: Row(
@@ -331,10 +331,10 @@ class ItemDetail extends StatelessWidget {
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(color: T.accentSoft, borderRadius: BorderRadius.circular(14)),
-                          child: const Icon(I.bag, color: T.accent),
+                          child: Icon(I.bag, color: T.accent),
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -343,7 +343,7 @@ class ItemDetail extends StatelessWidget {
                             ],
                           ),
                         ),
-                        const Icon(I.chevron, color: T.muted),
+                        Icon(I.chevron, color: T.muted),
                       ],
                     ),
                   ),
@@ -523,7 +523,7 @@ class _EditItemState extends State<EditItem> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text.rich(
+            Text.rich(
               TextSpan(
                 children: [
                   TextSpan(
@@ -594,7 +594,7 @@ class _EditItemState extends State<EditItem> {
         ),
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -838,7 +838,7 @@ class CutoutEditorState extends State<CutoutEditor> {
         ),
         Row(
           children: [
-            const Text('Brush', style: T.smallMuted),
+            Text('Brush', style: T.smallMuted),
             Expanded(
               child: Slider(value: brush, min: 8, max: 80, onChanged: (v) => setState(() => brush = v)),
             ),
@@ -894,7 +894,7 @@ void _planWith(BuildContext context, AppStore s, Item item) {
               ],
             ),
             const SizedBox(height: 14),
-            if (options.isEmpty) const Text('Add a few more clothes to build outfits with it.', style: T.smallMuted),
+            if (options.isEmpty) Text('Add a few more clothes to build outfits with it.', style: T.smallMuted),
             for (final o in options) ...[
               FCard(
                 border: Border.all(color: T.line),

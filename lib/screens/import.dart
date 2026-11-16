@@ -366,7 +366,7 @@ class FoundCard extends StatelessWidget {
                               const SizedBox(width: 4),
                               Text(
                                 c.name,
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: T.greyPillInk),
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: T.greyPillInk),
                               ),
                             ],
                           ),
@@ -385,7 +385,7 @@ class FoundCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: f.include ? T.accent : Colors.white,
                 shape: BoxShape.circle,
-                border: f.include ? null : Border.all(color: const Color(0xFFCFCFD6), width: 1.5),
+                border: f.include ? null : Border.all(color: T.borderStrong, width: 1.5),
               ),
               child: f.include ? const Icon(I.check, size: 16, color: Colors.white) : null,
             ),
@@ -531,7 +531,7 @@ class _ImportPhotosState extends State<ImportPhotos> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Add from photos', style: T.h2),
+                  Text('Add from photos', style: T.h2),
                   Text(q.jobs.isNotEmpty ? '${plural(q.jobs.length, 'photo')} selected' : 'Every piece in them is cut out for you', style: T.smallMuted),
                 ],
               ),
@@ -555,9 +555,9 @@ class _ImportPhotosState extends State<ImportPhotos> {
                       height: 108,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFCFCFD6), width: 1.5),
+                        border: Border.all(color: T.borderStrong, width: 1.5),
                       ),
-                      child: const Icon(I.plus, color: T.muted, size: 26),
+                      child: Icon(I.plus, color: T.muted, size: 26),
                     ),
                   ),
                 ),
@@ -578,7 +578,7 @@ class _ImportPhotosState extends State<ImportPhotos> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Photos that work best', style: T.h3),
+                Text('Photos that work best', style: T.h3),
                 const SizedBox(height: 6),
                 for (final (icon, title, sub) in const [
                   (Icons.accessibility_new_rounded, 'Outfit photos and mirror selfies', 'Every piece you have on becomes its own item'),
@@ -618,7 +618,7 @@ class _ImportPhotosState extends State<ImportPhotos> {
             children: [
               Text('Found ${plural(q.found.length, 'piece')}', style: T.h3),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Text('Tap a cutout to leave it out', style: T.smallMuted, textAlign: TextAlign.end, maxLines: 2),
               ),
             ],
@@ -767,7 +767,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         children: [
           Row(
             children: [
-              const Expanded(child: Text('New items', style: T.h2)),
+              Expanded(child: Text('New items', style: T.h2)),
               Btn('Close', kind: BtnKind.link, onTap: () => Navigator.pop(context)),
             ],
           ),
@@ -783,7 +783,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     }
     final pad = MediaQuery.of(context).padding;
     return Scaffold(
-      backgroundColor: T.ink,
+      backgroundColor: T.inverse,
       body: Stack(
         children: [
           Positioned.fill(
@@ -883,7 +883,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
             bottom: 0,
             child: Container(
               height: 200 + pad.bottom,
-              color: T.ink,
+              color: T.inverse,
               padding: EdgeInsets.fromLTRB(44, 0, 44, pad.bottom + 20),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -946,7 +946,7 @@ Future<void> addPhotoToItem(BuildContext context, Item item) async {
       children: [
         Text('Photo of ${item.name.toLowerCase()}', style: T.h2),
         const SizedBox(height: 6),
-        const Text('Lay it flat or wear it — it is cut out on your phone.', style: T.smallMuted),
+        Text('Lay it flat or wear it — it is cut out on your phone.', style: T.smallMuted),
         const SizedBox(height: 10),
         ListRow(icon: I.camera, title: 'Take a photo', chevron: true, onTap: () => Navigator.pop(c, true)),
         ListRow(icon: I.photo, title: 'Choose from your photos', chevron: true, onTap: () => Navigator.pop(c, false)),
@@ -986,7 +986,7 @@ Future<void> addPhotoToItem(BuildContext context, Item item) async {
                 const SizedBox(height: 10),
                 ProgressBar(v.$2),
                 const SizedBox(height: 10),
-                const Text('Cut out on your phone — the photo never leaves it', style: T.tinyMuted),
+                Text('Cut out on your phone — the photo never leaves it', style: T.tinyMuted),
               ],
             ),
           ),
@@ -1013,7 +1013,7 @@ Future<void> addPhotoToItem(BuildContext context, Item item) async {
       (c) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Which one is it?', style: T.h2),
+          Text('Which one is it?', style: T.h2),
           const SizedBox(height: 14),
           Wrap(
             spacing: 10,
@@ -1151,7 +1151,7 @@ class ClosetReady extends StatelessWidget {
     final cut = s.itemsNewestFirst.where((i) => i.image != null).toList();
     final outfits = generate(s.available, s.outfitContext).length;
     return Scaffold(
-      backgroundColor: T.ink,
+      backgroundColor: T.inverse,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
@@ -1205,7 +1205,7 @@ class ClosetReady extends StatelessWidget {
                       ? '${plural(cut.length, 'piece')} cut out — that makes ${plural(outfits, 'outfit')} already.'
                       : '${plural(cut.length, 'piece')} cut out. Add a top and a bottom (or a dress) and outfits appear.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: T.onDark, fontSize: 15, height: 1.45),
+                  style: TextStyle(color: T.onDark, fontSize: 15, height: 1.45),
                 ),
               ),
               const Spacer(),
@@ -1272,18 +1272,15 @@ class ImportBanner extends StatelessWidget {
             onTap: () => context.go('/import'),
             child: Row(
               children: [
-                if (w != null)
-                  const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
-                else
-                  const Icon(I.check, color: T.accentInk),
+                if (w != null) const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5)) else Icon(I.check, color: T.accentInk),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     text,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: T.accentInk),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: T.accentInk),
                   ),
                 ),
-                const Icon(I.chevron, color: T.accentText),
+                Icon(I.chevron, color: T.accentText),
               ],
             ),
           ),

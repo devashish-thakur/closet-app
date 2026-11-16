@@ -6,6 +6,7 @@ import '../engine/colors.dart';
 import '../models.dart';
 import '../store/app_store.dart';
 import 'motion.dart';
+import 'theme.dart';
 
 export 'art.dart';
 export 'controls.dart';
@@ -116,6 +117,12 @@ Color darken(String hex, [double f = 0.78]) {
 Color tint(String hex, [double mix = 0.86]) {
   final c = hexToRgb(hex);
   int m(int v, int base) => (v * (1 - mix) + base * mix).round();
+  // on dark, a tile with a hint of the colour — lifted for dark clothes so they stay visible
+  if (T.dark) {
+    final lum = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+    final base = lum < 0.3 ? 70 : 34;
+    return Color.fromARGB(255, m(c[0], base), m(c[1], base), m(c[2], base + 6));
+  }
   return Color.fromARGB(255, m(c[0], 244), m(c[1], 242), m(c[2], 240));
 }
 

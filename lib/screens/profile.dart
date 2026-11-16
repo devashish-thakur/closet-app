@@ -141,7 +141,7 @@ class ProfileTab extends StatelessWidget {
             Container(
               width: 56,
               height: 56,
-              decoration: const BoxDecoration(color: T.accent, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: T.accent, shape: BoxShape.circle),
               alignment: Alignment.center,
               child: Text((name.isEmpty ? 'Me' : name).substring(0, 1).toUpperCase(), style: T.d(22, color: Colors.white)),
             ),
@@ -163,7 +163,7 @@ class ProfileTab extends StatelessWidget {
                   ? Container(
                       width: 9,
                       height: 9,
-                      decoration: const BoxDecoration(color: T.accent, shape: BoxShape.circle),
+                      decoration: BoxDecoration(color: T.accent, shape: BoxShape.circle),
                     )
                   : null,
             ),
@@ -175,7 +175,7 @@ class ProfileTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Row(
+              Row(
                 children: [
                   Text('Your colours', style: T.b15),
                   SizedBox(width: 12),
@@ -274,12 +274,7 @@ class NotificationsScreen extends StatelessWidget {
     final s = context.store;
     final notes = notificationsFor(s);
     final seen = s.setting<List<String>>('notifSeen', []);
-    const tones = {
-      Tone.ok: (T.okSoft, T.okInk),
-      Tone.warn: (T.warnSoft, T.warnInk),
-      Tone.accent: (T.accentSoft, T.accentText),
-      Tone.grey: (Color(0xFFE8E8EC), T.ink2),
-    };
+    final tones = {Tone.ok: (T.okSoft, T.okInk), Tone.warn: (T.warnSoft, T.warnInk), Tone.accent: (T.accentSoft, T.accentText), Tone.grey: (T.fill, T.ink2)};
     return Screen(
       gap: 8,
       children: [
@@ -306,7 +301,7 @@ class NotificationsScreen extends StatelessWidget {
               return FCard(
                 radius: 18,
                 padding: const EdgeInsets.all(12),
-                color: unread ? T.card : const Color(0xFFFAFAFB),
+                color: unread ? T.card : T.readBg,
                 border: Border.all(color: unread ? T.card : T.line2),
                 onTap: () {
                   s.setSetting('notifSeen', {...seen, n.id}.toList());
@@ -334,7 +329,7 @@ class NotificationsScreen extends StatelessWidget {
                           const SizedBox(height: 3),
                           Text(n.body, style: T.small.copyWith(color: T.greyPillInk)),
                           const SizedBox(height: 3),
-                          Text(n.when, style: const TextStyle(fontSize: 12, color: Color(0xFF5E6068))),
+                          Text(n.when, style: TextStyle(fontSize: 12, color: T.muted)),
                         ],
                       ),
                     ),
@@ -534,11 +529,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Text('°C', style: T.small),
+                    Text('°C', style: T.small),
                   ],
                 ),
               ),
           ]),
+        ),
+        section(
+          'Appearance',
+          Seg(
+            options: const ['Light', 'Dark', 'Match phone'],
+            index: const ['light', 'dark', 'system'].indexOf(s.setting<String>('appearance', 'light')).clamp(0, 2),
+            onChanged: (i) {
+              Haptics.tap();
+              s.setSetting('appearance', const ['light', 'dark', 'system'][i]);
+            },
+          ),
         ),
         section(
           'Shopping',
@@ -590,7 +596,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Navigator.of(context).pushNamedAndRemoveUntil('/welcome', (_) => false);
           },
         ),
-        const Text('Fitted 1.0 · weather by Open-Meteo', textAlign: TextAlign.center, style: T.tinyMuted),
+        Text('Fitted 1.0 · weather by Open-Meteo', textAlign: TextAlign.center, style: T.tinyMuted),
         Center(
           child: Btn(
             'Open-source licences',
@@ -608,7 +614,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     (c) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('How we make money', style: T.h2),
+        Text('How we make money', style: T.h2),
         const SizedBox(height: 14),
         const Text(
           'The app is free. When you tap Buy, we send you to the store with an affiliate link. If you buy, the store pays us a small commission. You pay the same price.',
@@ -632,9 +638,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       (c) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Product feed', style: T.h2),
+          Text('Product feed', style: T.h2),
           const SizedBox(height: 10),
-          const Text('URL of a catalog JSON in the same format as the built-in one. Leave empty to use the built-in sample.', style: T.smallMuted),
+          Text('URL of a catalog JSON in the same format as the built-in one. Leave empty to use the built-in sample.', style: T.smallMuted),
           const SizedBox(height: 14),
           TextField(
             controller: ctrl,
@@ -682,7 +688,7 @@ class _WearHistory extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(child: Text('What you wore', style: T.b15)),
+              Expanded(child: Text('What you wore', style: T.b15)),
               Text(streak > 1 ? '$streak-day streak' : 'last 5 weeks', style: T.tinyMuted),
             ],
           ),
@@ -770,7 +776,7 @@ class _ClosetValue extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text('Closet value', style: T.b15),
+              Text('Closet value', style: T.b15),
               const SizedBox(width: 12),
               Expanded(
                 child: Text('${plural(priced.length, 'piece')} with a price', style: T.tinyMuted, textAlign: TextAlign.end),

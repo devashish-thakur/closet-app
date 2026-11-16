@@ -15,7 +15,7 @@ class Disclosure extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     mainAxisAlignment: center ? MainAxisAlignment.center : MainAxisAlignment.start,
     children: [
-      if (!center) ...[const Icon(I.info, size: 16, color: T.muted), const SizedBox(width: 6)],
+      if (!center) ...[Icon(I.info, size: 16, color: T.muted), const SizedBox(width: 6)],
       Flexible(
         child: Text(
           'Shop links are affiliate links. We may earn a commission at no extra cost to you.',
@@ -97,7 +97,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
       children: [
         Row(
           children: [
-            const Expanded(child: Text('Shop looks', style: T.h1)),
+            Expanded(child: Text('Shop looks', style: T.h1)),
             IconBtn(I.heart, label: 'Wishlist', onTap: () => context.go('/wishlist')),
           ],
         ),
@@ -105,7 +105,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
           children: [for (final o in chips) FChip(o, on: occ == o, onTap: () => setState(() => occ = o))],
         ),
         if (s.catalogError.isNotEmpty) Banner2(s.catalogError, tone: Tone.warn),
-        if (c == null && s.catalogError.isEmpty) const Text('Loading the shop…', style: T.smallMuted),
+        if (c == null && s.catalogError.isEmpty) Text('Loading the shop…', style: T.smallMuted),
         if (loadingLooks) const Shimmer(height: 300, radius: 22),
         if (feature != null)
           FCard(
@@ -116,7 +116,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
               children: [
                 Stack(
                   children: [
-                    Collage(pieces: feature.outfit.pieces, height: 216, bg: const Color(0xFFE9E2D6)),
+                    Collage(pieces: feature.outfit.pieces, height: 216, bg: T.sand),
                     if (feature.owned.isNotEmpty) const Positioned(left: 14, top: 14, child: Pill('Built on your closet', tone: Tone.dark)),
                   ],
                 ),
@@ -147,7 +147,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
           ),
         if (feature != null) const Disclosure(),
         if (looks.length > 1) ...[
-          const Text('More looks for you', style: T.h3),
+          Text('More looks for you', style: T.h3),
           Grid2(
             children: [
               for (final l in looks.skip(1))
@@ -246,10 +246,10 @@ class _ShopLookState extends State<ShopLook> {
         padding: EdgeInsets.zero,
         children: [
           Container(
-            color: const Color(0xFFE9E2D6),
+            color: T.sand,
             padding: EdgeInsets.only(top: top + 30),
             child: Stack(
-              children: [Collage(pieces: look, height: 220, bg: const Color(0xFFE9E2D6))],
+              children: [Collage(pieces: look, height: 220, bg: T.sand)],
             ),
           ),
           Padding(
@@ -277,7 +277,7 @@ class _ShopLookState extends State<ShopLook> {
                   decoration: BoxDecoration(color: T.bg, borderRadius: BorderRadius.circular(16)),
                   child: Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -295,9 +295,9 @@ class _ShopLookState extends State<ShopLook> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: r.$2 ? const Color(0xFFF6FBF8) : null,
+                      color: r.$2 ? T.okBg : null,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: r.$2 ? const Color(0xFFD4EBDF) : T.line2),
+                      border: Border.all(color: r.$2 ? T.okLine : T.line2),
                     ),
                     child: Row(
                       children: [
@@ -436,7 +436,7 @@ class _ProductPageState extends State<ProductPage> {
             trailing: I.external,
             onTap: () => context.go('/leaving/${p.id}/$offer?size=${Uri.encodeQueryComponent(mySize)}'),
           ),
-          const Text('Affiliate link — we may earn a commission. Price set by the store.', textAlign: TextAlign.center, style: T.tinyMuted),
+          Text('Affiliate link — we may earn a commission. Price set by the store.', textAlign: TextAlign.center, style: T.tinyMuted),
         ],
       ),
       body: ListView(
@@ -478,7 +478,7 @@ class _ProductPageState extends State<ProductPage> {
                 Positioned(
                   left: 20,
                   bottom: 16,
-                  child: Pill('Goes with $n of your pieces', tone: Tone.accent, icon: I.layers, bg: Colors.white),
+                  child: Pill('Goes with $n of your pieces', tone: Tone.accent, icon: I.layers, bg: T.card),
                 ),
             ],
           ),
@@ -533,7 +533,7 @@ class _ProductPageState extends State<ProductPage> {
                         decoration: BoxDecoration(
                           color: T.card,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: k == offer ? T.accent : const Color(0xFFE6E6EB), width: 1.5),
+                          border: Border.all(color: k == offer ? T.accent : T.divider, width: 1.5),
                         ),
                         child: Row(
                           children: [
@@ -542,14 +542,14 @@ class _ProductPageState extends State<ProductPage> {
                               height: 20,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                border: Border.all(color: k == offer ? T.accent : const Color(0xFFCFCFD6), width: 2),
+                                border: Border.all(color: k == offer ? T.accent : T.borderStrong, width: 2),
                               ),
                               alignment: Alignment.center,
                               child: k == offer
                                   ? Container(
                                       width: 10,
                                       height: 10,
-                                      decoration: const BoxDecoration(color: T.accent, shape: BoxShape.circle),
+                                      decoration: BoxDecoration(color: T.accent, shape: BoxShape.circle),
                                     )
                                   : null,
                             ),
@@ -616,7 +616,7 @@ class Handoff extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          const Icon(I.check, color: T.okInk, size: 20),
+          Icon(I.check, color: T.okInk, size: 20),
           const SizedBox(width: 10),
           Expanded(child: Text(t, style: T.small)),
         ],
@@ -654,7 +654,7 @@ class Handoff extends StatelessWidget {
                           const SizedBox(width: 14),
                           Row(
                             children: [
-                              for (final col in const [Color(0xFFCFCFD6), Color(0xFF8E8E99), T.ink]) ...[
+                              for (final col in [T.borderStrong, T.hint, T.ink]) ...[
                                 Container(
                                   width: 6,
                                   height: 6,
@@ -664,13 +664,13 @@ class Handoff extends StatelessWidget {
                               ],
                             ],
                           ),
-                          badge(o.store[0], T.ink),
+                          badge(o.store[0], T.inverse),
                         ],
                       ),
                       const SizedBox(height: 18),
                       Text('Taking you to ${o.store}', textAlign: TextAlign.center, style: T.d(26)),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'You\'ll finish checkout on their site.',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 14, color: T.muted),
@@ -778,7 +778,7 @@ Future<void> showBought(BuildContext context) async {
                   ],
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'We\'ll add it to your closet now, so it shows up in outfits before it even arrives.',
                   style: TextStyle(fontSize: 14, color: T.muted, height: 1.45),
                 ),
@@ -833,8 +833,8 @@ Future<void> showBought(BuildContext context) async {
                 child: Container(
                   width: 56,
                   height: 56,
-                  decoration: const BoxDecoration(color: T.okSoft, shape: BoxShape.circle),
-                  child: const Icon(I.check, color: T.okInk, size: 28),
+                  decoration: BoxDecoration(color: T.okSoft, shape: BoxShape.circle),
+                  child: Icon(I.check, color: T.okInk, size: 28),
                 ),
               ),
               const SizedBox(height: 16),
@@ -842,7 +842,7 @@ Future<void> showBought(BuildContext context) async {
               const SizedBox(height: 8),
               Text(
                 'It goes with ${fitsCount(p, s.pieces)} of your pieces. Add a photo when it arrives for a real cutout.',
-                style: const TextStyle(fontSize: 14, color: T.muted, height: 1.45),
+                style: TextStyle(fontSize: 14, color: T.muted, height: 1.45),
               ),
               const SizedBox(height: 16),
               Btn(
@@ -903,7 +903,7 @@ class WishlistScreen extends StatelessWidget {
         ),
         if (drops.isNotEmpty)
           FCard(
-            color: T.ink,
+            color: T.inverse,
             child: Row(
               children: [
                 Container(
@@ -968,7 +968,7 @@ class WishlistScreen extends StatelessWidget {
                               const SizedBox(width: 6),
                               Text(
                                 '−${money(e.savedPrice - bestOffer(p).price)}',
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: T.okInk),
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: T.okInk),
                               ),
                             ],
                           ],
@@ -981,16 +981,13 @@ class WishlistScreen extends StatelessWidget {
                     label: e.alert ? 'Turn off price alert' : 'Turn on price alert',
                     bg: e.alert ? T.accent : T.card,
                     fg: e.alert ? Colors.white : T.greyPillInk,
-                    borderColor: e.alert ? T.accent : const Color(0xFFDADAE0),
+                    borderColor: e.alert ? T.accent : T.border,
                     onTap: () => s.putWish(WishEntry(e.productId, e.savedAt, e.savedPrice, !e.alert)),
                   ),
                 ],
               ),
             ),
-        const Text(
-          'Turn on the bell to hear when a price drops. Store links are affiliate links — we may earn a commission at no cost to you.',
-          style: T.tinyMuted,
-        ),
+        Text('Turn on the bell to hear when a price drops. Store links are affiliate links — we may earn a commission at no cost to you.', style: T.tinyMuted),
       ],
     );
   }

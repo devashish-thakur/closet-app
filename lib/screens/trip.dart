@@ -71,7 +71,7 @@ class _TripScreenState extends State<TripScreen> {
           children: [
             const BackBtn(),
             const SizedBox(width: 12),
-            const Expanded(child: Text('Pack for a trip', style: T.h2)),
+            Expanded(child: Text('Pack for a trip', style: T.h2)),
           ],
         ),
         FCard(
@@ -80,7 +80,7 @@ class _TripScreenState extends State<TripScreen> {
             children: [
               Row(
                 children: [
-                  const Expanded(child: Text('Days away', style: T.b15)),
+                  Expanded(child: Text('Days away', style: T.b15)),
                   IconBtn(Icons.remove_rounded, label: 'Fewer days', size: 38, onTap: days > 1 ? () => setState(() => days--) : null),
                   SizedBox(
                     width: 44,
@@ -92,7 +92,7 @@ class _TripScreenState extends State<TripScreen> {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const Expanded(child: Text('Weather there', style: T.b15)),
+                  Expanded(child: Text('Weather there', style: T.b15)),
                   Text('${t.round()}°', style: T.d(18)),
                 ],
               ),
@@ -111,7 +111,7 @@ class _TripScreenState extends State<TripScreen> {
           const EmptyState(icon: I.bag, text: 'Add a few tops and bottoms (or dresses) to plan a trip.')
         else ...[
           FCard(
-            color: T.ink,
+            color: T.inverse,
             child: Row(
               children: [
                 Text('${plan.pack.length}', style: T.d(34, color: Colors.white)),
@@ -119,13 +119,13 @@ class _TripScreenState extends State<TripScreen> {
                 Expanded(
                   child: Text(
                     'pieces make ${plural(plan.days.length, 'outfit')} — ${plural(plan.days.map((o) => o.pieces.map((p) => p.key).join()).toSet().length, 'different look')}',
-                    style: const TextStyle(color: T.onDark, fontSize: 14, height: 1.4),
+                    style: TextStyle(color: T.onDark, fontSize: 14, height: 1.4),
                   ),
                 ),
               ],
             ),
           ),
-          const Text('Your bag', style: T.h3),
+          Text('Your bag', style: T.h3),
           Wrap(
             spacing: 10,
             runSpacing: 10,
@@ -152,7 +152,7 @@ class _TripScreenState extends State<TripScreen> {
                 ),
             ],
           ),
-          const Text('Day by day', style: T.h3),
+          Text('Day by day', style: T.h3),
           for (final (d, o) in plan.days.indexed)
             FadeIn(
               index: d,

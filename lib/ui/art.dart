@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/colors.dart';
 import '../logic/outfits.dart';
 import '../models.dart';
+import 'theme.dart';
 import 'widgets.dart';
 
 // ------------------------------------------------------------------ garment silhouettes
@@ -95,7 +96,7 @@ class _SilPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.8
         ..strokeJoin = StrokeJoin.round
-        ..color = light ? const Color(0xFFCFCFD6) : darken(hex),
+        ..color = light ? T.borderStrong : darken(hex),
     );
     canvas.restore();
   }
@@ -229,8 +230,8 @@ class ProductArt extends StatelessWidget {
 class Collage extends StatelessWidget {
   final List<Piece> pieces;
   final double height;
-  final Color bg;
-  const Collage({super.key, required this.pieces, this.height = 196, this.bg = const Color(0xFFE8E8EC)});
+  final Color? bg;
+  const Collage({super.key, required this.pieces, this.height = 196, this.bg});
   Piece? _f(bool Function(Piece) t) {
     for (final p in pieces) {
       if (t(p)) return p;
@@ -254,7 +255,7 @@ class Collage extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         child: Container(
           height: height,
-          color: bg,
+          color: bg ?? T.fill,
           child: LayoutBuilder(
             builder: (context, c) {
               final W = c.maxWidth;

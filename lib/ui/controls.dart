@@ -18,11 +18,11 @@ class Btn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg, border) = switch (kind) {
-      BtnKind.ink => (T.ink, Colors.white, Colors.transparent),
+      BtnKind.ink => (T.primary, T.onPrimary, Colors.transparent),
       BtnKind.accent => (T.accent, Colors.white, Colors.transparent),
-      BtnKind.ghost => (T.card, T.ink, const Color(0xFFDADAE0)),
+      BtnKind.ghost => (T.card, T.ink, T.border),
       BtnKind.link => (Colors.transparent, color ?? T.accent, Colors.transparent),
-      BtnKind.danger => (T.card, T.danger, const Color(0xFFF3C9BC)),
+      BtnKind.danger => (T.card, T.danger, T.dangerLine),
     };
     final h = kind == BtnKind.link ? 44.0 : (small ? 40.0 : 54.0);
     final r = small ? 14.0 : 18.0;
@@ -99,7 +99,7 @@ class IconBtn extends StatelessWidget {
       button: true,
       label: label,
       child: Material(
-        color: bg ?? (glass ? Colors.white.withValues(alpha: 0.9) : T.card),
+        color: bg ?? (glass ? T.card.withValues(alpha: 0.9) : T.card),
         shape: CircleBorder(
           side: glass || bg != null ? BorderSide(color: borderColor ?? Colors.transparent) : BorderSide(color: borderColor ?? T.line),
         ),
@@ -132,9 +132,9 @@ class FChip extends StatelessWidget {
   const FChip(this.label, {super.key, this.on = false, this.soft = false, this.onTap, this.leading, this.trailing, this.count});
   @override
   Widget build(BuildContext context) {
-    final bg = on ? (soft ? T.accentSoft : T.ink) : T.card;
-    final fg = on ? (soft ? T.accentInk : Colors.white) : T.ink;
-    final bd = on ? (soft ? T.accentSoft : T.ink) : const Color(0xFFDADAE0);
+    final bg = on ? (soft ? T.accentSoft : T.primary) : T.card;
+    final fg = on ? (soft ? T.accentInk : T.onPrimary) : T.ink;
+    final bd = on ? (soft ? T.accentSoft : T.primary) : T.border;
     return Semantics(
       button: true,
       selected: on,
@@ -192,7 +192,7 @@ class Pill extends StatelessWidget {
       Tone.ok => (T.okSoft, T.okInk),
       Tone.warn => (T.warnSoft, T.warnInk),
       Tone.accent => (T.accentSoft, T.accentInk),
-      Tone.dark => (T.ink, Colors.white),
+      Tone.dark => (T.inverse, Colors.white),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -249,16 +249,16 @@ class Banner2 extends StatelessWidget {
 class FCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
-  final Color color;
+  final Color? color;
   final VoidCallback? onTap;
   final double radius;
   final BoxBorder? border;
-  const FCard({super.key, required this.child, this.padding = const EdgeInsets.all(14), this.color = T.card, this.onTap, this.radius = T.radius, this.border});
+  const FCard({super.key, required this.child, this.padding = const EdgeInsets.all(14), this.color, this.onTap, this.radius = T.radius, this.border});
   @override
   Widget build(BuildContext context) {
     final inner = Padding(padding: padding, child: child);
     return Container(
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius), border: border),
+      decoration: BoxDecoration(color: color ?? T.card, borderRadius: BorderRadius.circular(radius), border: border),
       child: onTap == null
           ? inner
           : Material(
@@ -287,7 +287,7 @@ class FSwitch extends StatelessWidget {
         width: 50,
         height: 30,
         padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(color: value ? T.accent : const Color(0xFFCFCFD6), borderRadius: BorderRadius.circular(15)),
+        decoration: BoxDecoration(color: value ? T.accent : T.borderStrong, borderRadius: BorderRadius.circular(15)),
         child: AnimatedAlign(
           duration: const Duration(milliseconds: 150),
           alignment: value ? Alignment.centerRight : Alignment.centerLeft,
@@ -315,7 +315,7 @@ class Seg extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(color: const Color(0xFFE8E8EC), borderRadius: BorderRadius.circular(14)),
+    decoration: BoxDecoration(color: T.fill, borderRadius: BorderRadius.circular(14)),
     child: Row(
       children: [
         for (var i = 0; i < options.length; i++)
@@ -327,7 +327,7 @@ class Seg extends StatelessWidget {
                 height: 36,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: i == index ? Colors.white : Colors.transparent,
+                  color: i == index ? T.card : Colors.transparent,
                   borderRadius: BorderRadius.circular(10),
                   boxShadow: i == index ? const [BoxShadow(color: Color(0x14000000), blurRadius: 3, offset: Offset(0, 1))] : null,
                 ),
@@ -359,8 +359,8 @@ class Swatch extends StatelessWidget {
     decoration: BoxDecoration(
       color: hexColor(hex),
       shape: BoxShape.circle,
-      border: Border.all(color: Colors.white, width: 2),
-      boxShadow: const [BoxShadow(color: Color(0xFFDADAE0), spreadRadius: 1)],
+      border: Border.all(color: T.card, width: 2),
+      boxShadow: [BoxShadow(color: T.border, spreadRadius: 1)],
     ),
   );
 }
@@ -391,7 +391,7 @@ class ProgressBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(3),
-    child: LinearProgressIndicator(value: value, minHeight: 6, backgroundColor: const Color(0xFFE8E8EC), color: T.accent),
+    child: LinearProgressIndicator(value: value, minHeight: 6, backgroundColor: T.fill, color: T.accent),
   );
 }
 
@@ -471,8 +471,8 @@ class Checker extends StatelessWidget {
 class _CheckerPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
-    final p = Paint()..color = const Color(0xFFE6E6EB);
+    canvas.drawRect(Offset.zero & size, Paint()..color = T.card);
+    final p = Paint()..color = T.divider;
     const s = 10.0;
     for (var y = 0.0; y < size.height; y += s) {
       for (var x = ((y / s).round() % 2) * s; x < size.width; x += 2 * s) {
@@ -492,9 +492,9 @@ class ActionBar extends StatelessWidget {
   const ActionBar({super.key, required this.children, this.column = false});
   @override
   Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       color: T.card,
-      border: Border(top: BorderSide(color: Color(0xFFE6E6EB))),
+      border: Border(top: BorderSide(color: T.divider)),
     ),
     padding: EdgeInsets.fromLTRB(20, 12, 20, 18 + MediaQuery.of(context).padding.bottom),
     child: column
@@ -521,7 +521,7 @@ class ListGroup extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     child: Column(
       children: [
-        for (var i = 0; i < rows.length; i++) ...[if (i > 0) const Divider(height: 1, thickness: 1, color: Color(0xFFE6E6EB)), rows[i]],
+        for (var i = 0; i < rows.length; i++) ...[if (i > 0) Divider(height: 1, thickness: 1, color: T.divider), rows[i]],
       ],
     ),
   );
@@ -559,7 +559,7 @@ class ListRow extends StatelessWidget {
               ),
             ),
             ?trailing,
-            if (chevron) const Icon(I.chevron, color: Color(0xFF8E8E99)),
+            if (chevron) Icon(I.chevron, color: T.hint),
           ],
         ),
       ),
@@ -575,7 +575,7 @@ class FieldLabel extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 6),
     child: Text(
       text,
-      style: const TextStyle(fontFamily: T.body, fontSize: 12, fontWeight: FontWeight.w600, color: T.muted),
+      style: TextStyle(fontFamily: T.body, fontSize: 12, fontWeight: FontWeight.w600, color: T.muted),
     ),
   );
 }
@@ -595,14 +595,14 @@ class Select<V> extends StatelessWidget {
     decoration: BoxDecoration(
       color: T.card,
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: const Color(0xFFDADAE0)),
+      border: Border.all(color: T.border),
     ),
     child: DropdownButtonHideUnderline(
       child: DropdownButton<V>(
         value: values.contains(value) ? value : values.first,
         isExpanded: true,
         borderRadius: BorderRadius.circular(14),
-        style: const TextStyle(fontFamily: T.body, fontSize: 15, color: T.ink),
+        style: TextStyle(fontFamily: T.body, fontSize: 15, color: T.ink),
         items: [for (final v in values) DropdownMenuItem(value: v, child: Text(label(v)))],
         onChanged: (v) {
           if (v != null) onChanged(v);
@@ -636,7 +636,7 @@ Future<bool> confirm(BuildContext context, String title, String body, {String ok
           onPressed: () => Navigator.pop(c, true),
           child: Text(
             ok,
-            style: const TextStyle(color: T.danger, fontWeight: FontWeight.w600),
+            style: TextStyle(color: T.danger, fontWeight: FontWeight.w600),
           ),
         ),
       ],

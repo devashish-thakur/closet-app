@@ -28,7 +28,7 @@ class OutfitsTab extends StatelessWidget {
         final header = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Outfits', style: T.h1),
+            Text('Outfits', style: T.h1),
             const SizedBox(height: 14),
             Seg(options: const ['Today', 'Planner', 'Saved'], index: view, onChanged: (i) => outfitsView.value = i),
           ],
@@ -291,7 +291,7 @@ class _TodayViewState extends State<TodayView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Row(
+                Row(
                   children: [
                     Expanded(child: Text('Why this works', style: T.b15)),
                     Text(
@@ -341,7 +341,7 @@ class _TodayViewState extends State<TodayView> {
                     width: 44,
                     height: 44,
                     radius: 12,
-                    color: Colors.white,
+                    color: T.card,
                     child: ProductArt(product: suggestion.$1, size: 32),
                   ),
                   const SizedBox(width: 12),
@@ -351,13 +351,13 @@ class _TodayViewState extends State<TodayView> {
                       children: [
                         Text(
                           '${suggestion.$1.title} fits ${suggestion.$2} of your pieces',
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: T.accentInk),
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: T.accentInk),
                         ),
-                        Text('From ${money(bestOffer(suggestion.$1).price)} · compare stores', style: const TextStyle(fontSize: 12, color: T.accentText)),
+                        Text('From ${money(bestOffer(suggestion.$1).price)} · compare stores', style: TextStyle(fontSize: 12, color: T.accentText)),
                       ],
                     ),
                   ),
-                  const Icon(I.chevron, color: T.accentText),
+                  Icon(I.chevron, color: T.accentText),
                 ],
               ),
             ),
@@ -433,7 +433,7 @@ class _WhyScreenState extends State<WhyScreen> {
       decoration: BoxDecoration(
         color: dashed ? null : T.accentSoft,
         borderRadius: BorderRadius.circular(12),
-        border: dashed ? Border.all(color: const Color(0xFFCFCFD6)) : null,
+        border: dashed ? Border.all(color: T.borderStrong) : null,
       ),
       child: Row(
         children: [
@@ -481,7 +481,7 @@ class _WhyScreenState extends State<WhyScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Why this outfit', style: T.h2),
+                  Text('Why this outfit', style: T.h2),
                   Text(pieces.map((p) => p.name).join(' · '), style: T.smallMuted, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ],
               ),
@@ -565,7 +565,7 @@ class _WhyScreenState extends State<WhyScreen> {
             children: [
               Row(
                 children: [
-                  const Expanded(child: Text('Colour', style: T.b15)),
+                  Expanded(child: Text('Colour', style: T.b15)),
                   Pill(relationLabel[o.relation]!, tone: Tone.accent),
                 ],
               ),
@@ -582,7 +582,7 @@ class _WhyScreenState extends State<WhyScreen> {
                             decoration: BoxDecoration(
                               color: hexColor(p.colour.hex),
                               shape: BoxShape.circle,
-                              border: Border.all(color: const Color(0xFFCFCFD6), width: 1.5),
+                              border: Border.all(color: T.borderStrong, width: 1.5),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -605,7 +605,7 @@ class _WhyScreenState extends State<WhyScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              const Row(
+              Row(
                 children: [
                   Text(
                     'Subtle',
@@ -638,7 +638,7 @@ class _WhyScreenState extends State<WhyScreen> {
                           top: 4,
                           child: Container(
                             height: 8,
-                            decoration: BoxDecoration(color: const Color(0xFFE8E8EC), borderRadius: BorderRadius.circular(4)),
+                            decoration: BoxDecoration(color: T.fill, borderRadius: BorderRadius.circular(4)),
                           ),
                         ),
                         Positioned(
@@ -679,7 +679,7 @@ class _WhyScreenState extends State<WhyScreen> {
             children: [
               Row(
                 children: [
-                  const Expanded(child: Text('Layers & weather', style: T.b15)),
+                  Expanded(child: Text('Layers & weather', style: T.b15)),
                   Pill('${ctx.temp.round()}°${ctx.rain > 0.5 ? ' · rain likely' : ''}', tone: Tone.warn),
                 ],
               ),
@@ -694,10 +694,7 @@ class _WhyScreenState extends State<WhyScreen> {
             ],
           ),
         ),
-        const Text(
-          'Worked out on your phone from colour rules, the weather, the occasion and what you\'ve worn. No AI model, nothing uploaded.',
-          style: T.tinyMuted,
-        ),
+        Text('Worked out on your phone from colour rules, the weather, the occasion and what you\'ve worn. No AI model, nothing uploaded.', style: T.tinyMuted),
         Center(
           child: Btn(
             'Don’t suggest this outfit again',
@@ -726,7 +723,7 @@ class _ScoreCard extends StatelessWidget {
     final pct = (o.score * 100).round();
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: T.ink, borderRadius: BorderRadius.circular(T.radius)),
+      decoration: BoxDecoration(color: T.inverse, borderRadius: BorderRadius.circular(T.radius)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -899,7 +896,7 @@ class _PlannerViewState extends State<PlannerView> {
           color: T.accentSoft,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           onTap: () => context.go('/trip'),
-          child: const Row(
+          child: Row(
             children: [
               Icon(Icons.luggage_outlined, color: T.accentInk),
               SizedBox(width: 12),
@@ -929,9 +926,9 @@ class _PlannerViewState extends State<PlannerView> {
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 82),
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(color: d == sel ? T.ink : T.card, borderRadius: BorderRadius.circular(16)),
+                    decoration: BoxDecoration(color: d == sel ? T.primary : T.card, borderRadius: BorderRadius.circular(16)),
                     child: DefaultTextStyle(
-                      style: TextStyle(color: d == sel ? Colors.white : T.ink, fontFamily: T.body),
+                      style: TextStyle(color: d == sel ? T.onPrimary : T.ink, fontFamily: T.body),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -939,14 +936,14 @@ class _PlannerViewState extends State<PlannerView> {
                             opacity: 0.75,
                             child: Text(_wd[parseISO(d).weekday - 1], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                           ),
-                          Text('${int.parse(d.substring(8))}', style: T.d(17, color: d == sel ? Colors.white : T.ink)),
+                          Text('${int.parse(d.substring(8))}', style: T.d(17, color: d == sel ? T.onPrimary : T.ink)),
                           Opacity(
                             opacity: 0.75,
                             child: (s.weather?.dayOf(d)?.rain ?? 0) > 0.5
                                 ? Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(Icons.umbrella_outlined, size: 11, color: d == sel ? Colors.white : T.ink),
+                                      Icon(Icons.umbrella_outlined, size: 11, color: d == sel ? T.onPrimary : T.ink),
                                       Text('${temp(d).round()}°', style: const TextStyle(fontSize: 12)),
                                     ],
                                   )
@@ -958,7 +955,7 @@ class _PlannerViewState extends State<PlannerView> {
                             height: 5,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: (s.plans.containsKey(d) || s.wearOn(d) != null) ? (d == sel ? Colors.white : T.accent) : Colors.transparent,
+                              color: (s.plans.containsKey(d) || s.wearOn(d) != null) ? (d == sel ? T.onPrimary : T.accent) : Colors.transparent,
                             ),
                           ),
                         ],
@@ -984,7 +981,7 @@ class _PlannerViewState extends State<PlannerView> {
       decoration: BoxDecoration(
         color: ps.isNotEmpty ? T.card : Colors.transparent,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: d == sel ? T.accent : (ps.isNotEmpty ? T.card : const Color(0xFFCFCFD6)), width: d == sel ? 2 : 1.5),
+        border: Border.all(color: d == sel ? T.accent : (ps.isNotEmpty ? T.card : T.borderStrong), width: d == sel ? 2 : 1.5),
       ),
       child: Row(
         children: [
@@ -1004,7 +1001,7 @@ class _PlannerViewState extends State<PlannerView> {
                       for (final p in ps.where((p) => p.category != Category.shoes && p.category != Category.accessory).take(2)) PieceArt(piece: p, size: 30),
                     ],
                   )
-                : const Icon(I.plus, color: T.muted),
+                : Icon(I.plus, color: T.muted),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1049,7 +1046,7 @@ class _PlannerViewState extends State<PlannerView> {
                 ],
               ),
               const SizedBox(height: 14),
-              if (options.isEmpty) const Text('Add more clothes to get picks.', style: T.smallMuted),
+              if (options.isEmpty) Text('Add more clothes to get picks.', style: T.smallMuted),
               for (final o in options.take(4)) ...[
                 FCard(
                   border: Border.all(color: T.line),
@@ -1165,7 +1162,7 @@ class _SavedViewState extends State<SavedView> {
                             Pressable(
                               onTap: () => context.go('/why?ids=${o.itemIds.join(',')}'),
                               onLongPress: () => _manage(context, s, o),
-                              child: Collage(pieces: ps, height: 176, bg: ps.isNotEmpty ? tint(ps.first.colour.hex) : const Color(0xFFE8E8EC)),
+                              child: Collage(pieces: ps, height: 176, bg: ps.isNotEmpty ? tint(ps.first.colour.hex) : T.fill),
                             ),
                             Positioned(
                               right: 8,
@@ -1288,14 +1285,14 @@ class _BuilderScreenState extends State<BuilderScreen> {
         ),
         Stack(
           children: [
-            Collage(pieces: chosen, height: 300, bg: const Color(0xFFE8E8EC)),
+            Collage(pieces: chosen, height: 300, bg: T.fill),
             Positioned(
               left: 12,
               right: 12,
               bottom: 12,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                decoration: BoxDecoration(color: T.card, borderRadius: BorderRadius.circular(14)),
                 child: Row(
                   children: [
                     if (top != null) ...[
@@ -1322,7 +1319,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              if (by(slot).isEmpty) const Center(child: Text('Nothing in this category yet.', style: T.smallMuted)),
+              if (by(slot).isEmpty) Center(child: Text('Nothing in this category yet.', style: T.smallMuted)),
               if (slot != 'top' && slot != 'bottom' && pick[slot] != null)
                 Padding(
                   padding: const EdgeInsets.only(right: 10),

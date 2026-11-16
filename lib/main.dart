@@ -40,7 +40,29 @@ class _FittedAppState extends State<FittedApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     // the phone may have closed the app while the store was open: ask on the next start too
     widget.store.addListener(_firstLoad);
+    widget.store.addListener(_themeCheck);
   }
+
+  /// Light, dark or the phone's choice (Settings → Appearance).
+  void _themeCheck() {
+    final mode = widget.store.setting<String>('appearance', 'light');
+    final want = mode == 'dark' || (mode == 'system' && WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark);
+    if (want == T.dark) return;
+    T.dark = want;
+    SystemChrome.setSystemUIOverlayStyle(want ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark);
+    if (!mounted) return;
+    setState(() {});
+    // the colour tokens are plain values, so every widget is rebuilt (state and place are kept)
+    void again(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(again);
+    }
+
+    (context as Element).visitChildren(again);
+  }
+
+  @override
+  void didChangePlatformBrightness() => _themeCheck();
 
   void _firstLoad() {
     if (!widget.store.loaded) return;
@@ -65,6 +87,7 @@ class _FittedAppState extends State<FittedApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.store.removeListener(_firstLoad);
+    widget.store.removeListener(_themeCheck);
     super.dispose();
   }
 
@@ -189,9 +212,9 @@ class _TabBar extends StatelessWidget {
     final seen = store.setting<List<String>>('notifSeen', []);
     final unread = notificationsFor(store).where((n) => !seen.contains(n.id)).length;
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xF5FFFFFF),
-        border: Border(top: BorderSide(color: Color(0xFFE6E6EB))),
+      decoration: BoxDecoration(
+        color: T.tabBar,
+        border: Border(top: BorderSide(color: T.divider)),
       ),
       padding: EdgeInsets.only(top: 10, bottom: 12 + MediaQuery.of(context).padding.bottom),
       child: Row(
@@ -226,7 +249,7 @@ class _TabBar extends StatelessWidget {
                                   decoration: BoxDecoration(
                                     color: T.heart,
                                     shape: BoxShape.circle,
-                                    border: Border.all(color: Colors.white, width: 1.5),
+                                    border: Border.all(color: T.card, width: 1.5),
                                   ),
                                 ),
                               ),
@@ -274,11 +297,11 @@ class _ScreenError extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.sentiment_dissatisfied_outlined, size: 40, color: T.muted),
+            Icon(Icons.sentiment_dissatisfied_outlined, size: 40, color: T.muted),
             const SizedBox(height: 12),
-            const Text('Something went wrong on this screen', textAlign: TextAlign.center, style: T.h3),
+            Text('Something went wrong on this screen', textAlign: TextAlign.center, style: T.h3),
             const SizedBox(height: 6),
-            const Text('Your closet is safe. Go back and try again.', textAlign: TextAlign.center, style: T.smallMuted),
+            Text('Your closet is safe. Go back and try again.', textAlign: TextAlign.center, style: T.smallMuted),
             const SizedBox(height: 16),
             Btn('Go back', onTap: () => navigatorKey.currentState?.maybePop()),
           ],

@@ -56,7 +56,7 @@ class ItemTile extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: selected! ? T.accent : Colors.white,
                         shape: BoxShape.circle,
-                        border: selected! ? null : Border.all(color: const Color(0xFFB8B8C2), width: 1.5),
+                        border: selected! ? null : Border.all(color: T.borderStrong, width: 1.5),
                       ),
                       child: selected! ? const Icon(I.check, size: 16, color: Colors.white) : null,
                     ),
@@ -93,7 +93,7 @@ void showAddSheet(BuildContext context) => showFSheet(
   (c) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Text('Add clothes', style: T.h2),
+      Text('Add clothes', style: T.h2),
       const SizedBox(height: 12),
       ListRow(
         icon: I.photo,
@@ -219,7 +219,7 @@ class _ClosetTabState extends State<ClosetTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('${_greeting()}${name.isNotEmpty ? ', $name' : ''}', style: T.smallMuted.copyWith(fontWeight: FontWeight.w500)),
-                    const Text('My closet', style: T.h1),
+                    Text('My closet', style: T.h1),
                   ],
                 ),
               ),
@@ -245,7 +245,7 @@ class _ClosetTabState extends State<ClosetTab> {
               padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
               child: Row(
                 children: [
-                  const Icon(Icons.auto_awesome_outlined, color: T.warnInk, size: 20),
+                  Icon(Icons.auto_awesome_outlined, color: T.warnInk, size: 20),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -253,9 +253,9 @@ class _ClosetTabState extends State<ClosetTab> {
                       children: [
                         Text(
                           items.any((i) => i.image != null) ? 'Sample clothes are still here' : 'These are sample clothes',
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: T.warnInk),
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: T.warnInk),
                         ),
-                        const Text('Add your own, then clear these out', style: TextStyle(fontSize: 12, color: T.warnInk)),
+                        Text('Add your own, then clear these out', style: TextStyle(fontSize: 12, color: T.warnInk)),
                       ],
                     ),
                   ),
@@ -275,7 +275,7 @@ class _ClosetTabState extends State<ClosetTab> {
               ),
             ),
           FCard(
-            color: T.ink,
+            color: T.inverse,
             padding: const EdgeInsets.all(16),
             onTap: () => context.go('/import'),
             child: Row(
@@ -398,10 +398,10 @@ class _SearchScreenState extends State<SearchScreen> {
                 onChanged: (v) => setState(() => q = v),
                 decoration: InputDecoration(
                   hintText: 'Try “navy” or “jeans”',
-                  prefixIcon: const Icon(I.search, color: T.muted),
+                  prefixIcon: Icon(I.search, color: T.muted),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
-                    borderSide: const BorderSide(color: T.accent, width: 1.5),
+                    borderSide: BorderSide(color: T.accent, width: 1.5),
                   ),
                 ),
               ),
@@ -442,10 +442,8 @@ class _SearchScreenState extends State<SearchScreen> {
                             decoration: BoxDecoration(
                               color: hexColor(p.hex),
                               shape: BoxShape.circle,
-                              border: Border.all(color: Colors.white, width: 2),
-                              boxShadow: [
-                                BoxShadow(color: cols.contains(p.name) ? T.accent : const Color(0xFFCFCFD6), spreadRadius: cols.contains(p.name) ? 2.5 : 1),
-                              ],
+                              border: Border.all(color: T.card, width: 2),
+                              boxShadow: [BoxShadow(color: cols.contains(p.name) ? T.accent : T.borderStrong, spreadRadius: cols.contains(p.name) ? 2.5 : 1)],
                             ),
                           ),
                         ),
@@ -456,7 +454,7 @@ class _SearchScreenState extends State<SearchScreen> {
               const SizedBox(height: 14),
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

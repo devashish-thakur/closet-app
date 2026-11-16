@@ -27,7 +27,7 @@ class Welcome extends StatelessWidget {
     final topH = math.min(470.0, h * 0.46);
     final k = topH / 470;
     return Scaffold(
-      backgroundColor: T.ink,
+      backgroundColor: T.inverse,
       body: Column(
         children: [
           SizedBox(
@@ -60,7 +60,7 @@ class Welcome extends StatelessWidget {
           Expanded(
             child: Container(
               width: double.infinity,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: T.card,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
               ),
@@ -73,9 +73,9 @@ class Welcome extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text('Your whole closet, from photos you already have', style: T.h1),
+                          Text('Your whole closet, from photos you already have', style: T.h1),
                           const SizedBox(height: 14),
-                          const Text(
+                          Text(
                             'Pick a few outfit photos. Every piece is cut out on your phone — private, and free.',
                             style: TextStyle(fontSize: 15, color: T.muted, height: 1.5),
                           ),
@@ -218,7 +218,7 @@ class _SetupState extends State<Setup> {
             Btn('Skip', kind: BtnKind.link, color: T.muted, onTap: _finish),
           ],
         ),
-        const Column(
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(

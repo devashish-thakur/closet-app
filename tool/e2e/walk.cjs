@@ -28,6 +28,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await back();
   await tap('Explore with sample clothes');
   await sleep(1500);
+  if (process.env.DARK) { // walk the dark theme: Profile → Settings → Appearance: Dark
+    await tap('Profile'); await tap('Settings'); await p.getByText('Dark', { exact: true }).first().click(); await sleep(800);
+    await back(); await tap('Closet');
+  }
   await shot('closet');
   await tap('Search closet'); await shot('search'); await back();
   await p.getByRole('button').filter({ hasText: /Oxford|tee|Tee|shirt/ }).first().click().catch(() => {});
