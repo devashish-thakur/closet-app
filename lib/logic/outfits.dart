@@ -430,17 +430,24 @@ List<ScoredOutfit> generate(List<Piece> pieces, OutfitContext ctx, [int limit = 
     out.add((set, quickScore(set, ctx)));
   }
   out.sort((a, b) => b.$2.compareTo(a.$2));
-  // diversity: do not show the same top three times in a row; only the picks get their reasons
-  final picked = <ScoredOutfit>[];
+  // diversity: at most two outfits per top or bottom come first; the rest follow, best first
+  // (deferred, never dropped). Only the picks get their reasons.
+  final first = <List<Piece>>[], later = <List<Piece>>[];
   final used = <String, int>{};
   for (final (set, _) in out) {
-    final k = set.first.key;
-    if ((used[k] ?? 0) >= 2 && picked.length < limit / 2) continue;
-    used[k] = (used[k] ?? 0) + 1;
-    picked.add(scoreOutfit(set, ctx));
-    if (picked.length >= limit) break;
+    final keys = set.where((p) => p.category != Category.shoes && p.category != Category.accessory && p.category != Category.outer).map((p) => p.key);
+    if (keys.any((k) => (used[k] ?? 0) >= 2)) {
+      later.add(set);
+      continue;
+    }
+    for (final k in keys) {
+      used[k] = (used[k] ?? 0) + 1;
+    }
+    first.add(set);
   }
-  return picked;
+  return [
+    for (final set in [...first, ...later].take(limit)) scoreOutfit(set, ctx),
+  ];
 }
 
 List<Category> _partners(Category c) => switch (c) {

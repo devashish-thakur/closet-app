@@ -229,16 +229,19 @@ class ItemDetail extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Expanded(child: _Stat('$worn', worn == 1 ? 'time worn' : 'times worn')),
-                      const SizedBox(width: 10),
-                      Expanded(child: _Stat(l == null ? '—' : (l == 0 ? 'Today' : plural(l, 'day')), 'since last wear')),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _Stat(item.price != null ? money(item.price! / (worn < 1 ? 1 : worn)) : '—', item.price != null ? 'per wear' : 'add price'),
-                      ),
-                    ],
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: _Stat('$worn', worn == 1 ? 'time worn' : 'times worn')),
+                        const SizedBox(width: 10),
+                        Expanded(child: _Stat(l == null ? '—' : (l == 0 ? 'Today' : plural(l, 'day')), 'since last wear')),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _Stat(item.price != null ? money(item.price! / (worn < 1 ? 1 : worn)) : '—', item.price != null ? 'per wear' : 'add price'),
+                        ),
+                      ],
+                    ),
                   ),
                   if (history.isNotEmpty) ...[
                     const SizedBox(height: 14),

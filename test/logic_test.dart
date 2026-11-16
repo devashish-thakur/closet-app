@@ -307,6 +307,23 @@ void main() {
     }
   });
 
+  test('small closets: every combination is offered, varied ones first', () {
+    final pieces = [
+      for (final c in ['White', 'Navy', 'Black', 'Camel']) itemPiece(item('t$c', Category.top, c)),
+      for (final c in ['Denim', 'Beige', 'Charcoal', 'Olive']) itemPiece(item('b$c', Category.bottom, c)),
+    ];
+    final out = generate(pieces, ctx);
+    expect(out.length, 16);
+    for (final b in ['bDenim', 'bBeige', 'bCharcoal', 'bOlive']) {
+      expect(out.where((o) => o.pieces.any((p) => p.key == b)), isNotEmpty, reason: b);
+    }
+    // the first eight never repeat a top or bottom more than twice
+    final head = out.take(8).expand((o) => o.pieces.map((p) => p.key)).toList();
+    for (final k in head.toSet()) {
+      expect(head.where((x) => x == k).length, lessThanOrEqualTo(2));
+    }
+  });
+
   test('dates', () {
     expect(addDays('2026-02-28', 1), '2026-03-01');
     expect(daysBetween('2026-11-10', '2026-11-16'), 6);
