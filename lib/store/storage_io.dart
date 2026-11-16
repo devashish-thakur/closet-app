@@ -126,4 +126,14 @@ class IoStorage implements Storage {
     }
     return n;
   }
+
+  @override
+  Future<List<String>> blobKeys() async {
+    final out = <String>[];
+    await for (final f in Directory('${(await _dir()).path}/blobs').list()) {
+      final name = f.uri.pathSegments.last;
+      if (f is File && !name.endsWith('.tmp')) out.add(name);
+    }
+    return out;
+  }
 }

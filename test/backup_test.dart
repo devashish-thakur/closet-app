@@ -109,4 +109,24 @@ void main() {
     expect(s.items, isEmpty);
     expect(mem.broken, '{"items": [broken');
   });
+
+  test('orphaned images are removed on start, never after a failed load', () async {
+    final mem = MemStorage();
+    final s = AppStore(storage: mem);
+    await s.load();
+    final keep = await s.putBlob(Uint8List.fromList([1]), 'png');
+    await s.putBlob(Uint8List.fromList([2]), 'png'); // orphan
+    s.putItems([item('x', Category.top, 'Navy')..image = keep]);
+    await s.flush();
+    final s2 = AppStore(storage: mem);
+    await s2.load();
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(mem.blobs.keys, [keep]);
+    // a broken closet file: nothing is deleted
+    mem.db = '{broken';
+    final s3 = AppStore(storage: mem);
+    await s3.load();
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(mem.blobs.keys, [keep]);
+  });
 }

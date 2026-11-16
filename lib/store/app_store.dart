@@ -59,9 +59,13 @@ class AppStore extends ChangeNotifier {
 
   // ------------------------------------------------------------ load / save
   Future<void> load() async {
+    var readOk = false; // a closet file was read without errors
     try {
       final s = await storage.readDb();
-      if (s != null) _fromJson(jsonDecode(s) as Map<String, dynamic>);
+      if (s != null) {
+        _fromJson(jsonDecode(s) as Map<String, dynamic>);
+        readOk = true;
+      }
     } catch (e) {
       // keep the unreadable file aside so the empty closet saved later cannot destroy it
       debugPrint('Could not read the closet: $e');
@@ -71,6 +75,7 @@ class AppStore extends ChangeNotifier {
     }
     loaded = true;
     _changed(save: false);
+    if (readOk) unawaited(_cleanOrphans());
     unawaited(loadCatalog());
     unawaited(refreshWeather());
   }
@@ -120,6 +125,26 @@ class AppStore extends ChangeNotifier {
     if (!loaded) return Future.value();
     final json = jsonEncode(toJson());
     return _writes = _writes.then((_) => storage.writeDb(json)).catchError((Object e) => debugPrint('Could not save the closet: $e'));
+  }
+
+  /// Images no item or pending import refers to (left behind when the app was closed while an
+  /// Undo was still on offer). Only runs after a successful load.
+  Future<void> _cleanOrphans() async {
+    try {
+      // list first: anything saved after this moment is never touched
+      final stored = await storage.blobKeys();
+      final used = <String>{
+        for (final it in items) ...[?it.image, ?it.srcCrop],
+        for (final m in (settings['pendingImports'] as List?) ?? const []) ...[
+          if (m is Map) ...[?m['png'] as String?, ?m['src'] as String?],
+        ],
+      };
+      for (final k in stored) {
+        if (!used.contains(k)) await storage.deleteBlob(k);
+      }
+    } catch (e) {
+      debugPrint('Image clean-up skipped: $e');
+    }
   }
 
   // ------------------------------------------------------------ settings

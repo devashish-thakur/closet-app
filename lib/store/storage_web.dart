@@ -32,5 +32,7 @@ class _MemoryStorage implements Storage {
   @override
   Future<String?> importZip(String path) async => null;
   @override
+  Future<List<String>> blobKeys() async => _blobs.keys.toList();
+  @override
   Future<int> usage() async => _blobs.values.fold<int>(0, (a, b) => a + b.length);
 }

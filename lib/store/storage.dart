@@ -25,6 +25,9 @@ abstract class Storage {
   /// Bytes used by the closet's images on this device.
   Future<int> usage();
 
+  /// Keys of all stored images.
+  Future<List<String>> blobKeys();
+
   /// Restores the images from a backup .zip and returns its closet.json, or null if it is not one.
   Future<String?> importZip(String path);
 }
