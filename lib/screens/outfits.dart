@@ -1066,9 +1066,17 @@ class _BuilderScreenState extends State<BuilderScreen> {
   Widget build(BuildContext context) {
     final s = context.store;
     final pieces = s.pieces;
-    List<Piece> by(String sl) =>
-        pieces.where((p) => sl == 'top' ? (p.category == Category.top || p.category == Category.dress) : p.category.name == sl).toList();
     final chosen = pick.values.whereType<String>().map((k) => pieces.where((p) => p.key == k).firstOrNull).whereType<Piece>().toList();
+    final anchor = chosen.where((p) => p.category == Category.top || p.category == Category.dress).firstOrNull;
+    // with a top picked, everything else is ordered by how well it goes with it
+    double fit(Piece p) => anchor == null ? 0 : relateScore(p.colour, anchor.colour);
+    List<Piece> by(String sl) {
+      final list = pieces.where((p) => sl == 'top' ? (p.category == Category.top || p.category == Category.dress) : p.category.name == sl).toList();
+      if (anchor != null && sl != 'top') list.sort((a, b) => fit(b).compareTo(fit(a)));
+      return list;
+    }
+
+    final bestKey = anchor != null && slot != 'top' && by(slot).isNotEmpty && fit(by(slot).first) >= 0.85 ? by(slot).first.key : null;
     final top = chosen.where((p) => p.category == Category.top || p.category == Category.dress).firstOrNull;
     final bottom = chosen.where((p) => p.category == Category.bottom).firstOrNull;
     final why = top != null && bottom != null ? relate(top.colour, bottom.colour).text : (top != null ? 'Now pick a bottom' : 'Pick a top to start');
@@ -1169,6 +1177,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
                         if (slot == 'top' && p.category == Category.dress) pick['bottom'] = null;
                       }),
                       overlays: [
+                        if (p.key == bestKey) const Positioned(left: 6, top: 6, child: Pill('Best match', tone: Tone.accent)),
                         Positioned(
                           left: 8,
                           right: 8,
