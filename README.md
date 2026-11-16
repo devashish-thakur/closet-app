@@ -126,6 +126,15 @@ Buy opens the store in the browser with the affiliate link. When the user comes 
 
 Everything lives in the app's private folder (`closet.json` plus one file per image). **Settings → Back up my closet** shares one `.zip` (the closet plus every image, streamed from disk so large closets do not run out of memory) that **Restore from a backup** reads on another phone. Restore also accepts JSON backups from the web version of Fitted. **Delete my closet and data** wipes it. Network use: the product feed (if a custom one is set), the weather forecast and the city search. Location is only used, coarsely, for the weather.
 
+## Known limitations
+
+- **Not yet run on a physical phone.** Everything was verified with unit, widget and flow tests and in the web build (including the real cutout engine through ONNX Runtime Web). The Android/iOS builds come from the CI workflow; check speed, memory and the camera on a real device before release.
+- **No push notifications.** Price drops, weather and "rediscover" notes appear in the in-app Notifications (with a dot on the Profile tab). Real push needs background fetch (e.g. `workmanager`) plus `flutter_local_notifications`.
+- **Cutouts:** an open jacket over a top comes out as one piece; a white hem on a white backdrop can lose small bits; two people touching in the same dark colour merge. Shirts vs. tees are not told apart (bottoms are: trousers, shorts, skirt).
+- **App size:** the two models add about 130 MB. To ship a smaller store download, host them and download on first use (the engine loads models through `createSessionFromAsset`; switch to `createSession(path)` after downloading).
+- **Light theme only.** Colours are design tokens in `lib/ui/theme.dart`; a dark theme would mean making those tokens theme-aware.
+- **Sample shop data.** `assets/catalog.json` uses fictional stores and example.com links. Model licences are listed in Settings → Open-source licences; confirm them for commercial use.
+
 ## Project map
 
 ```
