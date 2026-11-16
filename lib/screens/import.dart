@@ -80,8 +80,11 @@ class CutoutQueue extends ChangeNotifier {
 
   void add(List<Uint8List> photos) {
     jobs.addAll(photos.map(PhotoJob.new));
-    _notify();
-    _pump();
+    // may be called while a screen is being built: tell listeners right after
+    scheduleMicrotask(() {
+      _notify();
+      _pump();
+    });
   }
 
   void _notify() {
@@ -125,6 +128,14 @@ class CutoutQueue extends ChangeNotifier {
       _notify();
     }
     _running = false;
+  }
+
+  /// Forget finished photos and their pieces (after saving, or to start over).
+  void clear() {
+    jobs.removeWhere((j) => j.status == 'done' || j.status == 'error');
+    if (!busy) jobs.clear();
+    found.clear();
+    _notify();
   }
 
   Future<int> save(AppStore store, String source) async {
@@ -340,13 +351,20 @@ class ImportPhotos extends StatefulWidget {
   State<ImportPhotos> createState() => _ImportPhotosState();
 }
 
+/// The photo import queue lives outside the screen, so cutting out carries on while people
+/// browse the app; the Closet shows its progress.
+final importQueue = CutoutQueue();
+
 class _ImportPhotosState extends State<ImportPhotos> {
-  final q = CutoutQueue();
+  CutoutQueue get q => importQueue;
+  void _changed() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void initState() {
     super.initState();
-    q.addListener(() => setState(() {}));
+    q.addListener(_changed);
     if (widget.initial.isNotEmpty) q.add(widget.initial);
     _warm();
     if (widget.autoPick) WidgetsBinding.instance.addPostFrameCallback((_) => _add());
@@ -354,7 +372,7 @@ class _ImportPhotosState extends State<ImportPhotos> {
 
   @override
   void dispose() {
-    q.dispose();
+    q.removeListener(_changed);
     super.dispose();
   }
 
@@ -383,6 +401,7 @@ class _ImportPhotosState extends State<ImportPhotos> {
                             final store = context.storeRead;
                             final first = store.items.where((i) => i.image != null).isEmpty;
                             final k = await q.save(store, 'photo');
+                            q.clear();
                             if (!context.mounted) return;
                             if (first) {
                               Navigator.of(context).pushReplacement(
@@ -1040,4 +1059,49 @@ String cutoutErrorMessage(Object e, {required bool modelsReady}) {
   }
   final msg = raw.replaceFirst(RegExp(r'^\w*(Exception|Error)\(?'), '');
   return 'Could not cut out this photo. ${msg.length > 120 ? '${msg.substring(0, 120)}…' : msg}';
+}
+
+/// On the Closet: photos still being cut out, or pieces waiting to be reviewed.
+class ImportBanner extends StatelessWidget {
+  const ImportBanner({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: importQueue,
+      builder: (context, _) {
+        final q = importQueue;
+        final w = q.working;
+        final waiting = q.jobs.where((j) => j.status == 'waiting').length;
+        if (w == null && q.found.isEmpty) return const SizedBox.shrink();
+        final text = w != null
+            ? 'Cutting out ${plural(waiting + 1, 'photo')}… ${(w.fraction * 100).round()}%'
+            : '${plural(q.found.length, 'piece')} ready to review';
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: FCard(
+            color: T.accentSoft,
+            radius: 18,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            onTap: () => context.go('/import'),
+            child: Row(
+              children: [
+                if (w != null)
+                  const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
+                else
+                  const Icon(I.check, color: T.accentInk),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: T.accentInk),
+                  ),
+                ),
+                const Icon(I.chevron, color: T.accentText),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 }

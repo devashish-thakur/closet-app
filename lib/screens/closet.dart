@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/colors.dart';
 import '../models.dart';
 import '../nav.dart';
+import 'import.dart' show ImportBanner, importQueue;
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 
@@ -176,142 +177,146 @@ class _ClosetTabState extends State<ClosetTab> {
     final name = s.name;
     final selecting = sel != null;
     final allWashed = selecting && sel!.every((id) => s.item(id)?.inWash ?? false);
-    return Screen(
-      bottom: !selecting
-          ? null
-          : ActionBar(
-              children: [
-                IconBtn(I.close, label: 'Cancel selection', onTap: () => setState(() => sel = null)),
-                Expanded(
-                  flex: 2,
-                  child: Text('${sel!.length} selected', style: T.b15, maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
-                Flexible(
-                  flex: 3,
-                  child: Btn(allWashed ? 'Back from wash' : 'In the wash', small: true, kind: BtnKind.ghost, onTap: () => _bulkWash(!allWashed)),
-                ),
-                Flexible(
-                  flex: 2,
-                  child: Btn('Delete', small: true, kind: BtnKind.danger, onTap: _bulkDelete),
-                ),
-              ],
-            ),
-      fab: selecting
-          ? null
-          : FloatingActionButton(
-              heroTag: null,
-              onPressed: () => showAddSheet(context),
-              backgroundColor: T.accent,
-              foregroundColor: Colors.white,
-              shape: const CircleBorder(),
-              tooltip: 'Add clothes',
-              child: const Icon(I.plus, size: 28),
-            ),
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 100),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return ListenableBuilder(
+      listenable: importQueue,
+      builder: (context, _) => Screen(
+        bottom: !selecting
+            ? null
+            : ActionBar(
                 children: [
-                  Text('${_greeting()}${name.isNotEmpty ? ', $name' : ''}', style: T.smallMuted.copyWith(fontWeight: FontWeight.w500)),
-                  const Text('My closet', style: T.h1),
+                  IconBtn(I.close, label: 'Cancel selection', onTap: () => setState(() => sel = null)),
+                  Expanded(
+                    flex: 2,
+                    child: Text('${sel!.length} selected', style: T.b15, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                  Flexible(
+                    flex: 3,
+                    child: Btn(allWashed ? 'Back from wash' : 'In the wash', small: true, kind: BtnKind.ghost, onTap: () => _bulkWash(!allWashed)),
+                  ),
+                  Flexible(
+                    flex: 2,
+                    child: Btn('Delete', small: true, kind: BtnKind.danger, onTap: _bulkDelete),
+                  ),
                 ],
               ),
-            ),
-            IconBtn(I.search, label: 'Search closet', onTap: () => context.go('/search')),
-            const SizedBox(width: 8),
-            IconBtn(
-              I.user,
-              label: 'Profile',
-              bg: T.accent,
-              onTap: () => shellTab.value = 3,
-              child: Text(
-                (name.isEmpty ? 'Me' : name).substring(0, 1).toUpperCase(),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16),
+        fab: selecting
+            ? null
+            : FloatingActionButton(
+                heroTag: null,
+                onPressed: () => showAddSheet(context),
+                backgroundColor: T.accent,
+                foregroundColor: Colors.white,
+                shape: const CircleBorder(),
+                tooltip: 'Add clothes',
+                child: const Icon(I.plus, size: 28),
               ),
-            ),
-          ],
-        ),
-        FCard(
-          color: T.ink,
-          padding: const EdgeInsets.all(16),
-          onTap: () => context.go('/import'),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(color: T.accent, borderRadius: BorderRadius.circular(16)),
-                child: const Icon(I.photo, color: Colors.white, size: 26),
-              ),
-              const SizedBox(width: 14),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Add from your photos',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
-                    ),
-                    SizedBox(height: 3),
-                    Text('Pick outfit pics — every piece is cut out for you', style: TextStyle(fontSize: 13, color: Color(0xFFC9C9D1), height: 1.35)),
-                  ],
-                ),
-              ),
-              const Icon(I.chevron, color: Colors.white),
-            ],
-          ),
-        ),
-        if (items.isNotEmpty)
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 100),
+        children: [
           Row(
             children: [
               Expanded(
-                child: HScroll(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    FChip('All', count: '${items.length}', on: cat == null, onTap: () => setState(() => cat = null)),
-                    for (final c in cats)
-                      FChip(c.plural, count: '${items.where((i) => i.category == c.id).length}', on: cat == c.id, onTap: () => setState(() => cat = c.id)),
+                    Text('${_greeting()}${name.isNotEmpty ? ', $name' : ''}', style: T.smallMuted.copyWith(fontWeight: FontWeight.w500)),
+                    const Text('My closet', style: T.h1),
                   ],
                 ),
               ),
+              IconBtn(I.search, label: 'Search closet', onTap: () => context.go('/search')),
               const SizedBox(width: 8),
-              PopupMenuButton<String>(
-                tooltip: 'Sort',
-                color: T.card,
-                initialValue: sort,
-                onSelected: (v) => setState(() => sort = v),
-                itemBuilder: (_) => [for (final x in _sorts) CheckedPopupMenuItem(value: x, checked: x == sort, child: Text(x))],
-                child: const IgnorePointer(child: IconBtn(Icons.swap_vert_rounded, label: 'Sort', size: 38)),
+              IconBtn(
+                I.user,
+                label: 'Profile',
+                bg: T.accent,
+                onTap: () => shellTab.value = 3,
+                child: Text(
+                  (name.isEmpty ? 'Me' : name).substring(0, 1).toUpperCase(),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16),
+                ),
               ),
             ],
           ),
-        if (items.isEmpty)
-          EmptyState(
-            icon: I.hanger,
-            title: 'Your closet is empty',
-            text: 'Add a few outfit photos and every piece will show up here.',
-            action: Btn('Choose photos', onTap: () => context.go('/import')),
-          )
-        else
-          ...grid2Rows(rowGap: 0, [
-            for (final (k, it) in shown.indexed)
-              FadeIn(
-                key: ValueKey('${it.id}-$cat-$sort'),
-                index: k,
-                child: ItemTile(
-                  item: it,
-                  selected: selecting ? sel!.contains(it.id) : null,
-                  onSelect: () => _toggle(it.id),
-                  meta: wornText(counts[it.id] ?? 0, last[it.id]),
-                  tag: it.arriving
-                      ? ('Arriving', Tone.accent)
-                      : (it.inWash ? ('In the wash', Tone.grey) : ((last[it.id] ?? 0) >= 60 ? ('Rediscover', Tone.warn) : null)),
+          if (importQueue.working != null || importQueue.found.isNotEmpty) const ImportBanner(),
+          FCard(
+            color: T.ink,
+            padding: const EdgeInsets.all(16),
+            onTap: () => context.go('/import'),
+            child: Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(color: T.accent, borderRadius: BorderRadius.circular(16)),
+                  child: const Icon(I.photo, color: Colors.white, size: 26),
                 ),
-              ),
-          ]),
-      ],
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Add from your photos',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
+                      ),
+                      SizedBox(height: 3),
+                      Text('Pick outfit pics — every piece is cut out for you', style: TextStyle(fontSize: 13, color: Color(0xFFC9C9D1), height: 1.35)),
+                    ],
+                  ),
+                ),
+                const Icon(I.chevron, color: Colors.white),
+              ],
+            ),
+          ),
+          if (items.isNotEmpty)
+            Row(
+              children: [
+                Expanded(
+                  child: HScroll(
+                    children: [
+                      FChip('All', count: '${items.length}', on: cat == null, onTap: () => setState(() => cat = null)),
+                      for (final c in cats)
+                        FChip(c.plural, count: '${items.where((i) => i.category == c.id).length}', on: cat == c.id, onTap: () => setState(() => cat = c.id)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                PopupMenuButton<String>(
+                  tooltip: 'Sort',
+                  color: T.card,
+                  initialValue: sort,
+                  onSelected: (v) => setState(() => sort = v),
+                  itemBuilder: (_) => [for (final x in _sorts) CheckedPopupMenuItem(value: x, checked: x == sort, child: Text(x))],
+                  child: const IgnorePointer(child: IconBtn(Icons.swap_vert_rounded, label: 'Sort', size: 38)),
+                ),
+              ],
+            ),
+          if (items.isEmpty)
+            EmptyState(
+              icon: I.hanger,
+              title: 'Your closet is empty',
+              text: 'Add a few outfit photos and every piece will show up here.',
+              action: Btn('Choose photos', onTap: () => context.go('/import')),
+            )
+          else
+            ...grid2Rows(rowGap: 0, [
+              for (final (k, it) in shown.indexed)
+                FadeIn(
+                  key: ValueKey('${it.id}-$cat-$sort'),
+                  index: k,
+                  child: ItemTile(
+                    item: it,
+                    selected: selecting ? sel!.contains(it.id) : null,
+                    onSelect: () => _toggle(it.id),
+                    meta: wornText(counts[it.id] ?? 0, last[it.id]),
+                    tag: it.arriving
+                        ? ('Arriving', Tone.accent)
+                        : (it.inWash ? ('In the wash', Tone.grey) : ((last[it.id] ?? 0) >= 60 ? ('Rediscover', Tone.warn) : null)),
+                  ),
+                ),
+            ]),
+        ],
+      ),
     );
   }
 }

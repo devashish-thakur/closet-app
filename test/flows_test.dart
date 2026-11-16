@@ -55,6 +55,7 @@ void main() {
       );
     };
     final s = await _app(t);
+    importQueue.clear();
     final before = s.items.length;
     navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => ImportPhotos(initial: [Uint8List(8)])));
     await settle(t);
@@ -163,6 +164,34 @@ void main() {
     final o = s.outfits.firstWhere((x) => x.id == 'o1');
     expect(o.name, 'Monday meeting');
     expect(o.collection, 'Weekend');
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('import keeps going after leaving the screen; the closet shows it', (t) async {
+    cutoutProcessor = (bytes, {onProgress}) async {
+      final c = ColourInfo(hex: '#23304f', name: 'Navy', share: 1, lab: hexToLab('#23304f'), neutral: true);
+      return CutoutResult(
+        'worn',
+        true,
+        [
+          CutoutGarment('upper', _png(35, 48, 79), _png(35, 48, 79), 40, 48, [c], []),
+        ],
+        [],
+        _png(1, 2, 3),
+        {},
+      );
+    };
+    final s = await _app(t);
+    importQueue.clear();
+    navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => ImportPhotos(initial: [Uint8List(8)])));
+    await t.pump();
+    navigatorKey.currentState!.pop(); // leave straight away
+    await settle(t);
+    expect(find.text('1 piece ready to review'), findsOneWidget);
+    await t.tap(find.text('1 piece ready to review'));
+    await settle(t);
+    expect(find.text('Found 1 piece'), findsOneWidget);
+    importQueue.clear();
     await t.runAsync(s.flush);
   });
 }
