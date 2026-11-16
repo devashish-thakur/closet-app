@@ -176,8 +176,11 @@ class ProfileTab extends StatelessWidget {
             children: [
               const Row(
                 children: [
-                  Expanded(child: Text('Your colours', style: T.b15)),
-                  Text('by share of your clothes', style: T.tinyMuted),
+                  Text('Your colours', style: T.b15),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text('by share of your clothes', style: T.tinyMuted, textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -283,7 +286,7 @@ class NotificationsScreen extends StatelessWidget {
                 style: TextStyle(fontFamily: T.display, fontSize: 26, fontWeight: FontWeight.w700),
               ),
             ),
-            Btn('Mark all read', kind: BtnKind.link, onTap: () => s.setSetting('notifSeen', {...seen, ...notes.map((n) => n.id)}.toList())),
+            IconBtn(Icons.done_all_rounded, label: 'Mark all read', onTap: () => s.setSetting('notifSeen', {...seen, ...notes.map((n) => n.id)}.toList())),
           ],
         ),
         const SizedBox(height: 8),
@@ -425,9 +428,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             BackBtn(),
             SizedBox(width: 12),
-            Text(
-              'Settings',
-              style: TextStyle(fontFamily: T.display, fontSize: 26, fontWeight: FontWeight.w700),
+            Expanded(
+              child: Text(
+                'Settings',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontFamily: T.display, fontSize: 26, fontWeight: FontWeight.w700),
+              ),
             ),
           ],
         ),

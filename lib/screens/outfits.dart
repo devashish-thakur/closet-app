@@ -145,7 +145,7 @@ class _TodayViewState extends State<TodayView> {
                 ),
                 const SizedBox(height: 14),
                 SizedBox(
-                  height: 246,
+                  height: 214 + MediaQuery.textScalerOf(context).scale(13) * 1.4 * 2 + 4,
                   child: PageView.builder(
                     controller: pager,
                     itemCount: list.length,
@@ -685,7 +685,8 @@ class _PlannerViewState extends State<PlannerView> {
                 child: GestureDetector(
                   onTap: () => setState(() => sel = d),
                   child: Container(
-                    height: 82,
+                    constraints: const BoxConstraints(minHeight: 82),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(color: d == sel ? T.ink : T.card, borderRadius: BorderRadius.circular(16)),
                     child: DefaultTextStyle(
                       style: TextStyle(color: d == sel ? Colors.white : T.ink, fontFamily: T.body),
@@ -857,6 +858,7 @@ class _SavedViewState extends State<SavedView> {
     return Screen(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 100),
       fab: FloatingActionButton.extended(
+        heroTag: null,
         onPressed: () => context.go('/builder'),
         backgroundColor: T.accent,
         foregroundColor: Colors.white,
@@ -1025,10 +1027,9 @@ class _BuilderScreenState extends State<BuilderScreen> {
           controller: name,
           decoration: const InputDecoration(hintText: 'Name (optional)'),
         ),
-        Row(
-          children: [
-            for (final (k, l) in slots) ...[FChip(l, on: slot == k, onTap: () => setState(() => slot = k)), const SizedBox(width: 6)],
-          ],
+        HScroll(
+          gap: 6,
+          children: [for (final (k, l) in slots) FChip(l, on: slot == k, onTap: () => setState(() => slot = k))],
         ),
         SizedBox(
           height: 120,

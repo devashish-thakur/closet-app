@@ -120,6 +120,7 @@ class _ClosetTabState extends State<ClosetTab> {
     final name = s.name;
     return Screen(
       fab: FloatingActionButton(
+        heroTag: null,
         onPressed: () => showAddSheet(context),
         backgroundColor: T.accent,
         foregroundColor: Colors.white,

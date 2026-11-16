@@ -130,6 +130,19 @@ void main() {
     expect(s.wearCounts['x'], 1);
   });
 
+  test('big closets: the best pair is found even late in the list', () {
+    final pieces = <Piece>[
+      for (var k = 0; k < 40; k++) itemPiece(item('t$k', Category.top, 'Red')),
+      for (var k = 0; k < 40; k++) itemPiece(item('b$k', Category.bottom, 'Green')),
+      itemPiece(item('tLast', Category.top, 'White')),
+      itemPiece(item('bLast', Category.bottom, 'Navy')),
+    ];
+    final sw = Stopwatch()..start();
+    final out = generate(pieces, ctx);
+    expect(out.first.pieces.map((p) => p.key), contains('tLast'));
+    expect(sw.elapsedMilliseconds, lessThan(2000));
+  });
+
   test('dates', () {
     expect(addDays('2026-02-28', 1), '2026-03-01');
     expect(daysBetween('2026-11-10', '2026-11-16'), 6);

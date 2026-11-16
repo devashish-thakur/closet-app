@@ -267,17 +267,21 @@ List<ScoredOutfit> generate(List<Piece> pieces, OutfitContext ctx, [int limit = 
   List<Piece> by(Category c) => pieces.where((p) => p.category == c).toList();
   final tops = by(Category.top), bottoms = by(Category.bottom), dresses = by(Category.dress), outers = by(Category.outer), shoes = by(Category.shoes);
   final need = neededWarmth(ctx.temp);
-  final bases = <List<Piece>>[];
+  // every pair is ranked by a quick colour check first, so big closets still get their best
+  // pairs considered (not just the first tops in the list)
+  final pairs = <(List<Piece>, double)>[];
   for (final t in tops) {
     for (final b in bottoms) {
-      bases.add([t, b]);
+      pairs.add(([t, b], relate(t.colour, b.colour).score + 0.1 * ((t.lastWorn ?? 30) + (b.lastWorn ?? 30)).clamp(0, 20) / 20));
     }
   }
-  for (final d in dresses) {
-    bases.add([d]);
-  }
+  pairs.sort((a, b) => b.$2.compareTo(a.$2));
+  final bases = <List<Piece>>[
+    for (final p in pairs.take(600)) p.$1,
+    for (final d in dresses) [d],
+  ];
   final out = <ScoredOutfit>[];
-  for (final combo in bases.take(600)) {
+  for (final combo in bases) {
     var set = List<Piece>.from(combo);
     if (shoes.isNotEmpty) {
       var best = shoes.first;

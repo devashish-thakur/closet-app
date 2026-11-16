@@ -1,0 +1,69 @@
+// Every screen at a large accessibility text size (and a small phone): no layout overflow.
+import 'dart:ui' show Size;
+
+import 'package:fitted/main.dart';
+import 'package:fitted/nav.dart';
+import 'package:fitted/screens/onboarding.dart';
+import 'package:fitted/store/app_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'logic_test.dart' show MemStorage;
+
+void main() {
+  for (final (name, size, scale) in [('small phone, 135% text', const Size(360, 690), 1.35), ('large phone, 100% text', const Size(430, 932), 1.0)]) {
+    testWidgets('all screens: $name', (t) async {
+      t.view.physicalSize = size * 2;
+      t.view.devicePixelRatio = 2;
+      t.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(() {
+        t.view.reset();
+        t.platformDispatcher.clearTextScaleFactorTestValue();
+      });
+      final store = AppStore(storage: MemStorage());
+      await t.runAsync(() async {
+        await store.load();
+        await seedSample(store);
+      });
+      await t.pumpWidget(FittedApp(store: store));
+      await t.pumpAndSettle();
+      expect(find.text('Your whole closet, from photos you already have'), findsOneWidget);
+      store.setSetting('onboarded', true);
+      await t.pumpAndSettle();
+      for (var tab = 0; tab < 4; tab++) {
+        shellTab.value = tab;
+        await t.pumpAndSettle();
+        if (tab == 1) {
+          for (var v = 0; v < 3; v++) {
+            outfitsView.value = v;
+            await t.pumpAndSettle();
+          }
+        }
+      }
+      final it = store.itemsNewestFirst.first;
+      final p = store.catalog!.products.first;
+      final ids = store.pieces.where((x) => x.category.name == 'top').first.key;
+      final look = [ids, store.pieces.firstWhere((x) => x.category.name == 'bottom').key, 'p:${p.id}'].join(',');
+      for (final r in [
+        '/setup?next=back',
+        '/search',
+        '/import',
+        '/item/${it.id}',
+        '/item/${it.id}/edit',
+        '/why?ids=$look',
+        '/builder?with=${it.id}',
+        '/look?ids=$look',
+        '/product/${p.id}',
+        '/leaving/${p.id}/0?size=M',
+        '/wishlist',
+        '/notifications',
+        '/settings',
+      ]) {
+        navigatorKey.currentState!.pushNamed(r);
+        await t.pumpAndSettle();
+        navigatorKey.currentState!.pop();
+        await t.pumpAndSettle();
+      }
+      await t.runAsync(store.flush);
+    });
+  }
+}

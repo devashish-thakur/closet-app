@@ -526,10 +526,13 @@ class _ProductPageState extends State<ProductPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
                                     children: [
                                       Text(o.store, style: T.b14),
-                                      if (k == 0) ...[const SizedBox(width: 6), const Pill('Lowest price', tone: Tone.ok)],
+                                      if (k == 0) const Pill('Lowest price', tone: Tone.ok),
                                     ],
                                   ),
                                   Text(o.delivery, style: T.tinyMuted),
@@ -595,89 +598,98 @@ class Handoff extends StatelessWidget {
     return Scaffold(
       backgroundColor: T.card,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: BackBtn(icon: I.close, label: 'Cancel and go back'),
-              ),
-              const SizedBox(height: 30),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  badge('F', T.accent),
-                  const SizedBox(width: 14),
-                  Row(
+        child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: IntrinsicHeight(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final col in const [Color(0xFFCFCFD6), Color(0xFF8E8E99), T.ink]) ...[
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(color: col, shape: BoxShape.circle),
-                        ),
-                        const SizedBox(width: 10),
-                      ],
-                    ],
-                  ),
-                  badge(o.store[0], T.ink),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Text('Taking you to ${o.store}', textAlign: TextAlign.center, style: T.d(26)),
-              const SizedBox(height: 8),
-              const Text(
-                'You\'ll finish checkout on their site.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: T.muted),
-              ),
-              const SizedBox(height: 22),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: T.bg, borderRadius: BorderRadius.circular(20)),
-                child: Row(
-                  children: [
-                    Tile(
-                      width: 64,
-                      height: 64,
-                      radius: 14,
-                      color: tint(p.colourHex),
-                      child: Silhouette(style: p.style, category: p.category, hex: p.colourHex, size: 48),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: BackBtn(icon: I.close, label: 'Cancel and go back'),
+                      ),
+                      const SizedBox(height: 30),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(p.title, style: T.b15),
-                          Text('Size ${size.isEmpty ? '—' : size}', style: T.smallMuted),
+                          badge('F', T.accent),
+                          const SizedBox(width: 14),
+                          Row(
+                            children: [
+                              for (final col in const [Color(0xFFCFCFD6), Color(0xFF8E8E99), T.ink]) ...[
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: BoxDecoration(color: col, shape: BoxShape.circle),
+                                ),
+                                const SizedBox(width: 10),
+                              ],
+                            ],
+                          ),
+                          badge(o.store[0], T.ink),
                         ],
                       ),
-                    ),
-                    Text(inr(o.price), style: T.d(18)),
-                  ],
+                      const SizedBox(height: 18),
+                      Text('Taking you to ${o.store}', textAlign: TextAlign.center, style: T.d(26)),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'You\'ll finish checkout on their site.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 14, color: T.muted),
+                      ),
+                      const SizedBox(height: 22),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: T.bg, borderRadius: BorderRadius.circular(20)),
+                        child: Row(
+                          children: [
+                            Tile(
+                              width: 64,
+                              height: 64,
+                              radius: 14,
+                              color: tint(p.colourHex),
+                              child: Silhouette(style: p.style, category: p.category, hex: p.colourHex, size: 48),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(p.title, style: T.b15),
+                                  Text('Size ${size.isEmpty ? '—' : size}', style: T.smallMuted),
+                                ],
+                              ),
+                            ),
+                            Text(inr(o.price), style: T.d(18)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      check('Price from the shop feed of ${c.updated.isEmpty ? 'today' : c.updated}'),
+                      check(o.delivery),
+                      if (identical(offers.first, o) && offers.length > 1) check('Lowest of the ${offers.length} stores we checked'),
+                      const Spacer(),
+                      const Banner2('This is an affiliate link: we may earn a commission. You pay the same price.', tone: Tone.accent),
+                      const SizedBox(height: 12),
+                      Btn(
+                        'Continue to ${o.store}',
+                        block: true,
+                        trailing: I.external,
+                        onTap: () async {
+                          final ok = await goToStore(s, c, p, o);
+                          if (!ok && context.mounted) context.toast('Could not open ${o.store}');
+                        },
+                      ),
+                      Btn('Not now', kind: BtnKind.link, color: T.greyPillInk, onTap: () => Navigator.pop(context)),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 18),
-              check('Price from the shop feed of ${c.updated.isEmpty ? 'today' : c.updated}'),
-              check(o.delivery),
-              if (identical(offers.first, o) && offers.length > 1) check('Lowest of the ${offers.length} stores we checked'),
-              const Spacer(),
-              const Banner2('This is an affiliate link: we may earn a commission. You pay the same price.', tone: Tone.accent),
-              const SizedBox(height: 12),
-              Btn(
-                'Continue to ${o.store}',
-                block: true,
-                trailing: I.external,
-                onTap: () async {
-                  final ok = await goToStore(s, c, p, o);
-                  if (!ok && context.mounted) context.toast('Could not open ${o.store}');
-                },
-              ),
-              Btn('Not now', kind: BtnKind.link, color: T.greyPillInk, onTap: () => Navigator.pop(context)),
-            ],
+            ),
           ),
         ),
       ),
@@ -836,9 +848,12 @@ class WishlistScreen extends StatelessWidget {
           children: [
             BackBtn(),
             SizedBox(width: 12),
-            Text(
-              'Wishlist',
-              style: TextStyle(fontFamily: T.display, fontSize: 26, fontWeight: FontWeight.w700),
+            Expanded(
+              child: Text(
+                'Wishlist',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontFamily: T.display, fontSize: 26, fontWeight: FontWeight.w700),
+              ),
             ),
           ],
         ),
