@@ -37,24 +37,41 @@ class _FittedAppState extends State<FittedApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // the phone may have closed the app while the store was open: ask on the next start too
+    widget.store.addListener(_firstLoad);
+  }
+
+  void _firstLoad() {
+    if (!widget.store.loaded) return;
+    widget.store.removeListener(_firstLoad);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _askIfBought());
+  }
+
+  void _askIfBought() {
+    final p = widget.store.pendingPurchase;
+    if (p == null) return;
+    final age = DateTime.now().millisecondsSinceEpoch - p.at;
+    if (age > const Duration(days: 3).inMilliseconds) {
+      widget.store.pendingPurchase = null; // too old to ask about
+      return;
+    }
+    if (age < 4000 || !widget.store.onboarded) return;
+    final ctx = navigatorKey.currentContext;
+    if (ctx != null) showBought(ctx);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.store.removeListener(_firstLoad);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) widget.store.flush();
-    if (state != AppLifecycleState.resumed) return;
     // Back from a store after tapping Buy: ask whether they bought it.
-    final p = widget.store.pendingPurchase;
-    if (p != null && DateTime.now().millisecondsSinceEpoch - p.at > 4000) {
-      final ctx = navigatorKey.currentContext;
-      if (ctx != null) showBought(ctx);
-    }
+    if (state == AppLifecycleState.resumed) _askIfBought();
   }
 
   @override

@@ -208,4 +208,31 @@ void main() {
     expect(s.plans, isEmpty);
     await t.runAsync(s.flush);
   });
+
+  testWidgets('shop: "did you buy it?" also comes up after the app was closed', (t) async {
+    t.view.physicalSize = const Size(390, 844) * 3;
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final s = AppStore(storage: MemStorage());
+    await t.runAsync(() async {
+      await s.load();
+      await seedSample(s);
+    });
+    s.setSetting('onboarded', true);
+    final p = s.catalog!.products.first;
+    s.pendingPurchase = PendingPurchase(p.id, p.offers.first.store, p.offers.first.price, DateTime.now().millisecondsSinceEpoch - 60000);
+    // a "fresh start": the app is created with a store that finishes loading afterwards
+    final fresh = AppStore(storage: s.storage);
+    await t.pumpWidget(FittedApp(store: fresh));
+    await t.runAsync(() async {
+      await s.flush();
+      await fresh.load();
+    });
+    await settle(t);
+    expect(find.textContaining('Did you buy the'), findsOneWidget);
+    await t.tap(find.text('Not yet'));
+    await settle(t);
+    expect(fresh.pendingPurchase, isNull);
+    await t.runAsync(fresh.flush);
+  });
 }
