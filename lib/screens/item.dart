@@ -43,6 +43,10 @@ class ItemDetail extends StatelessWidget {
       }
     }
     final withIt = outfits.take(3).toList();
+    final history = [
+      for (final w in s.wears)
+        if (w.itemIds.contains(item.id)) w.date,
+    ]..sort((a, b) => b.compareTo(a));
     final notes = item.notes.where((n) => n != 'sample item').toList();
     final top = MediaQuery.of(context).padding.top;
     return Scaffold(
@@ -236,6 +240,19 @@ class ItemDetail extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (history.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text('Worn', style: T.tinyMuted),
+                        for (final d in history.take(6)) Pill(_shortDate(d)),
+                        if (history.length > 6) Pill('+${history.length - 6} more'),
+                      ],
+                    ),
+                  ],
                   if (pairs.isNotEmpty) ...[
                     const SizedBox(height: 18),
                     Row(
@@ -791,4 +808,13 @@ class CutoutEditorState extends State<CutoutEditor> {
       ],
     );
   }
+}
+
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+String _shortDate(String iso) {
+  final today = todayISO();
+  if (iso == today) return 'Today';
+  if (iso == addDays(today, -1)) return 'Yesterday';
+  final d = parseISO(iso);
+  return '${d.day} ${_months[d.month - 1]}';
 }

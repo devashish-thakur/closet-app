@@ -50,6 +50,8 @@ class MemStorage implements Storage {
   Future<String?> exportZip(String name, String dbJson, List<String> blobKeys) async => null;
   @override
   Future<String?> importZip(String path) async => null;
+  @override
+  Future<int> usage() async => blobs.values.fold<int>(0, (a, b) => a + b.length);
 }
 
 void main() {
@@ -246,6 +248,17 @@ void main() {
       itemPiece(item('bag', Category.accessory, 'Purple')),
     ];
     expect(generate(clash, ctx).first.pieces.map((p) => p.key), isNot(contains('bag')));
+  });
+
+  test('out-of-season pieces are marked down and named', () {
+    final coat = itemPiece(item('c', Category.top, 'Camel')..seasons = ['Winter']);
+    final tee = itemPiece(item('t', Category.top, 'White')..seasons = ['Summer']);
+    final jeans = itemPiece(item('b', Category.bottom, 'Denim'));
+    final hot = ctx.copyWith(temp: 32);
+    expect(scoreOutfit([coat, jeans], hot).score, lessThan(scoreOutfit([tee, jeans], hot).score));
+    expect(scoreOutfit([coat, jeans], hot).reason('weather'), contains('winter piece'));
+    expect(quickScore([coat, jeans], hot), closeTo(scoreOutfit([coat, jeans], hot).score, 1e-9));
+    expect(offSeason([coat, jeans], ctx.copyWith(temp: 19)), isEmpty);
   });
 
   test('dates', () {

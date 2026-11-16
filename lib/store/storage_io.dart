@@ -109,4 +109,13 @@ class IoStorage implements Storage {
       if (await out.exists()) await out.delete(recursive: true);
     }
   }
+
+  @override
+  Future<int> usage() async {
+    var n = 0;
+    await for (final f in Directory('${(await _dir()).path}/blobs').list()) {
+      if (f is File) n += await f.length();
+    }
+    return n;
+  }
 }

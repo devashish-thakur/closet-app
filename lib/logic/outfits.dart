@@ -25,6 +25,7 @@ class Piece {
   final List<String> occasions;
   final int? lastWorn; // days since worn (owned only)
   final bool patterned;
+  final List<String> seasons;
   Piece({
     required this.key,
     required this.owned,
@@ -38,6 +39,7 @@ class Piece {
     required this.occasions,
     this.lastWorn,
     this.patterned = false,
+    this.seasons = const [],
   });
 }
 
@@ -113,6 +115,7 @@ Piece itemPiece(Item it, [int? daysSinceWorn]) => Piece(
   occasions: it.occasions,
   lastWorn: daysSinceWorn,
   patterned: it.patterned,
+  seasons: it.seasons,
 );
 
 Piece productPiece(Product p) => Piece(
@@ -187,7 +190,7 @@ double quickScore(List<Piece> pieces, OutfitContext ctx) {
   colourScore = (colourScore + 0.04 * (ctx.votes[rel.name] ?? 0).clamp(-3, 3)).clamp(0.0, 1.0);
   final need = neededWarmth(ctx.temp);
   final have = math.max(b.warmth, bottom != null ? 1 : 0) + (outer?.warmth ?? 0);
-  final weatherScore = math.max(0.0, 1 - 0.35 * (have - need).abs());
+  final weatherScore = math.max(0.0, 1 - 0.35 * (have - need).abs() - 0.2 * math.min(2, offSeason(pieces, ctx).length));
   var occSum = 0.0, occN = 0;
   var rotSum = 0.0, rotN = 0;
   for (final p in pieces) {
@@ -231,6 +234,19 @@ Relate relate(Colour a, Colour b) {
 
 /// Colour-score penalty when two patterned pieces are worn together.
 const patternClash = 0.15;
+
+/// Season from the weather: rain → monsoon, warm → summer, cool → winter (in between: any).
+String? seasonFor(OutfitContext ctx) => ctx.rain > 0.5 ? 'Monsoon' : (ctx.temp >= 24 ? 'Summer' : (ctx.temp < 16 ? 'Winter' : null));
+
+/// Pieces tagged for other seasons than today's (untagged and all-year pieces always fit).
+List<Piece> offSeason(List<Piece> pieces, OutfitContext ctx) {
+  final now = seasonFor(ctx);
+  if (now == null) return const [];
+  return [
+    for (final p in pieces)
+      if (p.seasons.isNotEmpty && !p.seasons.contains('All year') && !p.seasons.contains(now)) p,
+  ];
+}
 
 int neededWarmth(double temp) => temp >= 20 ? 1 : (temp >= 14 ? 2 : 3);
 
@@ -282,7 +298,7 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
   // ---- weather and layers
   final need = neededWarmth(ctx.temp);
   final have = math.max(base.warmth, bottom != null ? 1 : 0) + (outer?.warmth ?? 0);
-  final weatherScore = math.max(0.0, 1 - 0.35 * (have - need).abs());
+  final weatherScore = math.max(0.0, 1 - 0.35 * (have - need).abs() - 0.2 * math.min(2, offSeason(pieces, ctx).length));
   final t = ctx.temp.round();
   String wtext;
   if (outer != null) {
@@ -297,6 +313,8 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
   } else if (ctx.rain > 0.5) {
     wtext += '; rain likely — take an umbrella';
   }
+  final off = offSeason(pieces, ctx);
+  if (off.isNotEmpty) wtext += '; the ${_lower(off.first.name)} is more of a ${_lower(off.first.seasons.first)} piece';
   reasons.add(Reason('weather', 'Layers & weather', wtext));
   // ---- occasion
   final fit = pieces

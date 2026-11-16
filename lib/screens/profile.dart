@@ -529,7 +529,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         section(
           'On this phone',
-          ListGroup([const ListRow(title: 'Cutout models', subtitle: 'Built into the app (about 130 MB) — work offline, nothing uploaded')]),
+          ListGroup([
+            FutureBuilder<int>(
+              future: context.storeRead.storage.usage(),
+              builder: (context, snap) => ListRow(
+                title: 'Your closet',
+                subtitle: snap.hasData
+                    ? '${plural(context.store.items.length, 'item')} · ${(snap.data! / (1024 * 1024)).toStringAsFixed(snap.data! < 10 * 1024 * 1024 ? 1 : 0)} MB of photos'
+                    : 'Working it out…',
+              ),
+            ),
+            const ListRow(title: 'Cutout models', subtitle: 'Built into the app (about 130 MB) — work offline, nothing uploaded'),
+          ]),
         ),
         Btn(
           'Delete my closet and data',

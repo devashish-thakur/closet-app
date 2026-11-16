@@ -19,6 +19,9 @@ abstract class Storage {
   /// memory). Returns the path, or null where files are not available (web).
   Future<String?> exportZip(String name, String dbJson, List<String> blobKeys);
 
+  /// Bytes used by the closet's images on this device.
+  Future<int> usage();
+
   /// Restores the images from a backup .zip and returns its closet.json, or null if it is not one.
   Future<String?> importZip(String path);
 }
