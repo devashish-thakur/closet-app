@@ -85,7 +85,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
     final key = '${s.version}|$occ|${ctx.temp.round()}|${c != null}';
     if (c != null && key != cacheKey) {
       cacheKey = key;
-      picks = c.products.map((p) => (p, fitsCount(p, s.pieces))).toList()..sort((a, b) => b.$2 - a.$2);
+      picks = s.shopProducts.map((p) => (p, fitsCount(p, s.pieces))).toList()..sort((a, b) => b.$2 - a.$2);
       picks = picks.take(8).toList();
     }
     final fresh = c == null ? null : s.looksFor(occ == 'For you' ? s.occasions : [occ]);
@@ -561,6 +561,7 @@ class _ProductPageState extends State<ProductPage> {
                                     children: [
                                       Text(o.store, style: T.b14),
                                       if (k == 0) const Pill('Lowest price', tone: Tone.ok),
+                                      if (s.likedStores.contains(o.store)) const Pill('Your store', tone: Tone.accent),
                                     ],
                                   ),
                                   Text(o.delivery, style: T.tinyMuted),

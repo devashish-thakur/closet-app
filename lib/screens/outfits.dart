@@ -118,7 +118,7 @@ class _TodayViewState extends State<TodayView> {
     (Product, int)? suggestion;
     if (s.catalog != null && s.setting<bool>('shopSuggestions', true) && s.pieces.length >= 3) {
       final owned = s.pieces.map((p) => '${p.category.name}:${_lower(p.colour.name)}').toSet();
-      for (final p in s.catalog!.products) {
+      for (final p in s.shopProducts) {
         if (owned.contains('${p.category.name}:${_lower(p.colourName)}')) continue;
         final n = fitsCount(p, s.pieces);
         if (n >= 3 && (suggestion == null || n > suggestion.$2)) suggestion = (p, n);

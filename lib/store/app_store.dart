@@ -414,7 +414,7 @@ class AppStore extends ChangeNotifier {
     final hit = _looks[key];
     if (hit != null) return hit;
     if (_looksBusy.add(key)) {
-      _looksJob(available, c.products, ctx, occasions).then(
+      _looksJob(available, shopProducts, ctx, occasions).then(
         (l) {
           _looksBusy.remove(key);
           if (_looks.length > 8) _looks.remove(_looks.keys.first);
@@ -429,6 +429,24 @@ class AppStore extends ChangeNotifier {
       );
     }
     return _lastLooks[occ];
+  }
+
+  /// Stores picked in onboarding (empty = any store).
+  List<String> get likedStores => setting<List<String>>('stores', []);
+
+  /// Products for suggestions: within the usual spend (budget chosen in onboarding, with some
+  /// slack) and sold by a liked store. Falls back to the whole catalog when too few fit.
+  List<Product> get shopProducts {
+    final c = catalog;
+    if (c == null) return const [];
+    final budget = setting<int>('budget', 1);
+    final cap = budget == 0 ? 1500 : (budget == 1 ? 4500 : 1 << 30);
+    final liked = likedStores;
+    final fit = c.products.where((p) {
+      final offers = liked.isEmpty ? p.offers : p.offers.where((o) => liked.contains(o.store)).toList();
+      return offers.isNotEmpty && offers.map((o) => o.price).reduce(math.min) <= cap;
+    }).toList();
+    return fit.length >= 10 ? fit : c.products;
   }
 
   // ------------------------------------------------------------ catalog

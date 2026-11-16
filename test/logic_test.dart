@@ -60,6 +60,7 @@ class MemStorage implements Storage {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   const ctx = OutfitContext(temp: 28, rain: 0, occasion: 'Office');
 
   test('colour names', () {
@@ -367,6 +368,20 @@ void main() {
       expect(keys, isNot(contains('tWhite')), reason: 'day $d is next to the planned day');
       expect(keys, isNot(contains('bDenim')), reason: 'day $d is next to the planned day');
     }
+  });
+
+  test('shop respects budget and favourite stores, with a fallback', () async {
+    final s = AppStore(storage: MemStorage());
+    await s.load();
+    await s.loadCatalog();
+    final all = s.catalog!.products.length;
+    s.setSetting('budget', 0);
+    expect(s.shopProducts.every((p) => p.offers.map((o) => o.price).reduce((a, b) => a < b ? a : b) <= 1500) || s.shopProducts.length == all, isTrue);
+    s.setSetting('budget', 2);
+    s.setSetting('stores', ['Northline']);
+    expect(s.shopProducts.every((p) => p.offers.any((o) => o.store == 'Northline')), isTrue);
+    s.setSetting('stores', ['No such store']);
+    expect(s.shopProducts.length, all); // nothing fits: fall back to everything
   });
 
   test('dates', () {
