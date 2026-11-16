@@ -465,7 +465,7 @@ class _ProductPageState extends State<ProductPage> {
                       context.toast('Removed from wishlist');
                     } else {
                       s.putWish(WishEntry(p.id, DateTime.now().millisecondsSinceEpoch, offers.first.price, true));
-                      context.toast('Saved — we’ll tell you if the price drops');
+                      context.toast('Saved — price drops will show in your notifications');
                     }
                   },
                 ),
@@ -971,7 +971,7 @@ class WishlistScreen extends StatelessWidget {
                 ],
               ),
             ),
-        const Text('Bell on = we tell you when the price drops. Store links are affiliate links; we may earn a commission.', style: T.tinyMuted),
+        const Text('Bell on = price drops show in your notifications (Profile → bell). Store links are affiliate links; we may earn a commission.', style: T.tinyMuted),
       ],
     );
   }
