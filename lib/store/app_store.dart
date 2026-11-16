@@ -179,13 +179,22 @@ class AppStore extends ChangeNotifier {
     _changed();
   }
 
-  Future<void> deleteItem(String id) async {
+  /// Removes an item; its images are deleted a little later so the removal can be undone.
+  Item? deleteItem(String id) {
     final it = item(id);
+    if (it == null) return null;
     items.removeWhere((x) => x.id == id);
     _changed();
-    if (it?.image != null) await storage.deleteBlob(it!.image!);
-    if (it?.srcCrop != null) await storage.deleteBlob(it!.srcCrop!);
+    Timer(const Duration(seconds: 8), () async {
+      if (item(id) != null) return; // restored
+      for (final k in [it.image, it.srcCrop]) {
+        if (k != null) await storage.deleteBlob(k);
+      }
+    });
+    return it;
   }
+
+  void restoreItem(Item it) => putItems([it]);
 
   // ------------------------------------------------------------ wear log
   WearLog? wearOn(String date) {

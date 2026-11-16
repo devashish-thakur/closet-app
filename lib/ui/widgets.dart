@@ -23,11 +23,18 @@ extension StoreX on BuildContext {
   AppStore get store => AppScope.watch(this);
   AppStore get storeRead => AppScope.read(this);
   void go(String route) => Navigator.of(this).pushNamed(route);
-  void toast(String msg) {
+  void toast(String msg, {VoidCallback? undo}) {
     final m = ScaffoldMessenger.maybeOf(this);
     m?.hideCurrentSnackBar();
     Haptics.success();
-    m?.showSnackBar(SnackBar(content: Text(msg), duration: const Duration(milliseconds: 2600), margin: const EdgeInsets.fromLTRB(20, 0, 20, 96)));
+    m?.showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        duration: Duration(milliseconds: undo != null ? 5000 : 2600),
+        margin: const EdgeInsets.fromLTRB(20, 0, 20, 96),
+        action: undo == null ? null : SnackBarAction(label: 'Undo', textColor: const Color(0xFFB9AEFF), onPressed: undo),
+      ),
+    );
   }
 }
 

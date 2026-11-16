@@ -42,6 +42,7 @@ class ItemDetail extends StatelessWidget {
         if (p.key != item.id && p.item != null && seen.add(p.key)) pairs.add(p.item!);
       }
     }
+    final withIt = outfits.take(3).toList();
     final notes = item.notes.where((n) => n != 'sample item').toList();
     final top = MediaQuery.of(context).padding.top;
     return Scaffold(
@@ -55,6 +56,7 @@ class ItemDetail extends StatelessWidget {
               onTap: () {
                 if (wornToday) {
                   s.unlogWear([item.id]);
+                  context.toast('Removed from today', undo: () => s.logWear([item.id]));
                 } else {
                   s.logWear([item.id]);
                   context.toast('Logged as worn today');
@@ -106,10 +108,9 @@ class ItemDetail extends StatelessWidget {
                         if (v == 'edit') context.go('/item/${item.id}/edit');
                         if (v == 'photo') await addPhotoToItem(context, item);
                         if (v == 'delete') {
-                          if (!await confirm(context, 'Delete ${item.name}?', 'This cannot be undone.')) return;
-                          await s.deleteItem(item.id);
+                          final gone = s.deleteItem(item.id);
                           if (!context.mounted) return;
-                          context.toast('Item deleted');
+                          context.toast('${item.name} deleted', undo: gone == null ? null : () => s.restoreItem(gone));
                           Navigator.pop(context);
                         }
                       },
@@ -245,6 +246,31 @@ class ItemDetail extends StatelessWidget {
                             child: Padding(
                               padding: const EdgeInsets.all(10),
                               child: ItemArt(item: p, size: 58),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                  if (withIt.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    const Text('Outfits with it', style: T.h3),
+                    const SizedBox(height: 10),
+                    HScroll(
+                      gap: 10,
+                      children: [
+                        for (final o in withIt)
+                          Pressable(
+                            onTap: () => context.go('/why?ids=${o.pieces.map((p) => p.key).join(',')}'),
+                            child: SizedBox(
+                              width: 150,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Collage(pieces: o.pieces, height: 132, bg: tint(o.pieces.first.colour.hex, 0.88)),
+                                  const SizedBox(height: 6),
+                                  Text(relationLabel[o.relation]!, style: T.tinyMuted.copyWith(fontWeight: FontWeight.w600)),
+                                ],
+                              ),
                             ),
                           ),
                       ],

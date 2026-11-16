@@ -269,8 +269,9 @@ class _TodayViewState extends State<TodayView> {
                   onTap: wornNow
                       ? null
                       : () {
-                          s.logWear(o.pieces.where((p) => p.owned).map((p) => p.key).toList());
-                          context.toast('Logged as today’s outfit');
+                          final ids = o.pieces.where((p) => p.owned).map((p) => p.key).toList();
+                          s.logWear(ids);
+                          context.toast('Logged as today’s outfit', undo: () => s.unlogWear(ids));
                         },
                 ),
               ),
@@ -895,7 +896,17 @@ class _SavedViewState extends State<SavedView> {
                             Positioned(
                               right: 8,
                               top: 8,
-                              child: IconBtn(I.heartFull, label: 'Remove from saved', glass: true, size: 34, fg: T.heart, onTap: () => s.deleteOutfit(o.id)),
+                              child: IconBtn(
+                                I.heartFull,
+                                label: 'Remove from saved',
+                                glass: true,
+                                size: 34,
+                                fg: T.heart,
+                                onTap: () {
+                                  s.deleteOutfit(o.id);
+                                  context.toast('Removed from saved', undo: () => s.saveOutfit(o));
+                                },
+                              ),
                             ),
                           ],
                         ),

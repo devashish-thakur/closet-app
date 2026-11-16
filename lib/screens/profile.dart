@@ -207,6 +207,7 @@ class ProfileTab extends StatelessWidget {
             ],
           ),
         ),
+        const _WearHistory(),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -591,6 +592,84 @@ class _SettingsScreenState extends State<SettingsScreen> {
               final cat = await s.loadCatalog(force: true);
               if (mounted) context.toast(cat != null && s.catalogError.isEmpty ? 'Feed loaded' : 'Could not load that feed');
             },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Last five weeks of logged outfits, as a small calendar, with streak and monthly count.
+class _WearHistory extends StatelessWidget {
+  const _WearHistory();
+  @override
+  Widget build(BuildContext context) {
+    final s = context.store;
+    final today = todayISO();
+    final perDay = <String, int>{for (final w in s.wears) w.date: w.itemIds.length};
+    // grid starts on the Monday four weeks before this week's Monday
+    final start = addDays(today, -(parseISO(today).weekday - 1) - 28);
+    final month = today.substring(0, 7);
+    final thisMonth = s.wears.where((w) => w.date.startsWith(month)).length;
+    var streak = 0;
+    for (var d = today; perDay.containsKey(d); d = addDays(d, -1)) {
+      streak++;
+    }
+    return FCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: Text('What you wore', style: T.b15)),
+              Text(streak > 1 ? '$streak-day streak' : 'last 5 weeks', style: T.tinyMuted),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final d in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+                Expanded(
+                  child: Center(child: Text(d, style: T.tinyMuted.copyWith(fontSize: 11))),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (var w = 0; w < 5; w++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  for (var k = 0; k < 7; k++)
+                    Expanded(
+                      child: Builder(
+                        builder: (context) {
+                          final d = addDays(start, w * 7 + k);
+                          final n = perDay[d] ?? 0;
+                          final future = d.compareTo(today) > 0;
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: AspectRatio(
+                              aspectRatio: 1.6,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: future ? Colors.transparent : (n == 0 ? T.bg : (n < 3 ? const Color(0xFFB9AEFF) : T.accent)),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: d == today ? Border.all(color: T.ink, width: 1.5) : null,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 6),
+          Text(
+            thisMonth == 0 ? 'Log what you wear to see your habits here.' : '${plural(thisMonth, 'outfit')} logged this month.',
+            style: T.small.copyWith(color: T.ink2),
           ),
         ],
       ),

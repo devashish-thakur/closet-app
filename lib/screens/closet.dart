@@ -99,14 +99,23 @@ class ClosetTab extends StatefulWidget {
   State<ClosetTab> createState() => _ClosetTabState();
 }
 
+const _sorts = ['Newest', 'Most worn', 'Least worn', 'Colour'];
+
 class _ClosetTabState extends State<ClosetTab> {
   Category? cat;
+  String sort = 'Newest';
   @override
   Widget build(BuildContext context) {
     final s = context.store;
     final items = s.itemsNewestFirst;
     final last = s.lastWorn, counts = s.wearCounts;
-    final shown = cat == null ? items : items.where((i) => i.category == cat).toList();
+    final shown = cat == null ? [...items] : items.where((i) => i.category == cat).toList();
+    if (sort == 'Most worn') shown.sort((a, b) => (counts[b.id] ?? 0) - (counts[a.id] ?? 0));
+    if (sort == 'Least worn') shown.sort((a, b) => (counts[a.id] ?? 0) - (counts[b.id] ?? 0));
+    if (sort == 'Colour') {
+      int rank(Item i) => i.colours.isEmpty ? 99 : palette.indexWhere((p) => p.name == i.colours.first.name);
+      shown.sort((a, b) => rank(a) - rank(b));
+    }
     final cats = categories.where((c) => items.any((i) => i.category == c.id)).toList();
     final name = s.name;
     return Screen(
@@ -176,11 +185,26 @@ class _ClosetTabState extends State<ClosetTab> {
           ),
         ),
         if (items.isNotEmpty)
-          HScroll(
+          Row(
             children: [
-              FChip('All', count: '${items.length}', on: cat == null, onTap: () => setState(() => cat = null)),
-              for (final c in cats)
-                FChip(c.plural, count: '${items.where((i) => i.category == c.id).length}', on: cat == c.id, onTap: () => setState(() => cat = c.id)),
+              Expanded(
+                child: HScroll(
+                  children: [
+                    FChip('All', count: '${items.length}', on: cat == null, onTap: () => setState(() => cat = null)),
+                    for (final c in cats)
+                      FChip(c.plural, count: '${items.where((i) => i.category == c.id).length}', on: cat == c.id, onTap: () => setState(() => cat = c.id)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              PopupMenuButton<String>(
+                tooltip: 'Sort',
+                color: T.card,
+                initialValue: sort,
+                onSelected: (v) => setState(() => sort = v),
+                itemBuilder: (_) => [for (final x in _sorts) CheckedPopupMenuItem(value: x, checked: x == sort, child: Text(x))],
+                child: const IgnorePointer(child: IconBtn(Icons.swap_vert_rounded, label: 'Sort', size: 38)),
+              ),
             ],
           ),
         if (items.isEmpty)
@@ -195,7 +219,7 @@ class _ClosetTabState extends State<ClosetTab> {
             children: [
               for (final (k, it) in shown.indexed)
                 FadeIn(
-                  key: ValueKey('${it.id}-$cat'),
+                  key: ValueKey('${it.id}-$cat-$sort'),
                   index: k,
                   child: ItemTile(
                     item: it,
