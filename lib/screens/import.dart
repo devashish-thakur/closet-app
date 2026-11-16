@@ -274,11 +274,11 @@ class CutoutQueue extends ChangeNotifier {
 /// The one cutout note worth showing a person, in plain words (the engine's own notes are for debugging).
 String? cutoutNote(List<String> notes) {
   for (final n in notes) {
-    if (n.startsWith('partly outside the photo')) return 'Partly outside the photo — check the edges';
+    if (n.startsWith('partly outside the photo')) return 'Partly outside the photo';
   }
   for (final n in notes) {
     final m = RegExp(r'reconstructed ([\d.]+)%').firstMatch(n);
-    if (m != null && (double.tryParse(m.group(1)!) ?? 0) >= 2) return 'Filled in where a hand covered it';
+    if (m != null && (double.tryParse(m.group(1)!) ?? 0) >= 2) return 'Filled in behind a hand';
   }
   return null;
 }
