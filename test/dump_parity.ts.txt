@@ -1,0 +1,25 @@
+// Dumps image + cached model outputs + TS postProcess results as raw binaries, for the Dart parity test.
+import { postProcess } from '../src/engine/pipeline';
+import { loadImage } from './node-runners';
+import fs from 'node:fs';
+const S = process.env.S!;
+const out = S + '/parity';
+for (const f of process.argv.slice(2)) {
+  const name = f.split('/').pop()!.replace(/[^\w.]/g, '_');
+  const c = JSON.parse(fs.readFileSync(`${S}/${f.split('/').pop()}.cache.json`, 'utf8'));
+  const img = loadImage(f);
+  const P = c.P.map((p: number[]) => Float32Array.from(p));
+  const F = Float32Array.from(c.F);
+  const d = `${out}/${name}`;
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(`${d}/rgb.bin`, Buffer.from(img.rgb.buffer));
+  P.forEach((p: Float32Array, k: number) => fs.writeFileSync(`${d}/P${k}.bin`, Buffer.from(p.buffer)));
+  fs.writeFileSync(`${d}/F.bin`, Buffer.from(F.buffer));
+  const r = postProcess(img, P.map((p: Float32Array) => p.slice()), F);
+  const meta = { w: img.w, h: img.h, mode: r.mode, person: r.person, garments: r.garments.map((g, i) => {
+    fs.writeFileSync(`${d}/alpha${i}.bin`, Buffer.from(g.alpha!.buffer));
+    return { label: g.label, bbox: g.bbox, colours: g.colours?.map((x) => x.name), notes: g.notes };
+  }) };
+  fs.writeFileSync(`${d}/meta.json`, JSON.stringify(meta));
+  console.log(name, JSON.stringify(meta));
+}

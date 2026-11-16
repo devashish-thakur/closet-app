@@ -1,0 +1,481 @@
+import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:image/image.dart' as im;
+import 'package:material_ui/material_ui.dart';
+
+import '../engine/colors.dart';
+import '../logic/outfits.dart';
+import '../logic/shop.dart';
+import '../models.dart';
+import '../nav.dart';
+import '../store/app_store.dart';
+import '../ui/theme.dart';
+import '../ui/widgets.dart';
+
+class ItemDetail extends StatelessWidget {
+  final String id;
+  const ItemDetail({super.key, required this.id});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.store;
+    final item = s.item(id);
+    if (item == null) {
+      return const Screen(children: [Row(children: [BackBtn()]), EmptyState(icon: I.hanger, text: 'This item was deleted.')]);
+    }
+    final worn = s.wearCounts[item.id] ?? 0;
+    final l = s.lastWorn[item.id];
+    final wornToday = s.wearOn(todayISO())?.itemIds.contains(item.id) ?? false;
+    final outfits = generate(s.pieces, s.outfitContext, 60).where((o) => o.pieces.any((p) => p.key == item.id));
+    final seen = <String>{};
+    final pairs = <Item>[];
+    for (final o in outfits) {
+      for (final p in o.pieces) {
+        if (p.key != item.id && p.item != null && seen.add(p.key)) pairs.add(p.item!);
+      }
+    }
+    final notes = item.notes.where((n) => n != 'sample item').toList();
+    final top = MediaQuery.of(context).padding.top;
+    return Scaffold(
+      backgroundColor: T.card,
+      bottomNavigationBar: ActionBar(children: [
+        Expanded(
+            child: Btn(wornToday ? 'Logged for today' : 'Wear today', block: true, onTap: () {
+          if (wornToday) {
+            s.unlogWear([item.id]);
+          } else {
+            s.logWear([item.id]);
+            context.toast('Logged as worn today');
+          }
+        })),
+        Btn('Plan', kind: BtnKind.ghost, onTap: () => openTab(context, 1, view: 1)),
+      ]),
+      body: ListView(padding: EdgeInsets.zero, children: [
+        Stack(children: [
+          Container(
+            height: 372 + top,
+            color: tileBg(item),
+            alignment: Alignment.center,
+            padding: EdgeInsets.only(top: top + 40),
+            child: SizedBox(width: 230, height: 268, child: Center(child: ItemArt(item: item, size: 200))),
+          ),
+          Positioned(left: 20, top: top + 16, child: const BackBtn(glass: true, label: 'Back to closet')),
+          Positioned(
+            right: 20,
+            top: top + 16,
+            child: Row(children: [
+              IconBtn(I.edit, label: 'Edit item', glass: true, onTap: () => context.go('/item/${item.id}/edit')),
+              const SizedBox(width: 8),
+              PopupMenuButton<String>(
+                tooltip: 'More options',
+                color: T.card,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                onSelected: (v) async {
+                  if (v == 'edit') context.go('/item/${item.id}/edit');
+                  if (v == 'delete') {
+                    if (!await confirm(context, 'Delete ${item.name}?', 'This cannot be undone.')) return;
+                    await s.deleteItem(item.id);
+                    if (!context.mounted) return;
+                    context.toast('Item deleted');
+                    Navigator.pop(context);
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Row(children: [Icon(I.edit), SizedBox(width: 12), Text('Edit details')])),
+                  PopupMenuItem(value: 'delete', child: Row(children: [Icon(I.trash, color: T.danger), SizedBox(width: 12), Text('Delete', style: TextStyle(color: T.danger))])),
+                ],
+                child: IgnorePointer(child: IconBtn(I.more, label: 'More options', glass: true, onTap: () {})),
+              ),
+            ]),
+          ),
+          if (item.arriving) const Positioned(left: 20, bottom: 40, child: Pill('Arriving — add a photo when it comes', tone: Tone.accent)),
+        ]),
+        Transform.translate(
+          offset: const Offset(0, -24),
+          child: Container(
+            decoration: const BoxDecoration(color: T.card, borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(item.name, style: T.d(26)),
+                    const SizedBox(height: 4),
+                    Text(
+                        [catInfo(item.category).label, if (item.style != null) item.style!, if (item.colours.isNotEmpty) item.colours.map((c) => c.name).join(', ')]
+                            .join(' · '),
+                        style: T.smallMuted),
+                  ]),
+                ),
+                Swatches(item.colours.take(3).map((c) => c.hex).toList()),
+              ]),
+              const SizedBox(height: 18),
+              Row(children: [
+                Expanded(child: _Stat('$worn', worn == 1 ? 'time worn' : 'times worn')),
+                const SizedBox(width: 10),
+                Expanded(child: _Stat(l == null ? '—' : (l == 0 ? 'Today' : plural(l, 'day')), 'since last wear')),
+                const SizedBox(width: 10),
+                Expanded(child: _Stat(item.price != null ? inr(item.price! / (worn < 1 ? 1 : worn)) : '—', item.price != null ? 'per wear' : 'add price')),
+              ]),
+              if (pairs.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Row(children: [
+                  const Expanded(child: Text('Wear it with', style: T.h3)),
+                  GestureDetector(
+                    onTap: () => context.go('/builder?with=${item.id}'),
+                    child: const Text('Build outfit', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: T.accent)),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                HScroll(children: [
+                  for (final p in pairs.take(6))
+                    Tile(width: 84, height: 84, radius: 16, color: tileBg(p), onTap: () => context.go('/item/${p.id}'), child: Padding(padding: const EdgeInsets.all(10), child: ItemArt(item: p, size: 58))),
+                ]),
+              ],
+              const SizedBox(height: 18),
+              FCard(
+                border: Border.all(color: const Color(0xFFE4DDD2)),
+                radius: 18,
+                onTap: () => openTab(context, 2),
+                child: Row(children: [
+                  Container(width: 44, height: 44, decoration: BoxDecoration(color: T.accentSoft, borderRadius: BorderRadius.circular(14)), child: const Icon(I.bag, color: T.accent)),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Looks built around this', style: T.b14),
+                      Text('See what you own and what to add', style: T.tinyMuted),
+                    ]),
+                  ),
+                  const Icon(I.chevron, color: T.muted),
+                ]),
+              ),
+              if (notes.isNotEmpty) ...[const SizedBox(height: 14), Text('Cutout: ${notes.join('; ')}', style: T.tinyMuted)],
+              const SizedBox(height: 16),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  final String value, label;
+  const _Stat(this.value, this.label);
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: T.bg, borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: T.d(20))),
+          Text(label, style: T.tinyMuted),
+        ]),
+      );
+}
+
+class EditItem extends StatefulWidget {
+  final String id;
+  const EditItem({super.key, required this.id});
+  @override
+  State<EditItem> createState() => _EditItemState();
+}
+
+class _EditItemState extends State<EditItem> {
+  Item? it;
+  final editor = GlobalKey<CutoutEditorState>();
+  late final TextEditingController name, price;
+
+  @override
+  void initState() {
+    super.initState();
+    it = context.storeRead.item(widget.id)?.copy();
+    name = TextEditingController(text: it?.name ?? '');
+    price = TextEditingController(text: it?.price?.toString() ?? '');
+  }
+
+  Future<void> _save() async {
+    final s = context.storeRead;
+    final x = it!;
+    x.name = name.text.trim().isEmpty ? x.name : name.text.trim();
+    x.price = int.tryParse(price.text.replaceAll(RegExp(r'\D'), ''));
+    final png = await editor.currentState?.export();
+    if (png != null) x.image = await s.putBlob(png, 'png');
+    s.putItems([x]);
+    if (!mounted) return;
+    context.toast('Saved');
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final x = it;
+    if (x == null) return const Screen(children: [BackBtn()]);
+    List<String> tog(List<String> a, String v) => a.contains(v) ? a.where((e) => e != v).toList() : [...a, v];
+    return Screen(
+      bg: T.card,
+      gap: 14,
+      children: [
+        Row(children: [
+          Btn('Cancel', kind: BtnKind.link, color: T.muted, onTap: () => Navigator.pop(context)),
+          const Expanded(child: Text('Edit item', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600))),
+          Btn('Save', kind: BtnKind.link, onTap: _save),
+        ]),
+        if (x.image != null)
+          CutoutEditor(key: editor, image: x.image!, src: x.srcCrop)
+        else
+          Tile(height: 200, color: tileBg(x), child: Silhouette(style: x.style, category: x.category, hex: x.colours.isNotEmpty ? x.colours.first.hex : '#888888', size: 150)),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const FieldLabel('Name'), TextField(controller: name)]),
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const FieldLabel('Category'),
+              Select<Category>(
+                  value: x.category,
+                  values: Category.values,
+                  label: (c) => catInfo(c).label,
+                  onChanged: (c) => setState(() {
+                        x.category = c;
+                        x.style = stylesByCategory[c]!.first;
+                      })),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const FieldLabel('Type'),
+              Select<String>(value: x.style ?? stylesByCategory[x.category]!.first, values: stylesByCategory[x.category]!, label: (v) => v, onChanged: (v) => setState(() => x.style = v)),
+            ]),
+          ),
+        ]),
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const FieldLabel('Price paid (₹)'),
+              TextField(controller: price, keyboardType: TextInputType.number),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const FieldLabel('Warmth'),
+              Select<int>(value: x.warmth, values: const [1, 2, 3], label: (v) => const ['Light', 'Mid layer', 'Warm'][v - 1], onChanged: (v) => setState(() => x.warmth = v)),
+            ]),
+          ),
+        ]),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text.rich(TextSpan(children: [
+            TextSpan(text: 'Colours ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: T.muted)),
+            TextSpan(text: '· tap to remove, the first one leads', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: T.muted)),
+          ])),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final (i, c) in x.colours.indexed)
+              FChip(c.name, leading: Swatch(c.hex, size: 18), trailing: const Icon(I.close, size: 14), onTap: () => setState(() => x.colours = [...x.colours]..removeAt(i))),
+            PopupMenuButton<NamedColour>(
+              tooltip: 'Add colour',
+              color: T.card,
+              onSelected: (p) => setState(() => x.colours = [...x.colours, colourInfoOf(colourOf(name: p.name, hex: p.hex, neutral: p.neutral), 0.2)]),
+              itemBuilder: (_) => [
+                for (final p in palette)
+                  PopupMenuItem(value: p, child: Row(children: [Swatch(p.hex, size: 18), const SizedBox(width: 10), Text(p.name)])),
+              ],
+              child: const IgnorePointer(child: FChip('+ Colour')),
+            ),
+          ]),
+        ]),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const FieldLabel('Occasions'),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final o in occasionsAll) FChip(o, soft: true, on: x.occasions.contains(o), onTap: () => setState(() => x.occasions = tog(x.occasions, o))),
+          ]),
+        ]),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const FieldLabel('Seasons'),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final o in seasonsAll) FChip(o, soft: true, on: x.seasons.contains(o), onTap: () => setState(() => x.seasons = tog(x.seasons, o))),
+          ]),
+        ]),
+        if (x.arriving)
+          Btn('It arrived', kind: BtnKind.ghost, block: true, onTap: () {
+            setState(() => x.arriving = false);
+            context.toast('Marked as arrived — add a photo for a real cutout');
+          }),
+      ],
+    );
+  }
+}
+
+// ------------------------------------------------------------------ cutout brush editor
+class CutoutEditor extends StatefulWidget {
+  final String image;
+  final String? src;
+  const CutoutEditor({super.key, required this.image, this.src});
+  @override
+  State<CutoutEditor> createState() => CutoutEditorState();
+}
+
+class CutoutEditorState extends State<CutoutEditor> {
+  Uint8List? rgba, srcRgba;
+  int w = 0, h = 0;
+  ui.Image? view;
+  Uint8List? srcBytes;
+  bool keep = false, compare = false, dirty = false, _rendering = false, _again = false;
+  double brush = 28;
+  final undo = <Uint8List>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final s = context.storeRead;
+    final png = await s.blob(widget.image);
+    if (png == null) return;
+    final d = im.decodePng(png);
+    if (d == null) return;
+    final img = d.convert(numChannels: 4);
+    w = img.width;
+    h = img.height;
+    rgba = Uint8List.fromList(img.getBytes(order: im.ChannelOrder.rgba));
+    if (widget.src != null) {
+      srcBytes = await s.blob(widget.src!);
+      if (srcBytes != null) {
+        var sd = im.decodeImage(srcBytes!);
+        if (sd != null) {
+          if (sd.width != w || sd.height != h) sd = im.copyResize(sd, width: w, height: h);
+          srcRgba = Uint8List.fromList(sd.convert(numChannels: 4).getBytes(order: im.ChannelOrder.rgba));
+        }
+      }
+    }
+    await _render();
+  }
+
+  Future<void> _render() async {
+    if (_rendering) {
+      _again = true;
+      return;
+    }
+    _rendering = true;
+    do {
+      _again = false;
+      final c = Completer<ui.Image>();
+      ui.decodeImageFromPixels(Uint8List.fromList(rgba!), w, h, ui.PixelFormat.rgba8888, c.complete);
+      final img = await c.future;
+      if (!mounted) return;
+      setState(() {
+        view?.dispose();
+        view = img;
+      });
+    } while (_again);
+    _rendering = false;
+  }
+
+  void _paint(Offset local, Size box) {
+    if (rgba == null) return;
+    final k = w / box.width;
+    final cx = local.dx * k, cy = local.dy * k, r = brush / 2 * k;
+    final x0 = (cx - r).floor().clamp(0, w - 1), x1 = (cx + r).ceil().clamp(0, w - 1);
+    final y0 = (cy - r).floor().clamp(0, h - 1), y1 = (cy + r).ceil().clamp(0, h - 1);
+    final px = rgba!;
+    for (var y = y0; y <= y1; y++) {
+      for (var x = x0; x <= x1; x++) {
+        if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r) continue;
+        final i = (y * w + x) * 4;
+        if (!keep) {
+          px[i + 3] = 0;
+        } else if (srcRgba != null) {
+          px[i] = srcRgba![i];
+          px[i + 1] = srcRgba![i + 1];
+          px[i + 2] = srcRgba![i + 2];
+          px[i + 3] = 255;
+        }
+      }
+    }
+    dirty = true;
+    _render();
+  }
+
+  void _begin() {
+    if (rgba == null) return;
+    undo.add(Uint8List.fromList(rgba!));
+    if (undo.length > 12) undo.removeAt(0);
+  }
+
+  /// The edited cutout as PNG, or null when nothing changed.
+  Future<Uint8List?> export() async {
+    if (!dirty || rgba == null) return null;
+    return im.encodePng(im.Image.fromBytes(width: w, height: h, bytes: rgba!.buffer, numChannels: 4));
+  }
+
+  @override
+  void dispose() {
+    view?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
+        height: 290,
+        child: Checker(
+          radius: 24,
+          child: Center(
+            child: view == null
+                ? const CircularProgressIndicator()
+                : Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: AspectRatio(
+                      aspectRatio: w / h,
+                      child: compare && srcBytes != null
+                          ? Image.memory(srcBytes!, fit: BoxFit.contain)
+                          : LayoutBuilder(builder: (context, c) {
+                              final size = Size(c.maxWidth, c.maxHeight);
+                              return Semantics(
+                                label: 'Cutout — drag to brush',
+                                child: GestureDetector(
+                                  onPanStart: (d) {
+                                    _begin();
+                                    _paint(d.localPosition, size);
+                                  },
+                                  onPanUpdate: (d) => _paint(d.localPosition, size),
+                                  onTapDown: (d) {
+                                    _begin();
+                                    _paint(d.localPosition, size);
+                                  },
+                                  child: RawImage(image: view, fit: BoxFit.fill),
+                                ),
+                              );
+                            }),
+                    ),
+                  ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(child: Btn('Keep', small: true, block: true, kind: keep ? BtnKind.ink : BtnKind.ghost, onTap: widget.src == null ? null : () => setState(() => keep = true))),
+        const SizedBox(width: 8),
+        Expanded(child: Btn('Erase', small: true, block: true, kind: keep ? BtnKind.ghost : BtnKind.ink, onTap: () => setState(() => keep = false))),
+        const SizedBox(width: 8),
+        IconBtn(I.undo, label: 'Undo', onTap: () {
+          if (undo.isEmpty) return;
+          rgba = undo.removeLast();
+          dirty = true;
+          _render();
+        }),
+        const SizedBox(width: 8),
+        IconBtn(I.split, label: 'Compare with original photo', bg: compare ? T.accentSoft : null, onTap: widget.src == null ? null : () => setState(() => compare = !compare)),
+      ]),
+      Row(children: [
+        const Text('Brush', style: T.smallMuted),
+        Expanded(child: Slider(value: brush, min: 8, max: 80, onChanged: (v) => setState(() => brush = v))),
+      ]),
+      Text(keep ? 'Brush over parts of the garment that were cut away' : 'Brush over anything that is not the garment, like a thumb or a strap', style: T.tinyMuted),
+    ]);
+  }
+}

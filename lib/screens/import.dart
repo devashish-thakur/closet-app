@@ -1,0 +1,581 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:camera/camera.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../engine/engine.dart';
+import '../models.dart';
+import '../store/app_store.dart';
+import '../ui/theme.dart';
+import '../ui/widgets.dart';
+
+const _labelToCat = {'upper': Category.top, 'lower': Category.bottom, 'full': Category.dress, 'item': Category.accessory};
+const _defaultStyle = {
+  Category.top: 'tee',
+  Category.bottom: 'trousers',
+  Category.dress: 'dress',
+  Category.outer: 'jacket',
+  Category.shoes: 'sneakers',
+  Category.accessory: 'bag',
+};
+
+String _defaultName(Category cat, String? colour) {
+  const noun = {Category.top: 'top', Category.bottom: 'bottoms', Category.dress: 'dress', Category.outer: 'jacket', Category.shoes: 'shoes', Category.accessory: 'item'};
+  final s = '${colour ?? ''} ${noun[cat]}'.trim();
+  return s[0].toUpperCase() + s.substring(1);
+}
+
+class Found {
+  final String key;
+  final CutoutGarment g;
+  bool include = true;
+  Category category;
+  String name;
+  Found(this.key, this.g, this.category, this.name);
+}
+
+class PhotoJob {
+  final Uint8List bytes;
+  String status = 'waiting'; // waiting | working | done | error
+  String stage = 'Waiting';
+  double fraction = 0;
+  Uint8List? thumb;
+  String? message;
+  PhotoJob(this.bytes);
+}
+
+/// Runs photos through the engine one at a time and collects the garments for review.
+class CutoutQueue extends ChangeNotifier {
+  final jobs = <PhotoJob>[];
+  final found = <Found>[];
+  bool _running = false;
+  bool _disposed = false;
+
+  PhotoJob? get working => jobs.where((j) => j.status == 'working').firstOrNull;
+  bool get busy => jobs.any((j) => j.status == 'working' || j.status == 'waiting');
+
+  void add(List<Uint8List> photos) {
+    jobs.addAll(photos.map(PhotoJob.new));
+    _notify();
+    _pump();
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _pump() async {
+    if (_running) return;
+    _running = true;
+    while (!_disposed) {
+      final i = jobs.indexWhere((j) => j.status == 'waiting');
+      if (i < 0) break;
+      final job = jobs[i];
+      job.status = 'working';
+      _notify();
+      try {
+        final r = await CutoutEngine.instance.process(job.bytes, onProgress: (stage, f) {
+          job.stage = stage;
+          job.fraction = f;
+          _notify();
+        });
+        job.status = 'done';
+        job.thumb = r.thumb;
+        job.fraction = 1;
+        for (var n = 0; n < r.garments.length; n++) {
+          final g = r.garments[n];
+          final cat = _labelToCat[g.label] ?? Category.top;
+          found.add(Found('$i-$n', g, cat, _defaultName(cat, g.colours.isNotEmpty ? g.colours.first.name : null)));
+        }
+      } catch (e) {
+        job.status = 'error';
+        final msg = e.toString().replaceFirst(RegExp(r'^\w*(Exception|Error)\(?'), '');
+        job.message = 'Could not cut out this photo. ${msg.length > 140 ? '${msg.substring(0, 140)}…' : msg}';
+      }
+      _notify();
+    }
+    _running = false;
+  }
+
+  Future<int> save(AppStore store, String source) async {
+    final chosen = found.where((f) => f.include).toList();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final items = <Item>[];
+    for (var k = 0; k < chosen.length; k++) {
+      final f = chosen[k];
+      final png = await store.putBlob(f.g.png, 'png');
+      final src = await store.putBlob(f.g.src, 'jpg');
+      items.add(Item(
+        id: uid(),
+        createdAt: now - k,
+        name: f.name,
+        category: f.category,
+        style: _defaultStyle[f.category],
+        colours: f.g.colours,
+        warmth: f.category == Category.outer ? 2 : 1,
+        image: png,
+        srcCrop: src,
+        imageW: f.g.w,
+        imageH: f.g.h,
+        source: source,
+        notes: f.g.notes,
+      ));
+    }
+    store.putItems(items);
+    return items.length;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
+
+class FoundCard extends StatelessWidget {
+  final Found f;
+  final VoidCallback onChanged;
+  const FoundCard({super.key, required this.f, required this.onChanged});
+  @override
+  Widget build(BuildContext context) {
+    final note = f.g.notes.where((n) => RegExp('reconstructed|released|trimmed').hasMatch(n)).firstOrNull;
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 150),
+      opacity: f.include ? 1 : 0.7,
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(color: T.card, borderRadius: BorderRadius.circular(T.radius), border: Border.all(color: f.include ? T.accent : T.line2, width: 1.5)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Semantics(
+            button: true,
+            label: f.include ? 'Leave out ${f.name}' : 'Include ${f.name}',
+            child: GestureDetector(
+              onTap: () {
+                f.include = !f.include;
+                onChanged();
+              },
+              child: SizedBox(
+                width: 84,
+                height: 96,
+                child: Checker(child: Center(child: Padding(padding: const EdgeInsets.all(6), child: Image.memory(f.g.png, fit: BoxFit.contain, gaplessPlayback: true)))),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              TextFormField(
+                initialValue: f.name,
+                style: const TextStyle(fontSize: 14),
+                decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
+                onChanged: (v) => f.name = v,
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                height: 40,
+                child: Select<Category>(
+                  value: f.category,
+                  values: Category.values,
+                  label: (c) => catInfo(c).label,
+                  onChanged: (c) {
+                    f.category = c;
+                    onChanged();
+                  },
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final c in f.g.colours.take(3))
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(color: T.greyPill, borderRadius: BorderRadius.circular(99)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Container(width: 12, height: 12, decoration: BoxDecoration(color: hexColor(c.hex), shape: BoxShape.circle)),
+                      const SizedBox(width: 4),
+                      Text(c.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: T.greyPillInk)),
+                    ]),
+                  ),
+                if (note != null) Pill('${note[0].toUpperCase()}${note.substring(1)} — check', tone: Tone.warn),
+              ]),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+                color: f.include ? T.accent : Colors.white, shape: BoxShape.circle, border: f.include ? null : Border.all(color: const Color(0xFFCFC6B8), width: 1.5)),
+            child: f.include ? const Icon(I.check, size: 16, color: Colors.white) : null,
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Thumb extends StatelessWidget {
+  final PhotoJob job;
+  const _Thumb(this.job);
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 84,
+      height: 108,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: job.status == 'error' ? T.danger : T.accent, width: 2)),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(fit: StackFit.expand, children: [
+        Image.memory(job.thumb ?? job.bytes, fit: BoxFit.cover, cacheWidth: 200, gaplessPlayback: true),
+        if (job.status != 'done')
+          Container(
+            color: const Color(0x731A1714),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(6),
+            child: Text(
+              job.status == 'error' ? 'Failed' : (job.status == 'waiting' ? 'Waiting' : '${(job.fraction * 100).round()}%'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+Future<List<Uint8List>> _pick(BuildContext context, {bool camera = false}) async {
+  final picker = ImagePicker();
+  try {
+    final files = camera ? [await picker.pickImage(source: ImageSource.camera)].whereType<XFile>().toList() : await picker.pickMultiImage(requestFullMetadata: false);
+    return [for (final f in files) await f.readAsBytes()];
+  } catch (e) {
+    if (context.mounted) context.toast('Could not open your photos: $e');
+    return [];
+  }
+}
+
+class ImportPhotos extends StatefulWidget {
+  const ImportPhotos({super.key});
+  @override
+  State<ImportPhotos> createState() => _ImportPhotosState();
+}
+
+class _ImportPhotosState extends State<ImportPhotos> {
+  final q = CutoutQueue();
+
+  @override
+  void initState() {
+    super.initState();
+    q.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    q.dispose();
+    super.dispose();
+  }
+
+  Future<void> _add() async {
+    final photos = await _pick(context);
+    if (photos.isNotEmpty) q.add(photos);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final working = q.working;
+    final n = q.found.where((f) => f.include).length;
+    final error = q.jobs.where((j) => j.status == 'error').firstOrNull;
+    return Screen(
+      bottom: q.found.isEmpty
+          ? null
+          : ActionBar(children: [
+              Expanded(
+                child: Btn(q.busy ? 'Still working…' : 'Add ${plural(n, 'item')} to closet', block: true, onTap: n == 0 || q.busy
+                    ? null
+                    : () async {
+                        final k = await q.save(context.storeRead, 'photo');
+                        if (!context.mounted) return;
+                        context.toast('${plural(k, 'item')} added to your closet');
+                        Navigator.pop(context);
+                      }),
+              ),
+            ]),
+      children: [
+        Row(children: [
+          const BackBtn(label: 'Back to closet'),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Add from photos', style: T.h2),
+              Text(q.jobs.isNotEmpty ? '${plural(q.jobs.length, 'photo')} selected' : 'Outfit photos, mirror selfies, product shots', style: T.smallMuted),
+            ]),
+          ),
+        ]),
+        SizedBox(
+          height: 108,
+          child: ListView(scrollDirection: Axis.horizontal, children: [
+            for (final j in q.jobs) ...[_Thumb(j), const SizedBox(width: 10)],
+            Semantics(
+              button: true,
+              label: 'Add photos',
+              child: GestureDetector(
+                onTap: _add,
+                child: Container(
+                  width: 84,
+                  height: 108,
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFCFC6B8), width: 1.5)),
+                  child: const Icon(I.plus, color: T.muted, size: 26),
+                ),
+              ),
+            ),
+          ]),
+        ),
+        const Banner2('Cut out on your phone — your photos never leave it', icon: I.lock),
+        if (working != null)
+          FCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${working.stage}…', style: T.small.copyWith(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              ProgressBar(working.fraction),
+              const SizedBox(height: 8),
+              const Text('Running on your phone’s processor', style: T.tinyMuted),
+            ]),
+          ),
+        if (error != null) Banner2(error.message ?? 'Failed', tone: Tone.warn),
+        if (q.jobs.isEmpty)
+          EmptyState(icon: I.photo, text: 'Pick a few photos of yourself or of clothes. Every garment in them will be cut out.', action: Btn('Choose photos', onTap: _add)),
+        if (q.found.isNotEmpty) ...[
+          Row(children: [
+            Expanded(child: Text('Found ${plural(q.found.length, 'piece')}', style: T.h3)),
+            const Text('Tap a cutout to leave it out', style: T.smallMuted),
+          ]),
+          for (final f in q.found) FoundCard(key: ValueKey(f.key), f: f, onChanged: () => setState(() {})),
+        ],
+        if (q.jobs.any((j) => j.status == 'done') && q.found.isEmpty && working == null)
+          const Banner2('No clothes found in these photos. Try a photo where the outfit is in full view.', tone: Tone.warn),
+      ],
+    );
+  }
+}
+
+/// Camera with a framing guide; falls back to the system camera / gallery when it is unavailable.
+class ScanScreen extends StatefulWidget {
+  const ScanScreen({super.key});
+  @override
+  State<ScanScreen> createState() => _ScanScreenState();
+}
+
+class _ScanScreenState extends State<ScanScreen> {
+  final q = CutoutQueue();
+  CameraController? cam;
+  bool? camOk;
+  bool outfitMode = false;
+
+  @override
+  void initState() {
+    super.initState();
+    q.addListener(() => setState(() {}));
+    _initCamera();
+  }
+
+  Future<void> _initCamera() async {
+    try {
+      final cams = await availableCameras();
+      if (cams.isEmpty) throw Exception('no camera');
+      final back = cams.firstWhere((c) => c.lensDirection == CameraLensDirection.back, orElse: () => cams.first);
+      final c = CameraController(back, ResolutionPreset.veryHigh, enableAudio: false);
+      await c.initialize();
+      if (!mounted) {
+        await c.dispose();
+        return;
+      }
+      setState(() {
+        cam = c;
+        camOk = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => camOk = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    cam?.dispose();
+    q.dispose();
+    super.dispose();
+  }
+
+  Future<void> _shoot() async {
+    final c = cam;
+    if (c == null || !c.value.isInitialized) {
+      final photos = await _pick(context, camera: true);
+      if (photos.isNotEmpty) q.add(photos);
+      return;
+    }
+    try {
+      final f = await c.takePicture();
+      q.add([await f.readAsBytes()]);
+    } catch (e) {
+      if (mounted) context.toast('Could not take the photo');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (q.found.isNotEmpty || q.working != null) {
+      final n = q.found.where((f) => f.include).length;
+      final working = q.working;
+      return Screen(
+        bottom: ActionBar(children: [
+          Btn('Retake', kind: BtnKind.ghost, onTap: working != null ? null : () => setState(() => q.found.clear())),
+          Expanded(
+            child: Btn('Add $n to closet', block: true, onTap: n == 0 || working != null
+                ? null
+                : () async {
+                    final k = await q.save(context.storeRead, 'scan');
+                    if (!context.mounted) return;
+                    context.toast('${plural(k, 'item')} added');
+                    Navigator.pop(context);
+                  }),
+          ),
+        ]),
+        children: [
+          Row(children: [
+            const Expanded(child: Text('New items', style: T.h2)),
+            Btn('Close', kind: BtnKind.link, onTap: () => Navigator.pop(context)),
+          ]),
+          if (working != null)
+            FCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${working.stage}…', style: T.small.copyWith(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                ProgressBar(working.fraction),
+              ]),
+            ),
+          for (final f in q.found) FoundCard(key: ValueKey(f.key), f: f, onChanged: () => setState(() {})),
+        ],
+      );
+    }
+    final pad = MediaQuery.of(context).padding;
+    return Scaffold(
+      backgroundColor: T.ink,
+      body: Stack(children: [
+        Positioned.fill(
+          child: cam != null && cam!.value.isInitialized
+              ? FittedBox(
+                  fit: BoxFit.cover,
+                  child: SizedBox(width: cam!.value.previewSize?.height ?? 1080, height: cam!.value.previewSize?.width ?? 1920, child: CameraPreview(cam!)),
+                )
+              : const SizedBox(),
+        ),
+        Positioned(
+          left: 20,
+          right: 20,
+          top: pad.top + 16,
+          child: Row(children: [
+            IconBtn(I.close, label: 'Close camera', bg: const Color(0x73000000), fg: Colors.white, onTap: () => Navigator.pop(context)),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(color: const Color(0x73000000), borderRadius: BorderRadius.circular(99)),
+              child: Row(children: [
+                for (final (m, label) in [(false, 'Single item'), (true, 'Outfit photo')])
+                  GestureDetector(
+                    onTap: () => setState(() => outfitMode = m),
+                    child: Container(
+                      height: 36,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: outfitMode == m ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(99)),
+                      child: Text(label, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: outfitMode == m ? T.ink : Colors.white)),
+                    ),
+                  ),
+              ]),
+            ),
+            const Spacer(),
+            const SizedBox(width: 44),
+          ]),
+        ),
+        // framing corners
+        Positioned.fill(
+          child: LayoutBuilder(builder: (context, c) {
+            final l = c.maxWidth * 0.13, t = c.maxHeight * 0.22, b = c.maxHeight * 0.34;
+            return Stack(children: [
+              for (final (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)])
+                Positioned(
+                  left: x == 0 ? l : null,
+                  right: x == 1 ? l : null,
+                  top: y == 0 ? t : null,
+                  bottom: y == 1 ? b : null,
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: x == 0 ? const BorderSide(color: Colors.white, width: 4) : BorderSide.none,
+                        right: x == 1 ? const BorderSide(color: Colors.white, width: 4) : BorderSide.none,
+                        top: y == 0 ? const BorderSide(color: Colors.white, width: 4) : BorderSide.none,
+                        bottom: y == 1 ? const BorderSide(color: Colors.white, width: 4) : BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+            ]);
+          }),
+        ),
+        Positioned(
+          left: 20,
+          right: 20,
+          bottom: 230 + pad.bottom,
+          child: Text(
+            camOk == false
+                ? 'Camera not available — tap the shutter to use the system camera'
+                : (outfitMode ? 'Stand back so the whole outfit is in view' : 'Lay it flat on a plain surface and fill the frame'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500, shadows: [Shadow(color: Color(0x99000000), blurRadius: 6)]),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Container(
+            height: 200 + pad.bottom,
+            color: T.ink,
+            padding: EdgeInsets.fromLTRB(44, 0, 44, pad.bottom + 20),
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Semantics(
+                button: true,
+                label: 'Choose from photos',
+                child: GestureDetector(
+                  onTap: () => Navigator.of(context).pushReplacementNamed('/import'),
+                  child: Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(color: const Color(0xFF2E2A26), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white, width: 2)),
+                    child: const Icon(I.photo, color: Colors.white),
+                  ),
+                ),
+              ),
+              Semantics(
+                button: true,
+                label: 'Take photo',
+                child: GestureDetector(
+                  onTap: _shoot,
+                  child: Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 4)),
+                    alignment: Alignment.center,
+                    child: Container(width: 62, height: 62, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 52),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}

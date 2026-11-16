@@ -1,0 +1,137 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:fitted/engine/colors.dart';
+import 'package:fitted/engine/imageops.dart';
+import 'package:fitted/logic/outfits.dart';
+import 'package:fitted/logic/shop.dart';
+import 'package:fitted/models.dart';
+import 'package:fitted/store/app_store.dart';
+import 'package:fitted/store/storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Item item(String id, Category c, String colour, {List<String> occ = const [], int warmth = 1}) {
+  final p = palette.firstWhere((x) => x.name == colour);
+  return Item(id: id, createdAt: 0, name: '$colour ${c.name}', category: c, colours: [colourInfoOf(colourOf(name: p.name, hex: p.hex))], occasions: occ, warmth: warmth);
+}
+
+class MemStorage implements Storage {
+  String? db;
+  final blobs = <String, Uint8List>{};
+  @override
+  Future<String?> readDb() async => db;
+  @override
+  Future<void> writeDb(String json) async => db = json;
+  @override
+  Future<Uint8List?> readBlob(String key) async => blobs[key];
+  @override
+  Future<void> writeBlob(String key, Uint8List bytes) async => blobs[key] = bytes;
+  @override
+  Future<void> deleteBlob(String key) async => blobs.remove(key);
+  @override
+  Future<void> wipe() async {
+    db = null;
+    blobs.clear();
+  }
+
+  @override
+  Future<String?> exportFile(String name, Uint8List bytes) async => null;
+}
+
+void main() {
+  const ctx = OutfitContext(temp: 28, rain: 0, occasion: 'Office');
+
+  test('colour names', () {
+    expect(nameColour(hexToLab('#23304f')).name, 'Navy');
+    expect(nameColour(rgbToLab(250, 250, 248)).name, 'White');
+    expect(nameColour(rgbToLab(210, 45, 40)).name, 'Red');
+  });
+
+  test('colour relations', () {
+    Colour c(String n) => colourOf(name: n, hex: palette.firstWhere((p) => p.name == n).hex);
+    expect(relate(c('Navy'), c('Beige')).relation, Relation.neutral);
+    expect(relate(c('Red'), c('Navy')).relation, Relation.accent);
+    expect(relate(c('Black'), c('Black')).relation, Relation.tonal);
+    expect(relate(c('Red'), c('Green')).score, lessThan(0.8));
+  });
+
+  test('outfits come with four reasons and prefer accent-on-neutral', () {
+    final pieces = [
+      itemPiece(item('t1', Category.top, 'Red', occ: ['Office'])),
+      itemPiece(item('t2', Category.top, 'Purple', occ: ['Office'])),
+      itemPiece(item('b1', Category.bottom, 'Navy', occ: ['Office'])),
+      itemPiece(item('b2', Category.bottom, 'Orange', occ: ['Office'])),
+      itemPiece(item('s1', Category.shoes, 'White')),
+    ];
+    final out = generate(pieces, ctx);
+    expect(out, isNotEmpty);
+    expect(out.first.reasons.map((r) => r.key), ['colour', 'weather', 'occasion', 'rotation']);
+    expect(out.first.pieces.map((p) => p.key), containsAll(['b1', 's1']));
+    expect(out.first.parts.keys, containsAll(['colour', 'weather', 'occasion', 'rotation']));
+  });
+
+  test('cold weather adds a layer, warm weather skips it', () {
+    final pieces = [
+      itemPiece(item('t', Category.top, 'White')),
+      itemPiece(item('b', Category.bottom, 'Denim')),
+      itemPiece(item('o', Category.outer, 'Camel', warmth: 2)),
+    ];
+    expect(generate(pieces, ctx.copyWith(temp: 10)).first.layers.outer?.key, 'o');
+    final warm = generate(pieces, ctx).first;
+    expect(warm.layers.outer, isNull);
+    expect(warm.layers.skippedOuter, 'too warm today');
+  });
+
+  test('votes nudge the colour score', () {
+    final pieces = [itemPiece(item('t', Category.top, 'White')), itemPiece(item('b', Category.bottom, 'Navy'))];
+    final base = scoreOutfit(pieces, ctx).score;
+    final liked = scoreOutfit(pieces, const OutfitContext(temp: 28, rain: 0, occasion: 'Office', votes: {'neutral': 3})).score;
+    expect(liked, greaterThan(base));
+  });
+
+  test('affiliate links and rupees', () {
+    final c = Catalog('INR', '', {'Shop': StoreInfo('{url}?ref={tag}', 'my tag', '')}, []);
+    expect(affiliateUrl(c, Offer('Shop', 999, 'https://example.com/p', '')), 'https://example.com/p?ref=my%20tag');
+    expect(affiliateUrl(c, Offer('Other', 999, 'https://example.com/q', '')), 'https://example.com/q');
+    expect(inr(999), '₹999');
+    expect(inr(123456), '₹1,23,456');
+    expect(inr(1529), '₹1,529');
+  });
+
+  test('shop looks use owned pieces and only buy what is missing', () async {
+    final cat = Catalog.fromJson(jsonDecode(await File('assets/catalog.json').readAsString()) as Map<String, dynamic>);
+    final closet = [itemPiece(item('t', Category.top, 'White', occ: ['Office'])), itemPiece(item('b', Category.bottom, 'Navy', occ: ['Office']))];
+    final looks = buildLooks(closet, cat.products, ctx, ['Office']);
+    expect(looks, isNotEmpty);
+    for (final l in looks) {
+      expect(l.owned, isNotEmpty);
+      expect(l.missing.every((p) => !p.owned), isTrue);
+    }
+    expect(fitsCount(cat.products.first, closet), greaterThanOrEqualTo(0));
+  });
+
+  test('store: wear log, backup and restore', () async {
+    final mem = MemStorage();
+    final s = AppStore(storage: mem);
+    await s.load();
+    final png = await s.putBlob(Uint8List.fromList([1, 2, 3]), 'png');
+    final it = item('x', Category.top, 'Navy')..image = png;
+    s.putItems([it]);
+    s.logWear(['x']);
+    expect(s.wearCounts['x'], 1);
+    expect(s.lastWorn['x'], 0);
+    final backup = await s.exportAll();
+    await s.deleteAll();
+    expect(s.items, isEmpty);
+    await s.importAll(backup);
+    expect(s.item('x')?.name, 'Navy top');
+    expect(await s.blob(png), [1, 2, 3]);
+    expect(s.wearCounts['x'], 1);
+  });
+
+  test('dates', () {
+    expect(addDays('2026-02-28', 1), '2026-03-01');
+    expect(daysBetween('2026-11-10', '2026-11-16'), 6);
+  });
+}

@@ -1,0 +1,405 @@
+// Everything the user owns, kept on the phone. One ChangeNotifier the whole UI listens to.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:http/http.dart' as http;
+
+import '../logic/outfits.dart';
+import '../logic/weather.dart';
+import '../models.dart';
+import 'storage.dart';
+
+final _rnd = math.Random();
+String uid() => '${_rnd.nextInt(0x7fffffff).toRadixString(36)}${DateTime.now().millisecondsSinceEpoch.toRadixString(36).substring(4)}';
+
+String todayISO([DateTime? d]) {
+  final x = d ?? DateTime.now();
+  return '${x.year.toString().padLeft(4, '0')}-${x.month.toString().padLeft(2, '0')}-${x.day.toString().padLeft(2, '0')}';
+}
+
+DateTime parseISO(String iso) => DateTime(int.parse(iso.substring(0, 4)), int.parse(iso.substring(5, 7)), int.parse(iso.substring(8, 10)), 12);
+String addDays(String iso, int n) => todayISO(parseISO(iso).add(Duration(days: n)));
+int daysBetween(String a, String b) => (parseISO(b).difference(parseISO(a)).inHours / 24).round();
+
+class PendingPurchase {
+  final String productId, store;
+  final int price, at;
+  PendingPurchase(this.productId, this.store, this.price, this.at);
+  Map<String, dynamic> toJson() => {'productId': productId, 'store': store, 'price': price, 'at': at};
+  static PendingPurchase? fromJson(Object? j) {
+    if (j is! Map) return null;
+    return PendingPurchase(j['productId'] as String, j['store'] as String, (j['price'] as num).toInt(), (j['at'] as num).toInt());
+  }
+}
+
+class AppStore extends ChangeNotifier {
+  AppStore({Storage? storage}) : storage = storage ?? createStorage();
+  final Storage storage;
+
+  bool loaded = false;
+  List<Item> items = [];
+  List<WearLog> wears = [];
+  List<Outfit> outfits = [];
+  Map<String, Plan> plans = {};
+  Map<String, WishEntry> wishlist = {};
+  List<Click> clicks = [];
+  Map<String, dynamic> settings = {};
+
+  Catalog? catalog;
+  String catalogError = '';
+  Weather? weather;
+
+  int _version = 0;
+  int get version => _version;
+
+  // ------------------------------------------------------------ load / save
+  Future<void> load() async {
+    try {
+      final s = await storage.readDb();
+      if (s != null) _fromJson(jsonDecode(s) as Map<String, dynamic>);
+    } catch (e) {
+      debugPrint('Could not read the closet: $e');
+    }
+    loaded = true;
+    _changed(save: false);
+    unawaited(loadCatalog());
+    unawaited(refreshWeather());
+  }
+
+  void _fromJson(Map<String, dynamic> j) {
+    List<Map<String, dynamic>> list(String k) => ((j[k] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    items = list('items').map(Item.fromJson).toList();
+    wears = list('wears').map(WearLog.fromJson).toList();
+    outfits = list('outfits').map(Outfit.fromJson).toList();
+    plans = {for (final p in list('plans').map(Plan.fromJson)) p.date: p};
+    wishlist = {for (final w in list('wishlist').map(WishEntry.fromJson)) w.productId: w};
+    clicks = list('clicks').map(Click.fromJson).toList();
+    settings = Map<String, dynamic>.from((j['settings'] as Map?) ?? {});
+  }
+
+  Map<String, dynamic> toJson() => {
+        'app': 'fitted',
+        'version': 1,
+        'items': items.map((e) => e.toJson()).toList(),
+        'wears': wears.map((e) => e.toJson()).toList(),
+        'outfits': outfits.map((e) => e.toJson()).toList(),
+        'plans': plans.values.map((e) => e.toJson()).toList(),
+        'wishlist': wishlist.values.map((e) => e.toJson()).toList(),
+        'clicks': clicks.map((e) => e.toJson()).toList(),
+        'settings': settings,
+      };
+
+  Timer? _saveTimer;
+  void _changed({bool save = true}) {
+    _version++;
+    _pieces = null;
+    _lastWorn = null;
+    _counts = null;
+    notifyListeners();
+    if (save) {
+      _saveTimer?.cancel();
+      _saveTimer = Timer(const Duration(milliseconds: 250), flush);
+    }
+  }
+
+  Future<void> flush() async {
+    _saveTimer?.cancel();
+    await storage.writeDb(jsonEncode(toJson()));
+  }
+
+  // ------------------------------------------------------------ settings
+  T setting<T>(String key, T fallback) {
+    final v = settings[key];
+    if (v == null) return fallback;
+    if (fallback is List<String> && v is List) return v.map((e) => e.toString()).toList() as T;
+    if (fallback is Map<String, String> && v is Map) return v.map((k, x) => MapEntry(k.toString(), x.toString())) as T;
+    if (fallback is Map<String, int> && v is Map) return v.map((k, x) => MapEntry(k.toString(), (x as num).toInt())) as T;
+    if (fallback is double && v is num) return v.toDouble() as T;
+    if (fallback is int && v is num) return v.toInt() as T;
+    return v is T ? v : fallback;
+  }
+
+  void setSetting(String key, Object? value) {
+    if (value == null) {
+      settings.remove(key);
+    } else {
+      settings[key] = value;
+    }
+    _changed();
+    if (key == 'place' || key == 'manualTemp') unawaited(refreshWeather());
+  }
+
+  String get name => setting<String>('name', '');
+  List<String> get occasions => setting<List<String>>('occasions', ['Office', 'Weekend']);
+  bool get onboarded => setting<bool>('onboarded', false);
+
+  // ------------------------------------------------------------ blobs (images)
+  final Map<String, Uint8List> _blobCache = {};
+  Future<String> putBlob(Uint8List bytes, String ext) async {
+    final key = '${uid()}.$ext';
+    _blobCache[key] = bytes;
+    await storage.writeBlob(key, bytes);
+    return key;
+  }
+
+  Uint8List? cachedBlob(String key) => _blobCache[key];
+  Future<Uint8List?> blob(String key) async {
+    final c = _blobCache[key];
+    if (c != null) return c;
+    final b = await storage.readBlob(key);
+    if (b != null) {
+      if (_blobCache.length > 120) _blobCache.remove(_blobCache.keys.first);
+      _blobCache[key] = b;
+    }
+    return b;
+  }
+
+  // ------------------------------------------------------------ items
+  Item? item(String id) {
+    for (final i in items) {
+      if (i.id == id) return i;
+    }
+    return null;
+  }
+
+  List<Item> get itemsNewestFirst => [...items]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+  void putItems(List<Item> list) {
+    for (final it in list) {
+      final k = items.indexWhere((x) => x.id == it.id);
+      if (k >= 0) {
+        items[k] = it;
+      } else {
+        items.add(it);
+      }
+    }
+    _changed();
+  }
+
+  Future<void> deleteItem(String id) async {
+    final it = item(id);
+    items.removeWhere((x) => x.id == id);
+    _changed();
+    if (it?.image != null) await storage.deleteBlob(it!.image!);
+    if (it?.srcCrop != null) await storage.deleteBlob(it!.srcCrop!);
+  }
+
+  // ------------------------------------------------------------ wear log
+  WearLog? wearOn(String date) {
+    for (final w in wears) {
+      if (w.date == date) return w;
+    }
+    return null;
+  }
+
+  void logWear(List<String> ids, [String? date]) {
+    final d = date ?? todayISO();
+    final w = wearOn(d);
+    if (w != null) {
+      w.itemIds = {...w.itemIds, ...ids}.toList();
+    } else {
+      wears.add(WearLog(uid(), d, ids));
+    }
+    _changed();
+  }
+
+  void unlogWear(List<String> ids, [String? date]) {
+    final w = wearOn(date ?? todayISO());
+    if (w == null) return;
+    w.itemIds = w.itemIds.where((i) => !ids.contains(i)).toList();
+    if (w.itemIds.isEmpty) wears.remove(w);
+    _changed();
+  }
+
+  Map<String, int>? _lastWorn, _counts;
+
+  /// Days since each item was last worn.
+  Map<String, int> get lastWorn {
+    if (_lastWorn != null) return _lastWorn!;
+    final today = todayISO();
+    final m = <String, int>{};
+    for (final w in wears) {
+      final d = daysBetween(w.date, today);
+      for (final id in w.itemIds) {
+        if (d >= 0 && (!m.containsKey(id) || d < m[id]!)) m[id] = d;
+      }
+    }
+    return _lastWorn = m;
+  }
+
+  Map<String, int> get wearCounts {
+    if (_counts != null) return _counts!;
+    final m = <String, int>{};
+    for (final w in wears) {
+      for (final id in w.itemIds) {
+        m[id] = (m[id] ?? 0) + 1;
+      }
+    }
+    return _counts = m;
+  }
+
+  List<Piece>? _pieces;
+  List<Piece> get pieces {
+    if (_pieces != null) return _pieces!;
+    final today = todayISO();
+    final last = lastWorn;
+    return _pieces = itemsNewestFirst
+        .map((it) => itemPiece(it, last[it.id] ?? daysBetween(todayISO(DateTime.fromMillisecondsSinceEpoch(it.createdAt)), today) + 30))
+        .toList();
+  }
+
+  /// Item ids and catalog products ('p:' + id) to pieces.
+  List<Piece> resolve(List<String> keys) {
+    final out = <Piece>[];
+    for (final k in keys) {
+      if (k.startsWith('p:')) {
+        final p = catalog?.product(k.substring(2));
+        if (p != null) out.add(productPiece(p));
+      } else {
+        for (final p in pieces) {
+          if (p.key == k) {
+            out.add(p);
+            break;
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------ outfits & plans
+  void saveOutfit(Outfit o) {
+    outfits.removeWhere((x) => x.id == o.id);
+    outfits.add(o);
+    _changed();
+  }
+
+  void deleteOutfit(String id) {
+    outfits.removeWhere((x) => x.id == id);
+    _changed();
+  }
+
+  void setPlan(Plan p) {
+    plans[p.date] = p;
+    _changed();
+  }
+
+  void clearPlan(String date) {
+    plans.remove(date);
+    _changed();
+  }
+
+  // ------------------------------------------------------------ wishlist & clicks
+  void putWish(WishEntry w) {
+    wishlist[w.productId] = w;
+    _changed();
+  }
+
+  void removeWish(String productId) {
+    wishlist.remove(productId);
+    _changed();
+  }
+
+  void addClick(Click c) {
+    clicks.add(c);
+    if (clicks.length > 500) clicks.removeAt(0);
+    _changed();
+  }
+
+  PendingPurchase? get pendingPurchase => PendingPurchase.fromJson(settings['pendingPurchase']);
+  set pendingPurchase(PendingPurchase? p) => setSetting('pendingPurchase', p?.toJson());
+
+  // ------------------------------------------------------------ outfit context
+  OutfitContext get outfitContext {
+    final occ = setting<String>('todayOccasion', '');
+    final weekend = DateTime.now().weekday >= 6;
+    final list = occasions;
+    final chosen = occ.isNotEmpty
+        ? occ
+        : (weekend ? (list.contains('Weekend') ? 'Weekend' : (list.isNotEmpty ? list.first : 'Casual')) : (list.isNotEmpty ? list.first : 'Casual'));
+    return OutfitContext(temp: weather?.temp ?? setting<double>('manualTemp', 28), rain: weather?.rain ?? 0, occasion: chosen, votes: setting<Map<String, int>>('votes', {}));
+  }
+
+  // ------------------------------------------------------------ catalog
+  Future<Catalog?> loadCatalog({bool force = false}) async {
+    if (catalog != null && !force) return catalog;
+    final custom = setting<String>('catalogUrl', '');
+    try {
+      Map<String, dynamic> j;
+      if (custom.isNotEmpty) {
+        final r = await http.get(Uri.parse(custom)).timeout(const Duration(seconds: 15));
+        if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode}');
+        j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+        settings['catalogCache'] = j;
+      } else {
+        j = jsonDecode(await rootBundle.loadString('assets/catalog.json')) as Map<String, dynamic>;
+      }
+      catalog = Catalog.fromJson(j);
+      catalogError = '';
+    } catch (e) {
+      final cached = settings['catalogCache'];
+      if (cached is Map) {
+        catalog = Catalog.fromJson(Map<String, dynamic>.from(cached));
+      } else {
+        catalogError = 'Shop is offline';
+      }
+    }
+    _changed(save: false);
+    return catalog;
+  }
+
+  // ------------------------------------------------------------ weather
+  Future<void> refreshWeather({bool force = false}) async {
+    weather = await getWeather(this, force: force);
+    _changed(save: false);
+  }
+
+  // ------------------------------------------------------------ backup
+  Future<Uint8List> exportAll() async {
+    final j = toJson();
+    final blobs = <String, String>{};
+    for (final it in items) {
+      for (final k in [it.image, it.srcCrop]) {
+        if (k == null) continue;
+        final b = await blob(k);
+        if (b != null) blobs[k] = base64Encode(b);
+      }
+    }
+    j['exportedAt'] = DateTime.now().toIso8601String();
+    j['blobs'] = blobs;
+    return Uint8List.fromList(utf8.encode(jsonEncode(j)));
+  }
+
+  Future<void> importAll(Uint8List bytes) async {
+    final j = jsonDecode(utf8.decode(bytes));
+    if (j is! Map || j['app'] != 'fitted') throw const FormatException('Not a Fitted backup file');
+    final blobs = (j['blobs'] as Map?) ?? {};
+    for (final e in blobs.entries) {
+      final b = base64Decode(e.value as String);
+      await storage.writeBlob(e.key as String, b);
+      _blobCache[e.key as String] = b;
+    }
+    final keep = settings;
+    _fromJson(Map<String, dynamic>.from(j));
+    settings = {...keep, ...settings};
+    _changed();
+    await flush();
+  }
+
+  Future<void> deleteAll() async {
+    await storage.wipe();
+    items = [];
+    wears = [];
+    outfits = [];
+    plans = {};
+    wishlist = {};
+    clicks = [];
+    settings = {};
+    _blobCache.clear();
+    _changed();
+    await flush();
+  }
+}

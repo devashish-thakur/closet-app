@@ -1,0 +1,193 @@
+// The cutout engine as the app uses it: decodes a photo, runs the two networks with ONNX Runtime
+// on the phone, and does all the image work in a background isolate. Nothing leaves the device.
+import 'dart:async';
+import 'dart:isolate';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
+import 'package:image/image.dart' as im;
+
+import 'colors.dart';
+import 'imageops.dart';
+import 'pipeline.dart';
+
+class CutoutGarment {
+  final String label;
+  final Uint8List png; // transparent cutout
+  final Uint8List src; // the photo behind it (same crop), JPEG, for the Keep brush
+  final int w, h;
+  final List<ColourInfo> colours;
+  final List<String> notes;
+  CutoutGarment(this.label, this.png, this.src, this.w, this.h, this.colours, this.notes);
+}
+
+class CutoutResult {
+  final String mode;
+  final bool person;
+  final List<CutoutGarment> garments;
+  final List<String> skipped;
+  final Uint8List thumb;
+  final Map<String, int> timings;
+  CutoutResult(this.mode, this.person, this.garments, this.skipped, this.thumb, this.timings);
+}
+
+typedef EngineProgress = void Function(String stage, double fraction);
+
+/// Heavy pure-Dart work goes to a background isolate (web has none, so it runs inline there).
+Future<R> _bg<R>(R Function() f) => kIsWeb ? Future<R>(f) : Isolate.run(f);
+
+class CutoutEngine {
+  CutoutEngine._();
+  static final CutoutEngine instance = CutoutEngine._();
+
+  static const clothAsset = 'assets/models/cloth.onnx';
+  static const personAsset = 'assets/models/person.onnx';
+
+  OrtSession? _cloth, _person;
+  Future<void>? _loading;
+  bool get ready => _cloth != null && _person != null;
+
+  /// Working resolution: the longest side of the photo is brought to this many pixels.
+  int maxSide = 1024;
+
+  Future<void> warmUp() => _loading ??= _load().catchError((Object e) {
+        _loading = null;
+        throw e;
+      });
+
+  Future<void> _load() async {
+    final ort = OnnxRuntime();
+    // 4 threads suits phones (big cores); the web runtime picks its own thread count
+    final opts = kIsWeb ? OrtSessionOptions() : OrtSessionOptions(intraOpNumThreads: 4);
+    if (kIsWeb) {
+      // the web plugin fetches the model by URL; Flutter serves assets under assets/
+      _cloth = await ort.createSession('assets/$clothAsset', options: opts);
+      _person = await ort.createSession('assets/$personAsset', options: opts);
+    } else {
+      _cloth = await ort.createSessionFromAsset(clothAsset, options: opts);
+      _person = await ort.createSessionFromAsset(personAsset, options: opts);
+    }
+  }
+
+  Future<Float32List> _run(OrtSession s, Float32List x, List<int> shape) async {
+    final v = await OrtValue.fromList(x, shape);
+    try {
+      final out = await s.run({s.inputNames.first: v});
+      final o = out[s.outputNames.first] ?? out.values.first;
+      final data = await o.asFlattenedList();
+      for (final t in out.values) {
+        await t.dispose();
+      }
+      if (data is Float32List) return data;
+      return Float32List.fromList(data.map((e) => (e as num).toDouble()).toList());
+    } finally {
+      await v.dispose();
+    }
+  }
+
+  /// Cut every garment out of one photo (JPEG/PNG/HEIC bytes as the picker returns them).
+  Future<CutoutResult> process(Uint8List bytes, {EngineProgress? onProgress}) async {
+    final p = onProgress ?? (_, _) {};
+    p('Preparing the models', 0.02);
+    await warmUp();
+    p('Reading the photo', 0.04);
+    final img = await decodeForEngine(bytes, maxSide);
+    final w = img.w, h = img.h;
+    final timings = <String, int>{};
+    final sw = Stopwatch()..start();
+    void lap(String k) {
+      timings[k] = sw.elapsedMilliseconds;
+      sw.reset();
+    }
+
+    p('Finding clothes', 0.08);
+    final x1 = await _bg(() => toCHW(img, 768, true));
+    final logits = await _run(_cloth!, x1, [1, 3, 768, 768]);
+    final P = await _bg(() => parsePlanes(logits, w, h));
+    lap('parse');
+    p('Finding the person', 0.35);
+    final x2 = await _bg(() => toCHW(img, 1024, false));
+    final sal = await _run(_person!, x2, [1, 3, 1024, 1024]);
+    final F = await _bg(() => saliencyPlane(sal, w, h));
+    lap('saliency');
+    final crops = await _bg(() => zoomCrops(img, P, F));
+    if (crops.isNotEmpty) {
+      p('Looking closer', 0.5);
+      for (final rect in crops) {
+        final crop = cropImage(img, rect[0], rect[1], rect[2], rect[3]);
+        final xc = await _bg(() => toCHW(crop, 768, true));
+        final lc = await _run(_cloth!, xc, [1, 3, 768, 768]);
+        final pc = await _bg(() => parsePlanes(lc, crop.w, crop.h));
+        pasteParse(P, w, rect, pc);
+      }
+      lap('zoom');
+    }
+    p('Separating garments', 0.62);
+    final out = await _bg(() => _finish(img, P, F));
+    lap('post');
+    out.timings.addAll(timings);
+    p('Done', 1);
+    return out;
+  }
+}
+
+/// Post-processing + encoding, in the background isolate.
+CutoutResult _finish(RGBImage img, List<Float32List> P, Float32List F) {
+  final r = postProcess(img, P, F);
+  final garments = <CutoutGarment>[];
+  for (final g in r.garments) {
+    final b = g.bbox!;
+    final cw = b[2] - b[0], ch = b[3] - b[1];
+    final rgba = Uint8List(cw * ch * 4);
+    for (var i = 0; i < cw * ch; i++) {
+      final a = clamp8(g.alpha![i] * 255);
+      if (a > 0) {
+        rgba[i * 4] = g.rgb![i * 3];
+        rgba[i * 4 + 1] = g.rgb![i * 3 + 1];
+        rgba[i * 4 + 2] = g.rgb![i * 3 + 2];
+      }
+      rgba[i * 4 + 3] = a;
+    }
+    final png = im.encodePng(im.Image.fromBytes(width: cw, height: ch, bytes: rgba.buffer, numChannels: 4), level: 6);
+    final srcRgb = g.image ?? img.rgb;
+    final crop = Uint8List(cw * ch * 3);
+    for (var y = 0; y < ch; y++) {
+      crop.setRange(y * cw * 3, (y + 1) * cw * 3, srcRgb, ((y + b[1]) * img.w + b[0]) * 3);
+    }
+    final jpg = im.encodeJpg(im.Image.fromBytes(width: cw, height: ch, bytes: crop.buffer, numChannels: 3), quality: 90);
+    garments.add(CutoutGarment(g.label, png, jpg, cw, ch, g.colours, g.notes));
+  }
+  final ts = math.min(1.0, 360 / math.max(img.w, img.h));
+  final small = resizeRGB(img, math.max(1, (img.w * ts).round()), math.max(1, (img.h * ts).round()));
+  final thumb = im.encodeJpg(im.Image.fromBytes(width: small.w, height: small.h, bytes: small.rgb.buffer, numChannels: 3), quality: 82);
+  return CutoutResult(r.mode, r.person, garments, r.skipped, thumb, Map.of(r.timings));
+}
+
+/// Decode with the platform codec (applies EXIF rotation), composite on white, shrink to maxSide.
+Future<RGBImage> decodeForEngine(Uint8List bytes, int maxSide) async {
+  final codec = await ui.instantiateImageCodec(bytes);
+  final frame = await codec.getNextFrame();
+  final src = frame.image;
+  final s = math.min(1.0, maxSide / math.max(src.width, src.height));
+  final w = math.max(1, (src.width * s).round()), h = math.max(1, (src.height * s).round());
+  final rec = ui.PictureRecorder();
+  final canvas = ui.Canvas(rec);
+  final dst = ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble());
+  canvas.drawRect(dst, ui.Paint()..color = const ui.Color(0xFFFFFFFF));
+  canvas.drawImageRect(src, ui.Rect.fromLTWH(0, 0, src.width.toDouble(), src.height.toDouble()), dst, ui.Paint()..filterQuality = ui.FilterQuality.medium);
+  final scaled = await rec.endRecording().toImage(w, h);
+  final bd = await scaled.toByteData(format: ui.ImageByteFormat.rawRgba);
+  src.dispose();
+  scaled.dispose();
+  codec.dispose();
+  final rgba = bd!.buffer.asUint8List();
+  final rgb = Uint8List(w * h * 3);
+  for (var i = 0; i < w * h; i++) {
+    rgb[i * 3] = rgba[i * 4];
+    rgb[i * 3 + 1] = rgba[i * 4 + 1];
+    rgb[i * 3 + 2] = rgba[i * 4 + 2];
+  }
+  return RGBImage(w, h, rgb);
+}

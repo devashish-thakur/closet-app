@@ -1,0 +1,371 @@
+// Outfit engine: rule-based (no AI model). Every pick comes with the reasons behind it.
+import 'dart:math' as math;
+
+import '../engine/colors.dart';
+import '../engine/imageops.dart' show rgbToLab;
+import '../models.dart';
+
+class Colour {
+  final String name, hex;
+  final List<double> lab;
+  final bool neutral;
+  const Colour(this.name, this.hex, this.lab, this.neutral);
+}
+
+class Piece {
+  final String key; // item id or 'p:' + product id
+  final bool owned;
+  final Item? item;
+  final Product? product;
+  final Category category;
+  final String? style;
+  final String name;
+  final Colour colour;
+  final int warmth;
+  final List<String> occasions;
+  final int? lastWorn; // days since worn (owned only)
+  Piece({
+    required this.key,
+    required this.owned,
+    this.item,
+    this.product,
+    required this.category,
+    this.style,
+    required this.name,
+    required this.colour,
+    required this.warmth,
+    required this.occasions,
+    this.lastWorn,
+  });
+}
+
+enum Relation { neutral, accent, tonal, analogous, complementary, clash }
+
+/// Short names of the colour rules, for chips and pills.
+const relationLabel = {
+  Relation.neutral: 'Neutral pair',
+  Relation.accent: 'One accent colour',
+  Relation.tonal: 'Tonal',
+  Relation.analogous: 'Neighbouring colours',
+  Relation.complementary: 'Bold opposites',
+  Relation.clash: 'Colours clash',
+};
+
+class Reason {
+  final String key; // colour | weather | occasion | rotation
+  final String title, text;
+  const Reason(this.key, this.title, this.text);
+}
+
+class Layers {
+  final Piece base;
+  final Piece? outer;
+  final String? skippedOuter;
+  const Layers(this.base, this.outer, this.skippedOuter);
+}
+
+class ScoredOutfit {
+  final List<Piece> pieces;
+  final double score;
+  final Relation relation;
+  final double contrast; // 0 subtle .. 1 bold
+  final List<Reason> reasons;
+  final Layers layers;
+  /// Part scores (0..1) behind [score]: colour 45%, weather 25%, occasion 15%, rotation 15%.
+  final Map<String, double> parts;
+  ScoredOutfit(this.pieces, this.score, this.relation, this.contrast, this.reasons, this.layers, [this.parts = const {}]);
+  String reason(String key) => reasons.firstWhere((r) => r.key == key).text;
+}
+
+class OutfitContext {
+  final double temp, rain;
+  final String occasion;
+  final Map<String, int> votes;
+  const OutfitContext({required this.temp, required this.rain, required this.occasion, this.votes = const {}});
+  OutfitContext copyWith({double? temp, double? rain, String? occasion}) =>
+      OutfitContext(temp: temp ?? this.temp, rain: rain ?? this.rain, occasion: occasion ?? this.occasion, votes: votes);
+}
+
+final Map<String, NamedColour> _paletteByName = {for (final p in palette) p.name.toLowerCase(): p};
+
+Colour colourOf({required String name, required String hex, List<double>? lab, bool? neutral}) {
+  final named = _paletteByName[name.toLowerCase()];
+  return Colour(name, hex, lab ?? hexToLab(hex), neutral ?? named?.neutral ?? true);
+}
+
+Colour colourOfInfo(ColourInfo? c) {
+  if (c == null) return Colour('Grey', '#8c8f96', rgbToLab(140, 143, 150), true);
+  return colourOf(name: c.name, hex: c.hex, lab: c.lab, neutral: c.neutral);
+}
+
+Piece itemPiece(Item it, [int? daysSinceWorn]) => Piece(
+      key: it.id,
+      owned: true,
+      item: it,
+      category: it.category,
+      style: it.style,
+      name: it.name,
+      colour: colourOfInfo(it.colours.isEmpty ? null : it.colours.first),
+      warmth: it.warmth == 0 ? 1 : it.warmth,
+      occasions: it.occasions,
+      lastWorn: daysSinceWorn,
+    );
+
+Piece productPiece(Product p) => Piece(
+      key: 'p:${p.id}',
+      owned: false,
+      product: p,
+      category: p.category,
+      style: p.style,
+      name: p.title,
+      colour: colourOf(name: p.colourName, hex: p.colourHex),
+      warmth: p.warmth,
+      occasions: p.occasions,
+    );
+
+double _hue(Colour c) => math.atan2(c.lab[2], c.lab[1]) * 180 / math.pi;
+double _chroma(Colour c) => math.sqrt(c.lab[1] * c.lab[1] + c.lab[2] * c.lab[2]);
+String _lower(String s) => s.toLowerCase();
+
+class Relate {
+  final Relation relation;
+  final double score, contrast;
+  final String text;
+  const Relate(this.relation, this.score, this.contrast, this.text);
+}
+
+Relate relate(Colour a, Colour b) {
+  final contrast = math.min(1.0, (a.lab[0] - b.lab[0]).abs() / 70);
+  final A = a.name, B = _lower(b.name);
+  if (a.name == b.name) {
+    return a.neutral
+        ? Relate(Relation.tonal, 0.78, contrast, 'All ${_lower(A)} — one colour, head to toe')
+        : Relate(Relation.tonal, 0.72, contrast, 'Tonal ${_lower(A)} — confident, one colour');
+  }
+  if (a.neutral && b.neutral) {
+    if (contrast < 0.3) return Relate(Relation.neutral, 0.86, contrast, '$A and $B — a calm, low-contrast pair');
+    if (contrast > 0.6) return Relate(Relation.neutral, 0.88, contrast, '$A and $B — crisp, high contrast');
+    return Relate(Relation.neutral, 0.9, contrast, '$A and $B — easy neutrals that always work');
+  }
+  if (a.neutral != b.neutral) {
+    final acc = a.neutral ? b : a, neu = a.neutral ? a : b;
+    return Relate(Relation.accent, 0.95, contrast, '${acc.name} stands out against ${_lower(neu.name)}');
+  }
+  var d = (_hue(a) - _hue(b)).abs();
+  if (d > 180) d = 360 - d;
+  if (_chroma(a) < 12 || _chroma(b) < 12 || d < 40) return Relate(Relation.analogous, 0.8, contrast, '$A and $B sit side by side on the colour wheel');
+  if (d > 150) return Relate(Relation.complementary, 0.7, contrast, '$A and $B are opposites — bold on purpose');
+  return Relate(Relation.clash, 0.25, contrast, '$A and $B compete for attention');
+}
+
+int neededWarmth(double temp) => temp >= 20 ? 1 : (temp >= 14 ? 2 : 3);
+
+Piece? _find(List<Piece> ps, bool Function(Piece p) f) {
+  for (final p in ps) {
+    if (f(p)) return p;
+  }
+  return null;
+}
+
+ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
+  final base = _find(pieces, (p) => p.category == Category.top || p.category == Category.dress)!;
+  final bottom = _find(pieces, (p) => p.category == Category.bottom);
+  final outer = _find(pieces, (p) => p.category == Category.outer);
+  final shoes = _find(pieces, (p) => p.category == Category.shoes);
+  final reasons = <Reason>[];
+  // ---- colour
+  final main = bottom != null
+      ? relate(base.colour, bottom.colour)
+      : Relate(base.colour.neutral ? Relation.neutral : Relation.accent, 0.85, 0.3, 'A ${_lower(base.colour.name)} ${base.style ?? 'dress'} carries the outfit on its own');
+  var colourScore = main.score;
+  var colourText = main.text;
+  if (shoes != null) {
+    final s1 = relate(shoes.colour, base.colour), s2 = bottom != null ? relate(shoes.colour, bottom.colour) : s1;
+    final worst = math.min(s1.score, s2.score);
+    colourScore = 0.8 * colourScore + 0.2 * worst;
+    if (shoes.colour.name == base.colour.name || (shoes.colour.neutral && shoes.colour.lab[0] > 85 && base.colour.lab[0] > 85)) {
+      colourText += '; ${_lower(shoes.colour.name)} shoes echo the top';
+    } else if (worst < 0.4) {
+      colourText += '; the ${_lower(shoes.colour.name)} shoes fight it a little';
+    }
+  }
+  if (outer != null) colourScore = 0.85 * colourScore + 0.15 * relate(outer.colour, base.colour).score;
+  final vote = ctx.votes[main.relation.name] ?? 0;
+  colourScore = (colourScore + 0.04 * vote.clamp(-3, 3)).clamp(0.0, 1.0);
+  reasons.add(Reason('colour', 'Colour', colourText));
+  // ---- weather and layers
+  final need = neededWarmth(ctx.temp);
+  final have = math.max(base.warmth, bottom != null ? 1 : 0) + (outer?.warmth ?? 0);
+  final weatherScore = math.max(0.0, 1 - 0.35 * (have - need).abs());
+  final t = ctx.temp.round();
+  String wtext;
+  if (outer != null) {
+    wtext = '$t°: the ${_lower(outer.name)} goes over this';
+  } else if (need == 1) {
+    wtext = '$t° today: one breathable layer is enough';
+  } else {
+    wtext = '$t°: you may want a layer over this';
+  }
+  if (ctx.rain > 0.5 && bottom != null && bottom.colour.lab[0] < 45) {
+    wtext += '; dark bottoms hide rain splashes';
+  } else if (ctx.rain > 0.5) {
+    wtext += '; rain likely — take an umbrella';
+  }
+  reasons.add(Reason('weather', 'Layers & weather', wtext));
+  // ---- occasion
+  final fit = pieces.where((p) => p.category != Category.shoes).map((p) => p.occasions.isEmpty ? 0.6 : (p.occasions.contains(ctx.occasion) ? 1.0 : 0.2)).toList();
+  final occScore = fit.isEmpty ? 0.6 : fit.reduce((a, b) => a + b) / fit.length;
+  final offPiece = _find(pieces, (p) => p.occasions.isNotEmpty && !p.occasions.contains(ctx.occasion) && p.category != Category.shoes);
+  reasons.add(Reason(
+      'occasion',
+      'Occasion',
+      occScore > 0.8
+          ? 'Every piece works for ${_lower(ctx.occasion)}'
+          : offPiece != null
+              ? 'The ${_lower(offPiece.name)} is less suited to ${_lower(ctx.occasion)}'
+              : 'Fine for ${_lower(ctx.occasion)}'));
+  // ---- rotation
+  final owned = pieces.where((p) => p.owned && p.lastWorn != null).toList();
+  var rotScore = 0.7;
+  var rtext = 'Mixes pieces you wear often with ones you don’t';
+  if (owned.isNotEmpty) {
+    final fresh = owned.reduce((a, b) => (a.lastWorn ?? 0) >= (b.lastWorn ?? 0) ? a : b);
+    final recent = owned.where((p) => (p.lastWorn ?? 99) <= 1).toList();
+    rotScore = math.min(1.0, owned.fold<double>(0, (a, p) => a + math.min(1.0, (p.lastWorn ?? 30) / 7)) / owned.length);
+    if (recent.isNotEmpty) {
+      rtext = 'You wore the ${_lower(recent.first.name)} yesterday';
+    } else if ((fresh.lastWorn ?? 0) >= 10) {
+      rtext = 'The ${_lower(fresh.name)} hasn\'t been worn for ${fresh.lastWorn! >= 60 ? 'a couple of months' : '${fresh.lastWorn} days'}';
+    } else {
+      rtext = 'Keeps your wear spread evenly';
+    }
+  }
+  reasons.add(Reason('rotation', 'Rotation', rtext));
+  final score = 0.45 * colourScore + 0.25 * weatherScore + 0.15 * occScore + 0.15 * rotScore;
+  return ScoredOutfit(pieces, score, main.relation, main.contrast, reasons, Layers(base, outer, outer == null && need == 1 ? 'too warm today' : null),
+      {'colour': colourScore, 'weather': weatherScore, 'occasion': occScore, 'rotation': rotScore});
+}
+
+/// All sensible outfits from the pieces given, best first.
+List<ScoredOutfit> generate(List<Piece> pieces, OutfitContext ctx, [int limit = 40]) {
+  List<Piece> by(Category c) => pieces.where((p) => p.category == c).toList();
+  final tops = by(Category.top), bottoms = by(Category.bottom), dresses = by(Category.dress), outers = by(Category.outer), shoes = by(Category.shoes);
+  final need = neededWarmth(ctx.temp);
+  final bases = <List<Piece>>[];
+  for (final t in tops) {
+    for (final b in bottoms) {
+      bases.add([t, b]);
+    }
+  }
+  for (final d in dresses) {
+    bases.add([d]);
+  }
+  final out = <ScoredOutfit>[];
+  for (final combo in bases.take(600)) {
+    var set = List<Piece>.from(combo);
+    if (shoes.isNotEmpty) {
+      var best = shoes.first;
+      var bs = -1.0;
+      for (final s in shoes) {
+        final v = scoreOutfit([...combo, s], ctx).score;
+        if (v > bs) {
+          bs = v;
+          best = s;
+        }
+      }
+      set.add(best);
+    }
+    if (need > 1 && outers.isNotEmpty) {
+      Piece? best;
+      var bs = scoreOutfit(set, ctx).score;
+      for (final o in outers) {
+        final v = scoreOutfit([...set, o], ctx).score;
+        if (v > bs) {
+          bs = v;
+          best = o;
+        }
+      }
+      if (best != null) set = [...set, best];
+    }
+    out.add(scoreOutfit(set, ctx));
+  }
+  out.sort((a, b) => b.score.compareTo(a.score));
+  // diversity: do not show the same top three times in a row
+  final picked = <ScoredOutfit>[];
+  final used = <String, int>{};
+  for (final o in out) {
+    final k = o.pieces.first.key;
+    if ((used[k] ?? 0) >= 2 && picked.length < limit / 2) continue;
+    used[k] = (used[k] ?? 0) + 1;
+    picked.add(o);
+    if (picked.length >= limit) break;
+  }
+  return picked;
+}
+
+List<Category> _partners(Category c) => switch (c) {
+      Category.top => [Category.bottom],
+      Category.bottom => [Category.top],
+      Category.outer => [Category.top, Category.dress],
+      Category.shoes => [Category.top, Category.dress, Category.bottom],
+      Category.dress => [Category.shoes, Category.outer],
+      Category.accessory => [],
+    };
+
+/// How many outfits from the closet a product would complete (pairs at a good colour score).
+int fitsCount(Product p, List<Piece> closet) {
+  final pc = productPiece(p);
+  final cats = _partners(p.category);
+  return closet.where((q) => cats.contains(q.category) && relate(pc.colour, q.colour).score >= 0.75).length;
+}
+
+class Look {
+  final String id, title, occasion;
+  final ScoredOutfit outfit;
+  final List<Piece> owned, missing;
+  final int total;
+  Look(this.id, this.title, this.occasion, this.outfit, this.owned, this.missing, this.total);
+}
+
+/// Shop-a-look: complete outfits built on the user's own pieces, with the missing pieces from the catalog.
+List<Look> buildLooks(List<Piece> closet, List<Product> products, OutfitContext ctx, List<String> occasions) {
+  final catalog = products.map(productPiece).toList();
+  final looks = <Look>[];
+  final seen = <String>{};
+  final seeds = closet.where((p) => p.category == Category.top || p.category == Category.bottom || p.category == Category.dress).take(12).toList();
+  for (final occ in occasions) {
+    final c = ctx.copyWith(occasion: occ);
+    final pool = [...closet, ...catalog.where((p) => p.occasions.contains(occ))];
+    for (final seed in seeds) {
+      final options = generate(pool.where((p) => p.category != seed.category || p.key == seed.key).toList(), c, 30)
+          .where((o) => o.pieces.any((p) => p.key == seed.key) && o.pieces.any((p) => !p.owned))
+          .toList();
+      if (options.isEmpty) continue;
+      final best = options.first;
+      final key = (best.pieces.map((p) => p.key).toList()..sort()).join('|');
+      if (!seen.add(key)) continue;
+      final owned = best.pieces.where((p) => p.owned).toList(), missing = best.pieces.where((p) => !p.owned).toList();
+      final total = missing.fold<int>(0, (a, p) => a + (p.product?.offers.first.price ?? 0));
+      looks.add(Look(key, lookTitle(occ, best), occ, best, owned, missing, total));
+    }
+  }
+  looks.sort((a, b) => a.missing.length != b.missing.length ? a.missing.length - b.missing.length : b.outfit.score.compareTo(a.outfit.score));
+  return looks.take(12).toList();
+}
+
+String lookTitle(String occ, ScoredOutfit o) {
+  const names = {
+    'Office': ['Smart casual', 'Desk to dinner', 'Client day'],
+    'College': ['Campus easy', 'Lecture day'],
+    'Casual': ['Easy everyday', 'Off-duty'],
+    'Weekend': ['Weekend', 'Sunday market', 'Brunch'],
+    'Evenings out': ['Dinner date', 'Night out'],
+    'Gym': ['Gym'],
+    'Travel': ['Airport easy', 'Travel day'],
+  };
+  final list = names[occ] ?? [occ];
+  final colours = o.pieces.where((p) => p.category != Category.shoes).map((p) => _lower(p.colour.name)).toSet().take(2).toList();
+  return '${list[(o.pieces.first.key.length + colours.length) % list.length]} in ${colours.join(' & ')}';
+}
+
+ColourInfo colourInfoOf(Colour c, [double share = 1]) => ColourInfo(hex: c.hex, name: c.name, share: share, lab: c.lab, neutral: c.neutral);
