@@ -21,8 +21,13 @@ class Weather {
   final bool live;
   Weather(this.temp, this.rain, this.days, this.place, this.live);
   Map<String, dynamic> toJson() => {'temp': temp, 'rain': rain, 'days': days.map((d) => d.toJson()).toList(), 'place': place, 'live': live};
-  factory Weather.fromJson(Map j) =>
-      Weather((j['temp'] as num).toDouble(), (j['rain'] as num).toDouble(), ((j['days'] as List?) ?? []).map((d) => Day.fromJson(d as Map)).toList(), j['place'] as String? ?? '', j['live'] as bool? ?? false);
+  factory Weather.fromJson(Map j) => Weather(
+    (j['temp'] as num).toDouble(),
+    (j['rain'] as num).toDouble(),
+    ((j['days'] as List?) ?? []).map((d) => Day.fromJson(d as Map)).toList(),
+    j['place'] as String? ?? '',
+    j['live'] as bool? ?? false,
+  );
   Day? dayOf(String date) {
     for (final d in days) {
       if (d.date == date) return d;
@@ -49,8 +54,10 @@ Future<Weather> getWeather(AppStore store, {bool force = false}) async {
     return Weather.fromJson(cache['w'] as Map);
   }
   try {
-    final url = Uri.parse('https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}'
-        '&current=temperature_2m,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7&timezone=auto');
+    final url = Uri.parse(
+      'https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}'
+      '&current=temperature_2m,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=7&timezone=auto',
+    );
     final r = await http.get(url).timeout(const Duration(seconds: 12));
     if (r.statusCode != 200) throw Exception('${r.statusCode}');
     final j = jsonDecode(r.body) as Map<String, dynamic>;
@@ -58,8 +65,12 @@ Future<Weather> getWeather(AppStore store, {bool force = false}) async {
     final times = (daily['time'] as List).cast<String>();
     final days = <Day>[
       for (var i = 0; i < times.length; i++)
-        Day(times[i], (daily['temperature_2m_max'][i] as num).toDouble(), (daily['temperature_2m_min'][i] as num).toDouble(),
-            ((daily['precipitation_probability_max'][i] as num?) ?? 0).toDouble() / 100),
+        Day(
+          times[i],
+          (daily['temperature_2m_max'][i] as num).toDouble(),
+          (daily['temperature_2m_min'][i] as num).toDouble(),
+          ((daily['precipitation_probability_max'][i] as num?) ?? 0).toDouble() / 100,
+        ),
     ];
     final cur = j['current'] as Map<String, dynamic>?;
     final w = Weather(
@@ -78,7 +89,9 @@ Future<Weather> getWeather(AppStore store, {bool force = false}) async {
 }
 
 Future<Place?> findPlace(String name) async {
-  final r = await http.get(Uri.parse('https://geocoding-api.open-meteo.com/v1/search?name=${Uri.encodeQueryComponent(name)}&count=1')).timeout(const Duration(seconds: 12));
+  final r = await http
+      .get(Uri.parse('https://geocoding-api.open-meteo.com/v1/search?name=${Uri.encodeQueryComponent(name)}&count=1'))
+      .timeout(const Duration(seconds: 12));
   final j = jsonDecode(r.body) as Map<String, dynamic>;
   final res = j['results'] as List?;
   if (res == null || res.isEmpty) return null;
@@ -91,6 +104,8 @@ Future<Place> placeFromDevice() async {
   var perm = await Geolocator.checkPermission();
   if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
   if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) throw Exception('Location permission denied');
-  final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 10)));
+  final pos = await Geolocator.getCurrentPosition(
+    locationSettings: const LocationSettings(accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 10)),
+  );
   return Place(pos.latitude, pos.longitude, 'Current location');
 }

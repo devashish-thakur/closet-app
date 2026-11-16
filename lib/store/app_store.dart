@@ -81,16 +81,16 @@ class AppStore extends ChangeNotifier {
   }
 
   Map<String, dynamic> toJson() => {
-        'app': 'fitted',
-        'version': 1,
-        'items': items.map((e) => e.toJson()).toList(),
-        'wears': wears.map((e) => e.toJson()).toList(),
-        'outfits': outfits.map((e) => e.toJson()).toList(),
-        'plans': plans.values.map((e) => e.toJson()).toList(),
-        'wishlist': wishlist.values.map((e) => e.toJson()).toList(),
-        'clicks': clicks.map((e) => e.toJson()).toList(),
-        'settings': settings,
-      };
+    'app': 'fitted',
+    'version': 1,
+    'items': items.map((e) => e.toJson()).toList(),
+    'wears': wears.map((e) => e.toJson()).toList(),
+    'outfits': outfits.map((e) => e.toJson()).toList(),
+    'plans': plans.values.map((e) => e.toJson()).toList(),
+    'wishlist': wishlist.values.map((e) => e.toJson()).toList(),
+    'clicks': clicks.map((e) => e.toJson()).toList(),
+    'settings': settings,
+  };
 
   Timer? _saveTimer;
   void _changed({bool save = true}) {
@@ -320,7 +320,12 @@ class AppStore extends ChangeNotifier {
     final chosen = occ.isNotEmpty
         ? occ
         : (weekend ? (list.contains('Weekend') ? 'Weekend' : (list.isNotEmpty ? list.first : 'Casual')) : (list.isNotEmpty ? list.first : 'Casual'));
-    return OutfitContext(temp: weather?.temp ?? setting<double>('manualTemp', 28), rain: weather?.rain ?? 0, occasion: chosen, votes: setting<Map<String, int>>('votes', {}));
+    return OutfitContext(
+      temp: weather?.temp ?? setting<double>('manualTemp', 28),
+      rain: weather?.rain ?? 0,
+      occasion: chosen,
+      votes: setting<Map<String, int>>('votes', {}),
+    );
   }
 
   // ------------------------------------------------------------ catalog

@@ -11,6 +11,7 @@ abstract class Storage {
   Future<void> writeBlob(String key, Uint8List bytes);
   Future<void> deleteBlob(String key);
   Future<void> wipe();
+
   /// Writes a file the user can share (backups). Returns its path, or null on web.
   Future<String?> exportFile(String name, Uint8List bytes);
 }

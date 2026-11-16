@@ -20,11 +20,14 @@ class OutfitsTab extends StatelessWidget {
     return ValueListenableBuilder<int>(
       valueListenable: outfitsView,
       builder: (context, view, _) {
-        final header = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Outfits', style: T.h1),
-          const SizedBox(height: 14),
-          Seg(options: const ['Today', 'Planner', 'Saved'], index: view, onChanged: (i) => outfitsView.value = i),
-        ]);
+        final header = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Outfits', style: T.h1),
+            const SizedBox(height: 14),
+            Seg(options: const ['Today', 'Planner', 'Saved'], index: view, onChanged: (i) => outfitsView.value = i),
+          ],
+        );
         return switch (view) {
           1 => PlannerView(header: header),
           2 => SavedView(header: header),
@@ -45,6 +48,14 @@ class TodayView extends StatefulWidget {
 class _TodayViewState extends State<TodayView> {
   int i = 0;
   String? lastOcc;
+  final pager = PageController(viewportFraction: 1);
+
+  @override
+  void dispose() {
+    pager.dispose();
+    super.dispose();
+  }
+
   List<ScoredOutfit> outfits = [];
   String cacheKey = '';
 
@@ -60,6 +71,7 @@ class _TodayViewState extends State<TodayView> {
     if (lastOcc != ctx.occasion) {
       lastOcc = ctx.occasion;
       i = 0;
+      if (pager.hasClients) pager.jumpToPage(0);
     }
     // a plan for today comes first
     final plan = s.plans[todayISO()];
@@ -81,120 +93,214 @@ class _TodayViewState extends State<TodayView> {
         if (n >= 3 && (suggestion == null || n > suggestion.$2)) suggestion = (p, n);
       }
     }
-    return Screen(padding: const EdgeInsets.fromLTRB(20, 18, 20, 32), children: [
-      widget.header,
-      if (o == null)
-        EmptyState(
+    return Screen(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+      onRefresh: () => s.refreshWeather(force: true),
+      children: [
+        widget.header,
+        if (o == null)
+          EmptyState(
             icon: I.layers,
             title: 'Not enough clothes yet',
             text: 'Add at least one top and one bottom, or a dress, and outfits appear here.',
-            action: Btn('Add clothes', onTap: () => context.go('/import')))
-      else ...[
-        FCard(
-          radius: 26,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(
-                child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  if (isPlanned) const Pill('Planned', tone: Tone.accent),
-                  Pill('${_wd[DateTime.now().weekday - 1]} · ${ctx.temp.round()}°${s.weather?.live == true ? '' : ' (set in Settings)'}'),
-                  PopupMenuButton<String>(
-                    tooltip: 'Occasion',
-                    color: T.card,
-                    onSelected: (v) => s.setSetting('todayOccasion', v),
-                    itemBuilder: (_) => [for (final x in occList) PopupMenuItem(value: x, child: Text(x))],
-                    child: Pill('${ctx.occasion}  ▾'),
-                  ),
-                ]),
-              ),
-              Btn('Shuffle', kind: BtnKind.ghost, small: true, icon: I.shuffle, onTap: () => setState(() => i++)),
-            ]),
-            const SizedBox(height: 14),
-            Collage(pieces: o.pieces),
-            const SizedBox(height: 14),
-            Text(o.pieces.map((p) => p.name).join(' · '), style: T.small.copyWith(fontWeight: FontWeight.w600)),
-          ]),
-        ),
-        FCard(
-          onTap: () => context.go('/why?ids=${_idsOf(o)}'),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Row(children: [
-              Expanded(child: Text('Why this works', style: T.b15)),
-              Text('Details', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: T.accent)),
-            ]),
-            for (final r in o.reasons.take(3)) ...[
-              const SizedBox(height: 10),
-              Row(children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(color: T.bg, borderRadius: BorderRadius.circular(12)),
-                  alignment: Alignment.center,
-                  child: r.key == 'colour'
-                      ? Swatches(o.pieces.where((p) => p.category != Category.shoes).take(2).map((p) => p.colour.hex).toList(), size: 13)
-                      : Icon(r.key == 'weather' ? I.sun : I.briefcase, size: 18),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(r.title, style: T.tinyMuted.copyWith(fontWeight: FontWeight.w600)),
-                    Text(r.text, style: T.small),
-                  ]),
-                ),
-              ]),
-            ],
-          ]),
-        ),
-        if (suggestion != null)
+            action: Btn('Add clothes', onTap: () => context.go('/import')),
+          )
+        else ...[
           FCard(
-            color: T.accentSoft,
-            radius: 18,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            onTap: () => context.go('/product/${suggestion!.$1.id}'),
-            child: Row(children: [
-              Tile(
-                  width: 44,
-                  height: 44,
-                  radius: 12,
-                  color: Colors.white,
-                  child: Silhouette(style: suggestion.$1.style, category: suggestion.$1.category, hex: suggestion.$1.colourHex, size: 32)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${suggestion.$1.title} fits ${suggestion.$2} of your pieces', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: T.accentInk)),
-                  Text('From ${inr(bestOffer(suggestion.$1).price)} · compare stores', style: const TextStyle(fontSize: 12, color: T.accentText)),
-                ]),
+            radius: 26,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (isPlanned) const Pill('Planned', tone: Tone.accent),
+                          Pill('${_wd[DateTime.now().weekday - 1]} · ${ctx.temp.round()}°${s.weather?.live == true ? '' : ' (set in Settings)'}'),
+                          PopupMenuButton<String>(
+                            tooltip: 'Occasion',
+                            color: T.card,
+                            onSelected: (v) => s.setSetting('todayOccasion', v),
+                            itemBuilder: (_) => [for (final x in occList) PopupMenuItem(value: x, child: Text(x))],
+                            child: Pill('${ctx.occasion}  ▾'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Btn(
+                      'Shuffle',
+                      kind: BtnKind.ghost,
+                      small: true,
+                      icon: I.shuffle,
+                      onTap: () {
+                        if (pager.hasClients)
+                          pager.animateToPage((i + 1) % list.length, duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: 246,
+                  child: PageView.builder(
+                    controller: pager,
+                    itemCount: list.length,
+                    onPageChanged: (k) {
+                      Haptics.tap();
+                      setState(() => i = k);
+                    },
+                    itemBuilder: (context, k) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Collage(pieces: list[k].pieces),
+                        const SizedBox(height: 14),
+                        Text(
+                          list[k].pieces.map((p) => p.name).join(' · '),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: T.small.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var d = 0; d < list.length.clamp(0, 8); d++)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        width: d == (i % list.length).clamp(0, 7) ? 18 : 6,
+                        height: 6,
+                        decoration: BoxDecoration(color: d == (i % list.length).clamp(0, 7) ? T.accent : T.line, borderRadius: BorderRadius.circular(3)),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          FCard(
+            onTap: () => context.go('/why?ids=${_idsOf(o)}'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Row(
+                  children: [
+                    Expanded(child: Text('Why this works', style: T.b15)),
+                    Text(
+                      'Details',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: T.accent),
+                    ),
+                  ],
+                ),
+                for (final r in o.reasons.take(3)) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(color: T.bg, borderRadius: BorderRadius.circular(12)),
+                        alignment: Alignment.center,
+                        child: r.key == 'colour'
+                            ? Swatches(o.pieces.where((p) => p.category != Category.shoes).take(2).map((p) => p.colour.hex).toList(), size: 13)
+                            : Icon(r.key == 'weather' ? I.sun : I.briefcase, size: 18),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(r.title, style: T.tinyMuted.copyWith(fontWeight: FontWeight.w600)),
+                            Text(r.text, style: T.small),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (suggestion != null)
+            FCard(
+              color: T.accentSoft,
+              radius: 18,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              onTap: () => context.go('/product/${suggestion!.$1.id}'),
+              child: Row(
+                children: [
+                  Tile(
+                    width: 44,
+                    height: 44,
+                    radius: 12,
+                    color: Colors.white,
+                    child: Silhouette(style: suggestion.$1.style, category: suggestion.$1.category, hex: suggestion.$1.colourHex, size: 32),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${suggestion.$1.title} fits ${suggestion.$2} of your pieces',
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: T.accentInk),
+                        ),
+                        Text('From ${inr(bestOffer(suggestion.$1).price)} · compare stores', style: const TextStyle(fontSize: 12, color: T.accentText)),
+                      ],
+                    ),
+                  ),
+                  const Icon(I.chevron, color: T.accentText),
+                ],
               ),
-              const Icon(I.chevron, color: T.accentText),
-            ]),
+            ),
+          Row(
+            children: [
+              Expanded(
+                child: Btn(
+                  wornNow ? 'Worn today' : 'Wear this',
+                  block: true,
+                  onTap: wornNow
+                      ? null
+                      : () {
+                          s.logWear(o.pieces.where((p) => p.owned).map((p) => p.key).toList());
+                          context.toast('Logged as today’s outfit');
+                        },
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 64,
+                child: Btn(
+                  '',
+                  kind: BtnKind.ghost,
+                  icon: I.heart,
+                  onTap: () {
+                    s.saveOutfit(
+                      Outfit(
+                        id: uid(),
+                        name: '${ctx.occasion} · ${o.pieces.where((p) => p.category != Category.shoes).map((p) => _lower(p.colour.name)).join(' & ')}',
+                        itemIds: o.pieces.where((p) => p.owned).map((p) => p.key).toList(),
+                        createdAt: DateTime.now().millisecondsSinceEpoch,
+                        collection: ctx.occasion,
+                        source: 'auto',
+                      ),
+                    );
+                    context.toast('Saved to your outfits');
+                  },
+                ),
+              ),
+            ],
           ),
-        Row(children: [
-          Expanded(
-            child: Btn(wornNow ? 'Worn today' : 'Wear this', block: true, onTap: wornNow
-                ? null
-                : () {
-                    s.logWear(o.pieces.where((p) => p.owned).map((p) => p.key).toList());
-                    context.toast('Logged as today’s outfit');
-                  }),
-          ),
-          const SizedBox(width: 10),
-          SizedBox(
-            width: 64,
-            child: Btn('', kind: BtnKind.ghost, icon: I.heart, onTap: () {
-              s.saveOutfit(Outfit(
-                id: uid(),
-                name: '${ctx.occasion} · ${o.pieces.where((p) => p.category != Category.shoes).map((p) => _lower(p.colour.name)).join(' & ')}',
-                itemIds: o.pieces.where((p) => p.owned).map((p) => p.key).toList(),
-                createdAt: DateTime.now().millisecondsSinceEpoch,
-                collection: ctx.occasion,
-                source: 'auto',
-              ));
-              context.toast('Saved to your outfits');
-            }),
-          ),
-        ]),
+        ],
       ],
-    ]);
+    );
   }
 }
 
@@ -223,7 +329,12 @@ class _WhyScreenState extends State<WhyScreen> {
     final ctx = s.outfitContext;
     final pieces = s.resolve(widget.ids);
     if (pieces.isEmpty || !pieces.any((p) => p.category == Category.top || p.category == Category.dress)) {
-      return const Screen(children: [Row(children: [BackBtn()]), EmptyState(icon: I.layers, text: 'Outfit not found.')]);
+      return const Screen(
+        children: [
+          Row(children: [BackBtn()]),
+          EmptyState(icon: I.layers, text: 'Outfit not found.'),
+        ],
+      );
     }
     final o = scoreOutfit(pieces, ctx);
     void cast(int v) {
@@ -235,102 +346,205 @@ class _WhyScreenState extends State<WhyScreen> {
     }
 
     Widget layerRow(String label, Widget value, {bool dashed = false}) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(color: dashed ? null : T.accentSoft, borderRadius: BorderRadius.circular(12), border: dashed ? Border.all(color: const Color(0xFFCFCFD6)) : null),
-          child: Row(children: [
-            SizedBox(width: 50, child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: dashed ? T.muted : T.accentText))),
-            Expanded(child: value),
-          ]),
-        );
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: dashed ? null : T.accentSoft,
+        borderRadius: BorderRadius.circular(12),
+        border: dashed ? Border.all(color: const Color(0xFFCFCFD6)) : null,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 50,
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: dashed ? T.muted : T.accentText),
+            ),
+          ),
+          Expanded(child: value),
+        ],
+      ),
+    );
 
     return Screen(
-      bottom: ActionBar(column: true, children: [
-        Text(vote == 1 ? 'Noted — more ${relationName[o.relation]}' : (vote == -1 ? 'Noted — fewer ${relationName[o.relation]}' : 'Does this reasoning fit your taste?'),
-            style: T.small.copyWith(fontWeight: FontWeight.w600)),
-        Row(children: [
-          Expanded(child: Btn('More like this', block: true, kind: vote == 1 ? BtnKind.ink : BtnKind.ghost, onTap: () => cast(1))),
-          const SizedBox(width: 10),
-          Expanded(child: Btn('Not my style', block: true, kind: vote == -1 ? BtnKind.ink : BtnKind.ghost, onTap: () => cast(-1))),
-        ]),
-      ]),
-      children: [
-        Row(children: [
-          const BackBtn(label: 'Back to outfit'),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Why this outfit', style: T.h2),
-              Text(pieces.map((p) => p.name).join(' · '), style: T.smallMuted, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ]),
+      bottom: ActionBar(
+        column: true,
+        children: [
+          Text(
+            vote == 1
+                ? 'Noted — more ${relationName[o.relation]}'
+                : (vote == -1 ? 'Noted — fewer ${relationName[o.relation]}' : 'Does this reasoning fit your taste?'),
+            style: T.small.copyWith(fontWeight: FontWeight.w600),
           ),
-        ]),
+          Row(
+            children: [
+              Expanded(
+                child: Btn('More like this', block: true, kind: vote == 1 ? BtnKind.ink : BtnKind.ghost, onTap: () => cast(1)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Btn('Not my style', block: true, kind: vote == -1 ? BtnKind.ink : BtnKind.ghost, onTap: () => cast(-1)),
+              ),
+            ],
+          ),
+        ],
+      ),
+      children: [
+        Row(
+          children: [
+            const BackBtn(label: 'Back to outfit'),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Why this outfit', style: T.h2),
+                  Text(pieces.map((p) => p.name).join(' · '), style: T.smallMuted, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ],
+              ),
+            ),
+          ],
+        ),
         _ScoreCard(o: o, ctx: ctx),
         FCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [const Expanded(child: Text('Colour', style: T.b15)), Pill(relationLabel[o.relation]!, tone: Tone.accent)]),
-            const SizedBox(height: 12),
-            Row(children: [
-              for (final p in pieces.take(3))
-                Expanded(
-                  child: Row(children: [
-                    Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(color: hexColor(p.colour.hex), shape: BoxShape.circle, border: Border.all(color: const Color(0xFFCFCFD6), width: 1.5))),
-                    const SizedBox(width: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Expanded(child: Text('Colour', style: T.b15)),
+                  Pill(relationLabel[o.relation]!, tone: Tone.accent),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  for (final p in pieces.take(3))
                     Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(p.colour.name, style: T.tiny.copyWith(fontWeight: FontWeight.w500), overflow: TextOverflow.ellipsis),
-                        Text(p.category.name, style: T.tinyMuted),
-                      ]),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: hexColor(p.colour.hex),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: const Color(0xFFCFCFD6), width: 1.5),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  p.colour.name,
+                                  style: T.tiny.copyWith(fontWeight: FontWeight.w500),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(p.category.name, style: T.tinyMuted),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ]),
-                ),
-            ]),
-            const SizedBox(height: 12),
-            const Row(children: [
-              Text('Subtle', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: T.muted)),
-              Spacer(),
-              Text('Contrast', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: T.muted)),
-              Spacer(),
-              Text('Bold', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: T.muted)),
-            ]),
-            const SizedBox(height: 8),
-            LayoutBuilder(builder: (context, c) {
-              final x = c.maxWidth * o.contrast;
-              return SizedBox(
-                height: 16,
-                child: Stack(clipBehavior: Clip.none, children: [
-                  Positioned(left: 0, right: 0, top: 4, child: Container(height: 8, decoration: BoxDecoration(color: const Color(0xFFE8E8EC), borderRadius: BorderRadius.circular(4)))),
-                  Positioned(left: 0, top: 4, child: Container(width: x, height: 8, decoration: BoxDecoration(color: T.accent, borderRadius: BorderRadius.circular(4)))),
-                  Positioned(
-                      left: (x - 8).clamp(0, c.maxWidth - 16),
-                      top: 0,
-                      child: Container(width: 16, height: 16, decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: T.accent, width: 2.5)))),
-                ]),
-              );
-            }),
-            const SizedBox(height: 12),
-            Text('${o.reason('colour')}.', style: T.small.copyWith(color: T.ink2, height: 1.45)),
-          ]),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Row(
+                children: [
+                  Text(
+                    'Subtle',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: T.muted),
+                  ),
+                  Spacer(),
+                  Text(
+                    'Contrast',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: T.muted),
+                  ),
+                  Spacer(),
+                  Text(
+                    'Bold',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: T.muted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              LayoutBuilder(
+                builder: (context, c) {
+                  final x = c.maxWidth * o.contrast;
+                  return SizedBox(
+                    height: 16,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: 4,
+                          child: Container(
+                            height: 8,
+                            decoration: BoxDecoration(color: const Color(0xFFE8E8EC), borderRadius: BorderRadius.circular(4)),
+                          ),
+                        ),
+                        Positioned(
+                          left: 0,
+                          top: 4,
+                          child: Container(
+                            width: x,
+                            height: 8,
+                            decoration: BoxDecoration(color: T.accent, borderRadius: BorderRadius.circular(4)),
+                          ),
+                        ),
+                        Positioned(
+                          left: (x - 8).clamp(0, c.maxWidth - 16),
+                          top: 0,
+                          child: Container(
+                            width: 16,
+                            height: 16,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: T.accent, width: 2.5),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              Text('${o.reason('colour')}.', style: T.small.copyWith(color: T.ink2, height: 1.45)),
+            ],
+          ),
         ),
         FCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              const Expanded(child: Text('Layers & weather', style: T.b15)),
-              Pill('${ctx.temp.round()}°${ctx.rain > 0.5 ? ' · rain likely' : ''}', tone: Tone.warn),
-            ]),
-            const SizedBox(height: 10),
-            layerRow('Base', Text(o.layers.base.name, style: T.small.copyWith(fontWeight: FontWeight.w700))),
-            const SizedBox(height: 8),
-            o.layers.outer != null
-                ? layerRow('Outer', Text(o.layers.outer!.name, style: T.small.copyWith(fontWeight: FontWeight.w700)))
-                : layerRow('Outer', Text('Skipped — ${o.layers.skippedOuter ?? 'not needed'}', style: T.smallMuted), dashed: true),
-            const SizedBox(height: 10),
-            Text('${o.reason('weather')}.', style: T.small.copyWith(color: T.ink2, height: 1.45)),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Expanded(child: Text('Layers & weather', style: T.b15)),
+                  Pill('${ctx.temp.round()}°${ctx.rain > 0.5 ? ' · rain likely' : ''}', tone: Tone.warn),
+                ],
+              ),
+              const SizedBox(height: 10),
+              layerRow('Base', Text(o.layers.base.name, style: T.small.copyWith(fontWeight: FontWeight.w700))),
+              const SizedBox(height: 8),
+              o.layers.outer != null
+                  ? layerRow('Outer', Text(o.layers.outer!.name, style: T.small.copyWith(fontWeight: FontWeight.w700)))
+                  : layerRow('Outer', Text('Skipped — ${o.layers.skippedOuter ?? 'not needed'}', style: T.smallMuted), dashed: true),
+              const SizedBox(height: 10),
+              Text('${o.reason('weather')}.', style: T.small.copyWith(color: T.ink2, height: 1.45)),
+            ],
+          ),
         ),
-        const Text('Worked out on your phone from colour rules, the weather, the occasion and what you\'ve worn. No AI model, nothing uploaded.', style: T.tinyMuted),
+        const Text(
+          'Worked out on your phone from colour rules, the weather, the occasion and what you\'ve worn. No AI model, nothing uploaded.',
+          style: T.tinyMuted,
+        ),
       ],
     );
   }
@@ -347,49 +561,96 @@ class _ScoreCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: T.ink, borderRadius: BorderRadius.circular(T.radius)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          SizedBox(
-            width: 84,
-            height: 84,
-            child: Stack(alignment: Alignment.center, children: [
-              SizedBox.expand(child: CircularProgressIndicator(value: o.score, strokeWidth: 8, backgroundColor: const Color(0xFF2E3038), color: const Color(0xFF8B7BFF), strokeCap: StrokeCap.round)),
-              Column(mainAxisSize: MainAxisSize.min, children: [
-                Text('$pct', style: T.d(26, color: Colors.white)),
-                const Text('match', style: TextStyle(fontSize: 11, color: Color(0xFFC9C9D1))),
-              ]),
-            ]),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(children: [
-              for (final (k, label, w) in parts) ...[
-                Row(children: [
-                  Expanded(child: Text('$label · $w%', style: const TextStyle(fontSize: 12, color: Color(0xFFC9C9D1), fontWeight: FontWeight.w500))),
-                  Text('${((o.parts[k] ?? 0) * 100).round()}', style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600)),
-                ]),
-                const SizedBox(height: 4),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(3),
-                  child: LinearProgressIndicator(value: o.parts[k] ?? 0, minHeight: 5, backgroundColor: const Color(0xFF2E3038), color: const Color(0xFF8B7BFF)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: 84,
+                height: 84,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    SizedBox.expand(
+                      child: CircularProgressIndicator(
+                        value: o.score,
+                        strokeWidth: 8,
+                        backgroundColor: const Color(0xFF2E3038),
+                        color: const Color(0xFF8B7BFF),
+                        strokeCap: StrokeCap.round,
+                      ),
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('$pct', style: T.d(26, color: Colors.white)),
+                        const Text('match', style: TextStyle(fontSize: 11, color: Color(0xFFC9C9D1))),
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-              ],
-            ]),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  children: [
+                    for (final (k, label, w) in parts) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '$label · $w%',
+                              style: const TextStyle(fontSize: 12, color: Color(0xFFC9C9D1), fontWeight: FontWeight.w500),
+                            ),
+                          ),
+                          Text(
+                            '${((o.parts[k] ?? 0) * 100).round()}',
+                            style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(
+                          value: o.parts[k] ?? 0,
+                          minHeight: 5,
+                          backgroundColor: const Color(0xFF2E3038),
+                          color: const Color(0xFF8B7BFF),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
-        ]),
-        const SizedBox(height: 4),
-        Text('How it scored · ${ctx.occasion} · ${ctx.temp.round()}°', style: const TextStyle(fontSize: 12, color: Color(0xFFC9C9D1))),
-        const SizedBox(height: 10),
-        for (final (k, label) in [('occasion', 'Occasion'), ('rotation', 'Rotation')])
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text.rich(TextSpan(children: [
-              TextSpan(text: '$label: ', style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white)),
-              TextSpan(text: '${o.reason(k)}.', style: const TextStyle(color: Color(0xFFDADAE0))),
-            ]), style: const TextStyle(fontSize: 13, height: 1.4)),
-          ),
-      ]),
+          const SizedBox(height: 4),
+          Text('How it scored · ${ctx.occasion} · ${ctx.temp.round()}°', style: const TextStyle(fontSize: 12, color: Color(0xFFC9C9D1))),
+          const SizedBox(height: 10),
+          for (final (k, label) in [('occasion', 'Occasion'), ('rotation', 'Rotation')])
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '$label: ',
+                      style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
+                    ),
+                    TextSpan(
+                      text: '${o.reason(k)}.',
+                      style: const TextStyle(color: Color(0xFFDADAE0)),
+                    ),
+                  ],
+                ),
+                style: const TextStyle(fontSize: 13, height: 1.4),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -412,39 +673,51 @@ class _PlannerViewState extends State<PlannerView> {
     final days = List.generate(7, (k) => addDays(today, k));
     double temp(String d) => s.weather?.dayOf(d)?.max ?? ctx.temp;
     String label(String d) => d == today ? 'Today' : (d == addDays(today, 1) ? 'Tomorrow' : _wdLong[parseISO(d).weekday - 1]);
-    return Screen(children: [
-      widget.header,
-      Row(children: [
-        for (final (k, d) in days.indexed) ...[
-          if (k > 0) const SizedBox(width: 4),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => sel = d),
-              child: Container(
-                height: 82,
-                decoration: BoxDecoration(color: d == sel ? T.ink : T.card, borderRadius: BorderRadius.circular(16)),
-                child: DefaultTextStyle(
-                  style: TextStyle(color: d == sel ? Colors.white : T.ink, fontFamily: T.body),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Opacity(opacity: 0.75, child: Text(_wd[parseISO(d).weekday - 1], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-                    Text('${int.parse(d.substring(8))}', style: T.d(17, color: d == sel ? Colors.white : T.ink)),
-                    Opacity(opacity: 0.75, child: Text('${temp(d).round()}°', style: const TextStyle(fontSize: 12))),
-                    const SizedBox(height: 2),
-                    Container(
-                        width: 5,
-                        height: 5,
-                        decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: (s.plans.containsKey(d) || s.wearOn(d) != null) ? (d == sel ? Colors.white : T.accent) : Colors.transparent)),
-                  ]),
+    return Screen(
+      children: [
+        widget.header,
+        Row(
+          children: [
+            for (final (k, d) in days.indexed) ...[
+              if (k > 0) const SizedBox(width: 4),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () => setState(() => sel = d),
+                  child: Container(
+                    height: 82,
+                    decoration: BoxDecoration(color: d == sel ? T.ink : T.card, borderRadius: BorderRadius.circular(16)),
+                    child: DefaultTextStyle(
+                      style: TextStyle(color: d == sel ? Colors.white : T.ink, fontFamily: T.body),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Opacity(
+                            opacity: 0.75,
+                            child: Text(_wd[parseISO(d).weekday - 1], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                          ),
+                          Text('${int.parse(d.substring(8))}', style: T.d(17, color: d == sel ? Colors.white : T.ink)),
+                          Opacity(opacity: 0.75, child: Text('${temp(d).round()}°', style: const TextStyle(fontSize: 12))),
+                          const SizedBox(height: 2),
+                          Container(
+                            width: 5,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: (s.plans.containsKey(d) || s.wearOn(d) != null) ? (d == sel ? Colors.white : T.accent) : Colors.transparent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-        ]
-      ]),
-      for (final d in days) _dayRow(context, s, d, label(d), temp(d), ctx),
-    ]);
+            ],
+          ],
+        ),
+        for (final d in days) _dayRow(context, s, d, label(d), temp(d), ctx),
+      ],
+    );
   }
 
   Widget _dayRow(BuildContext context, AppStore s, String d, String label, double t, OutfitContext ctx) {
@@ -458,30 +731,43 @@ class _PlannerViewState extends State<PlannerView> {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: d == sel ? T.accent : (ps.isNotEmpty ? T.card : const Color(0xFFCFCFD6)), width: d == sel ? 2 : 1.5),
       ),
-      child: Row(children: [
-        Tile(
-          width: 64,
-          height: 64,
-          radius: 14,
-          color: ps.isNotEmpty ? tint(ps.first.colour.hex) : T.card,
-          onTap: () {
-            setState(() => sel = d);
-            _pick(context, s, d, label, t, plan?.occasion ?? ctx.occasion);
-          },
-          child: ps.isNotEmpty
-              ? Row(mainAxisSize: MainAxisSize.min, children: [for (final p in ps.where((p) => p.category != Category.shoes).take(2)) PieceArt(piece: p, size: 30)])
-              : const Icon(I.plus, color: T.muted),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('$label · ${t.round()}°', style: T.tinyMuted.copyWith(fontWeight: FontWeight.w600)),
-            Text(plan?.occasion ?? (worn != null ? 'Worn' : 'Nothing planned'), style: T.b15),
-            Text(ps.isNotEmpty ? ps.map((p) => p.name).join(' · ') : 'Tap + to get a pick for that day', style: T.tinyMuted, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ]),
-        ),
-        Pill(worn != null ? 'Worn' : (plan != null ? 'Planned' : 'Plan'), tone: worn != null ? Tone.ok : (plan != null ? Tone.accent : Tone.grey)),
-      ]),
+      child: Row(
+        children: [
+          Tile(
+            width: 64,
+            height: 64,
+            radius: 14,
+            color: ps.isNotEmpty ? tint(ps.first.colour.hex) : T.card,
+            onTap: () {
+              setState(() => sel = d);
+              _pick(context, s, d, label, t, plan?.occasion ?? ctx.occasion);
+            },
+            child: ps.isNotEmpty
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [for (final p in ps.where((p) => p.category != Category.shoes).take(2)) PieceArt(piece: p, size: 30)],
+                  )
+                : const Icon(I.plus, color: T.muted),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('$label · ${t.round()}°', style: T.tinyMuted.copyWith(fontWeight: FontWeight.w600)),
+                Text(plan?.occasion ?? (worn != null ? 'Worn' : 'Nothing planned'), style: T.b15),
+                Text(
+                  ps.isNotEmpty ? ps.map((p) => p.name).join(' · ') : 'Tap + to get a pick for that day',
+                  style: T.tinyMuted,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          Pill(worn != null ? 'Worn' : (plan != null ? 'Planned' : 'Plan'), tone: worn != null ? Tone.ok : (plan != null ? Tone.accent : Tone.grey)),
+        ],
+      ),
     );
   }
 
@@ -489,46 +775,65 @@ class _PlannerViewState extends State<PlannerView> {
     var occ = initialOcc;
     showFSheet(
       context,
-      (c) => StatefulBuilder(builder: (c, set) {
-        final ctx = s.outfitContext.copyWith(occasion: occ, temp: t, rain: s.weather?.dayOf(d)?.rain ?? 0);
-        final options = generate(s.pieces, ctx, 6);
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('$label · ${t.round()}°', style: T.h2),
-          const SizedBox(height: 14),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final x in {...s.occasions, ...occasionsAll.take(4)}) FChip(x, on: occ == x, onTap: () => set(() => occ = x)),
-          ]),
-          const SizedBox(height: 14),
-          if (options.isEmpty) const Text('Add more clothes to get picks.', style: T.smallMuted),
-          for (final o in options.take(4)) ...[
-            FCard(
-              border: Border.all(color: T.line),
-              onTap: () {
-                s.setPlan(Plan(d, o.pieces.map((p) => p.key).toList(), occ));
-                Navigator.pop(c);
-                context.toast('Planned for ${label.toLowerCase()}');
-              },
-              child: Row(children: [
-                SizedBox(width: 110, child: Collage(pieces: o.pieces, height: 92)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(o.pieces.map((p) => p.name).join(' · '), style: T.small.copyWith(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 2),
-                    Text(o.reasons.first.text, style: T.tinyMuted),
-                  ]),
+      (c) => StatefulBuilder(
+        builder: (c, set) {
+          final ctx = s.outfitContext.copyWith(occasion: occ, temp: t, rain: s.weather?.dayOf(d)?.rain ?? 0);
+          final options = generate(s.pieces, ctx, 6);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('$label · ${t.round()}°', style: T.h2),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final x in {...s.occasions, ...occasionsAll.take(4)}) FChip(x, on: occ == x, onTap: () => set(() => occ = x)),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (options.isEmpty) const Text('Add more clothes to get picks.', style: T.smallMuted),
+              for (final o in options.take(4)) ...[
+                FCard(
+                  border: Border.all(color: T.line),
+                  onTap: () {
+                    s.setPlan(Plan(d, o.pieces.map((p) => p.key).toList(), occ));
+                    Navigator.pop(c);
+                    context.toast('Planned for ${label.toLowerCase()}');
+                  },
+                  child: Row(
+                    children: [
+                      SizedBox(width: 110, child: Collage(pieces: o.pieces, height: 92)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(o.pieces.map((p) => p.name).join(' · '), style: T.small.copyWith(fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 2),
+                            Text(o.reasons.first.text, style: T.tinyMuted),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ]),
-            ),
-            const SizedBox(height: 10),
-          ],
-          if (s.plans.containsKey(d))
-            Btn('Clear this day', kind: BtnKind.ghost, block: true, onTap: () {
-              s.clearPlan(d);
-              Navigator.pop(c);
-            }),
-        ]);
-      }),
+                const SizedBox(height: 10),
+              ],
+              if (s.plans.containsKey(d))
+                Btn(
+                  'Clear this day',
+                  kind: BtnKind.ghost,
+                  block: true,
+                  onTap: () {
+                    s.clearPlan(d);
+                    Navigator.pop(c);
+                  },
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -559,42 +864,58 @@ class _SavedViewState extends State<SavedView> {
       ),
       children: [
         widget.header,
-        if (outfits.isNotEmpty) HScroll(children: [for (final c in cols) FChip(c == 'All' ? 'All · ${outfits.length}' : c, on: col == c, onTap: () => setState(() => col = c))]),
+        if (outfits.isNotEmpty)
+          HScroll(
+            children: [for (final c in cols) FChip(c == 'All' ? 'All · ${outfits.length}' : c, on: col == c, onTap: () => setState(() => col = c))],
+          ),
         if (outfits.isEmpty)
           EmptyState(
-              icon: I.heart,
-              title: 'No saved outfits yet',
-              text: 'Tap the heart on an outfit you like, or build one yourself.',
-              action: Btn('Build an outfit', onTap: () => context.go('/builder')))
+            icon: I.heart,
+            title: 'No saved outfits yet',
+            text: 'Tap the heart on an outfit you like, or build one yourself.',
+            action: Btn('Build an outfit', onTap: () => context.go('/builder')),
+          )
         else
-          Grid2(children: [
-            for (final o in shown)
-              Builder(builder: (context) {
-                final ps = s.resolve(o.itemIds);
-                final n = s.wears.where((w) => o.itemIds.every(w.itemIds.contains)).length;
-                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Stack(children: [
-                    GestureDetector(
-                      onTap: () => context.go('/why?ids=${o.itemIds.join(',')}'),
-                      child: Collage(pieces: ps, height: 176, bg: ps.isNotEmpty ? tint(ps.first.colour.hex) : const Color(0xFFE8E8EC)),
-                    ),
-                    Positioned(
-                      right: 8,
-                      top: 8,
-                      child: IconBtn(I.heartFull, label: 'Remove from saved', glass: true, size: 34, fg: T.heart, onTap: () => s.deleteOutfit(o.id)),
-                    ),
-                  ]),
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(o.name, style: T.b14, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      Text(n > 0 ? 'Worn ${plural(n, 'time')}' : 'Never worn', style: T.tinyMuted),
-                    ]),
-                  ),
-                ]);
-              }),
-          ]),
+          Grid2(
+            children: [
+              for (final o in shown)
+                Builder(
+                  builder: (context) {
+                    final ps = s.resolve(o.itemIds);
+                    final n = s.wears.where((w) => o.itemIds.every(w.itemIds.contains)).length;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Stack(
+                          children: [
+                            GestureDetector(
+                              onTap: () => context.go('/why?ids=${o.itemIds.join(',')}'),
+                              child: Collage(pieces: ps, height: 176, bg: ps.isNotEmpty ? tint(ps.first.colour.hex) : const Color(0xFFE8E8EC)),
+                            ),
+                            Positioned(
+                              right: 8,
+                              top: 8,
+                              child: IconBtn(I.heartFull, label: 'Remove from saved', glass: true, size: 34, fg: T.heart, onTap: () => s.deleteOutfit(o.id)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(o.name, style: T.b14, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(n > 0 ? 'Worn ${plural(n, 'time')}' : 'Never worn', style: T.tinyMuted),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+            ],
+          ),
       ],
     );
   }
@@ -624,83 +945,133 @@ class _BuilderScreenState extends State<BuilderScreen> {
   Widget build(BuildContext context) {
     final s = context.store;
     final pieces = s.pieces;
-    List<Piece> by(String sl) => pieces.where((p) => sl == 'top' ? (p.category == Category.top || p.category == Category.dress) : p.category.name == sl).toList();
+    List<Piece> by(String sl) =>
+        pieces.where((p) => sl == 'top' ? (p.category == Category.top || p.category == Category.dress) : p.category.name == sl).toList();
     final chosen = pick.values.whereType<String>().map((k) => pieces.where((p) => p.key == k).firstOrNull).whereType<Piece>().toList();
     final top = chosen.where((p) => p.category == Category.top || p.category == Category.dress).firstOrNull;
     final bottom = chosen.where((p) => p.category == Category.bottom).firstOrNull;
     final why = top != null && bottom != null ? relate(top.colour, bottom.colour).text : (top != null ? 'Now pick a bottom' : 'Pick a top to start');
-    return Screen(bg: T.card, gap: 14, children: [
-      Row(children: [
-        const BackBtn(icon: I.close, label: 'Close builder'),
-        const Expanded(child: Text('New outfit', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600))),
-        Btn('Save', small: true, onTap: top == null
-            ? null
-            : () {
-                s.saveOutfit(Outfit(
-                  id: uid(),
-                  name: name.text.trim().isNotEmpty ? name.text.trim() : chosen.map((p) => _lower(p.colour.name)).take(2).join(' & '),
-                  itemIds: chosen.map((p) => p.key).toList(),
-                  createdAt: DateTime.now().millisecondsSinceEpoch,
-                  collection: s.outfitContext.occasion,
-                  source: 'manual',
-                ));
-                context.toast('Outfit saved');
-                openTab(context, 1, view: 2);
-              }),
-      ]),
-      Stack(children: [
-        Collage(pieces: chosen, height: 300, bg: const Color(0xFFE8E8EC)),
-        Positioned(
-          left: 12,
-          right: 12,
-          bottom: 12,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-            child: Row(children: [
-              if (top != null) ...[Swatches([top.colour.hex, if (bottom != null) bottom.colour.hex], size: 14), const SizedBox(width: 8)],
-              Expanded(child: Text(why, style: T.small)),
-            ]),
-          ),
+    return Screen(
+      bg: T.card,
+      gap: 14,
+      children: [
+        Row(
+          children: [
+            const BackBtn(icon: I.close, label: 'Close builder'),
+            const Expanded(
+              child: Text(
+                'New outfit',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              ),
+            ),
+            Btn(
+              'Save',
+              small: true,
+              onTap: top == null
+                  ? null
+                  : () {
+                      s.saveOutfit(
+                        Outfit(
+                          id: uid(),
+                          name: name.text.trim().isNotEmpty ? name.text.trim() : chosen.map((p) => _lower(p.colour.name)).take(2).join(' & '),
+                          itemIds: chosen.map((p) => p.key).toList(),
+                          createdAt: DateTime.now().millisecondsSinceEpoch,
+                          collection: s.outfitContext.occasion,
+                          source: 'manual',
+                        ),
+                      );
+                      context.toast('Outfit saved');
+                      openTab(context, 1, view: 2);
+                    },
+            ),
+          ],
         ),
-      ]),
-      TextField(controller: name, decoration: const InputDecoration(hintText: 'Name (optional)')),
-      Row(children: [
-        for (final (k, l) in slots) ...[FChip(l, on: slot == k, onTap: () => setState(() => slot = k)), const SizedBox(width: 6)],
-      ]),
-      SizedBox(
-        height: 120,
-        child: ListView(scrollDirection: Axis.horizontal, children: [
-          if (by(slot).isEmpty) const Center(child: Text('Nothing in this category yet.', style: T.smallMuted)),
-          if (slot != 'top' && slot != 'bottom' && pick[slot] != null)
-            Padding(padding: const EdgeInsets.only(right: 10), child: Center(child: FChip('None', onTap: () => setState(() => pick[slot] = null)))),
-          for (final p in by(slot))
-            Padding(
-              padding: const EdgeInsets.only(right: 10),
-              child: Semantics(
-                button: true,
-                selected: pick[slot] == p.key,
-                label: p.name,
-                child: Tile(
-                  width: 96,
-                  height: 116,
-                  radius: 18,
-                  color: tint(p.colour.hex),
-                  border: Border.all(color: pick[slot] == p.key ? T.accent : Colors.transparent, width: 2),
-                  onTap: () => setState(() {
-                    final on = pick[slot] == p.key;
-                    pick[slot] = on ? null : p.key;
-                    if (slot == 'top' && p.category == Category.dress) pick['bottom'] = null;
-                  }),
-                  overlays: [
-                    Positioned(left: 8, right: 8, bottom: 6, child: Text(p.name, style: T.tiny.copyWith(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis)),
+        Stack(
+          children: [
+            Collage(pieces: chosen, height: 300, bg: const Color(0xFFE8E8EC)),
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 12,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                child: Row(
+                  children: [
+                    if (top != null) ...[
+                      Swatches([top.colour.hex, if (bottom != null) bottom.colour.hex], size: 14),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(child: Text(why, style: T.small)),
                   ],
-                  child: Padding(padding: const EdgeInsets.only(bottom: 18), child: PieceArt(piece: p, size: 64)),
                 ),
               ),
             ),
-        ]),
-      ),
-    ]);
+          ],
+        ),
+        TextField(
+          controller: name,
+          decoration: const InputDecoration(hintText: 'Name (optional)'),
+        ),
+        Row(
+          children: [
+            for (final (k, l) in slots) ...[FChip(l, on: slot == k, onTap: () => setState(() => slot = k)), const SizedBox(width: 6)],
+          ],
+        ),
+        SizedBox(
+          height: 120,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              if (by(slot).isEmpty) const Center(child: Text('Nothing in this category yet.', style: T.smallMuted)),
+              if (slot != 'top' && slot != 'bottom' && pick[slot] != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Center(child: FChip('None', onTap: () => setState(() => pick[slot] = null))),
+                ),
+              for (final p in by(slot))
+                Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Semantics(
+                    button: true,
+                    selected: pick[slot] == p.key,
+                    label: p.name,
+                    child: Tile(
+                      width: 96,
+                      height: 116,
+                      radius: 18,
+                      color: tint(p.colour.hex),
+                      border: Border.all(color: pick[slot] == p.key ? T.accent : Colors.transparent, width: 2),
+                      onTap: () => setState(() {
+                        final on = pick[slot] == p.key;
+                        pick[slot] = on ? null : p.key;
+                        if (slot == 'top' && p.category == Category.dress) pick['bottom'] = null;
+                      }),
+                      overlays: [
+                        Positioned(
+                          left: 8,
+                          right: 8,
+                          bottom: 6,
+                          child: Text(
+                            p.name,
+                            style: T.tiny.copyWith(fontWeight: FontWeight.w600),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 18),
+                        child: PieceArt(piece: p, size: 64),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }

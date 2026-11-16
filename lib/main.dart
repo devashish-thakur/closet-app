@@ -134,7 +134,21 @@ class HomeShell extends StatelessWidget {
       valueListenable: shellTab,
       builder: (context, tab, _) => Scaffold(
         backgroundColor: T.bg,
-        body: IndexedStack(index: tab, children: const [ClosetTab(), OutfitsTab(), DiscoverTab(), ProfileTab()]),
+        body: Stack(
+          children: [
+            for (final (i, w) in const [ClosetTab(), OutfitsTab(), DiscoverTab(), ProfileTab()].indexed)
+              IgnorePointer(
+                ignoring: i != tab,
+                child: ExcludeSemantics(
+                  excluding: i != tab,
+                  child: TickerMode(
+                    enabled: i == tab,
+                    child: AnimatedOpacity(opacity: i == tab ? 1 : 0, duration: const Duration(milliseconds: 180), curve: Curves.easeOut, child: w),
+                  ),
+                ),
+              ),
+          ],
+        ),
         bottomNavigationBar: _TabBar(tab: tab),
       ),
     );
@@ -148,30 +162,48 @@ class _TabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     const tabs = [(I.hanger, 'Closet'), (I.layers, 'Outfits'), (I.bag, 'Shop'), (I.user, 'Profile')];
     return Container(
-      decoration: const BoxDecoration(color: Color(0xF5FFFFFF), border: Border(top: BorderSide(color: Color(0xFFE6E6EB)))),
+      decoration: const BoxDecoration(
+        color: Color(0xF5FFFFFF),
+        border: Border(top: BorderSide(color: Color(0xFFE6E6EB))),
+      ),
       padding: EdgeInsets.only(top: 10, bottom: 12 + MediaQuery.of(context).padding.bottom),
-      child: Row(children: [
-        for (var i = 0; i < tabs.length; i++)
-          Expanded(
-            child: Semantics(
-              selected: i == tab,
-              button: true,
-              label: tabs[i].$2,
-              child: InkWell(
-                onTap: () => shellTab.value = i,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(tabs[i].$1, size: 24, color: i == tab ? T.accent : T.muted),
-                    const SizedBox(height: 4),
-                    Text(tabs[i].$2,
-                        style: TextStyle(fontFamily: T.body, fontSize: 11, fontWeight: i == tab ? FontWeight.w600 : FontWeight.w500, color: i == tab ? T.accent : T.muted)),
-                  ]),
+      child: Row(
+        children: [
+          for (var i = 0; i < tabs.length; i++)
+            Expanded(
+              child: Semantics(
+                selected: i == tab,
+                button: true,
+                label: tabs[i].$2,
+                child: InkWell(
+                  onTap: () {
+                    if (shellTab.value != i) Haptics.tap();
+                    shellTab.value = i;
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(tabs[i].$1, size: 24, color: i == tab ? T.accent : T.muted),
+                        const SizedBox(height: 4),
+                        Text(
+                          tabs[i].$2,
+                          style: TextStyle(
+                            fontFamily: T.body,
+                            fontSize: 11,
+                            fontWeight: i == tab ? FontWeight.w600 : FontWeight.w500,
+                            color: i == tab ? T.accent : T.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-      ]),
+        ],
+      ),
     );
   }
 }

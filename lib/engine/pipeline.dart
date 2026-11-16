@@ -770,7 +770,7 @@ Mask amodalRegion(Mask M, Mask occ, String label, double thin, int w, int h) {
             path = [
               a1,
               [a1[0] + tt * dA[0], a1[1] + tt * dA[1]],
-              b0
+              b0,
             ];
           }
         }
@@ -1006,7 +1006,7 @@ Float32List normBlur3(Float32List img, int w, int h, Mask mask, double sigma) {
   for (final sw in [
     [sigma, 1.0],
     [sigma * 3, 1e-3],
-    [sigma * 10, 1e-6]
+    [sigma * 10, 1e-6],
   ]) {
     final s = sw[0], wt = sw[1];
     final k = gaussBlur(mf, w, h, s);
@@ -1204,7 +1204,9 @@ ExtractResult postProcess(RGBImage img, List<Float32List> P, Float32List F, [Ext
       garments = [];
       for (var l = 1; l < c.n; l++) {
         if (c.area[l] >= 0.06 * w * h) {
-          garments.add(Garment(label: 'item', mask: labelMask(c, (k) => k == l), score: 0.5, subject: l, person: false, notes: ['no clothing recognised; whole object']));
+          garments.add(
+            Garment(label: 'item', mask: labelMask(c, (k) => k == l), score: 0.5, subject: l, person: false, notes: ['no clothing recognised; whole object']),
+          );
         }
       }
       mode = garments.isNotEmpty ? 'product' : 'none';

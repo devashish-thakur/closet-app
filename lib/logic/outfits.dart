@@ -71,6 +71,7 @@ class ScoredOutfit {
   final double contrast; // 0 subtle .. 1 bold
   final List<Reason> reasons;
   final Layers layers;
+
   /// Part scores (0..1) behind [score]: colour 45%, weather 25%, occasion 15%, rotation 15%.
   final Map<String, double> parts;
   ScoredOutfit(this.pieces, this.score, this.relation, this.contrast, this.reasons, this.layers, [this.parts = const {}]);
@@ -99,29 +100,29 @@ Colour colourOfInfo(ColourInfo? c) {
 }
 
 Piece itemPiece(Item it, [int? daysSinceWorn]) => Piece(
-      key: it.id,
-      owned: true,
-      item: it,
-      category: it.category,
-      style: it.style,
-      name: it.name,
-      colour: colourOfInfo(it.colours.isEmpty ? null : it.colours.first),
-      warmth: it.warmth == 0 ? 1 : it.warmth,
-      occasions: it.occasions,
-      lastWorn: daysSinceWorn,
-    );
+  key: it.id,
+  owned: true,
+  item: it,
+  category: it.category,
+  style: it.style,
+  name: it.name,
+  colour: colourOfInfo(it.colours.isEmpty ? null : it.colours.first),
+  warmth: it.warmth == 0 ? 1 : it.warmth,
+  occasions: it.occasions,
+  lastWorn: daysSinceWorn,
+);
 
 Piece productPiece(Product p) => Piece(
-      key: 'p:${p.id}',
-      owned: false,
-      product: p,
-      category: p.category,
-      style: p.style,
-      name: p.title,
-      colour: colourOf(name: p.colourName, hex: p.colourHex),
-      warmth: p.warmth,
-      occasions: p.occasions,
-    );
+  key: 'p:${p.id}',
+  owned: false,
+  product: p,
+  category: p.category,
+  style: p.style,
+  name: p.title,
+  colour: colourOf(name: p.colourName, hex: p.colourHex),
+  warmth: p.warmth,
+  occasions: p.occasions,
+);
 
 double _hue(Colour c) => math.atan2(c.lab[2], c.lab[1]) * 180 / math.pi;
 double _chroma(Colour c) => math.sqrt(c.lab[1] * c.lab[1] + c.lab[2] * c.lab[2]);
@@ -176,7 +177,12 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
   // ---- colour
   final main = bottom != null
       ? relate(base.colour, bottom.colour)
-      : Relate(base.colour.neutral ? Relation.neutral : Relation.accent, 0.85, 0.3, 'A ${_lower(base.colour.name)} ${base.style ?? 'dress'} carries the outfit on its own');
+      : Relate(
+          base.colour.neutral ? Relation.neutral : Relation.accent,
+          0.85,
+          0.3,
+          'A ${_lower(base.colour.name)} ${base.style ?? 'dress'} carries the outfit on its own',
+        );
   var colourScore = main.score;
   var colourText = main.text;
   if (shoes != null) {
@@ -213,17 +219,23 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
   }
   reasons.add(Reason('weather', 'Layers & weather', wtext));
   // ---- occasion
-  final fit = pieces.where((p) => p.category != Category.shoes).map((p) => p.occasions.isEmpty ? 0.6 : (p.occasions.contains(ctx.occasion) ? 1.0 : 0.2)).toList();
+  final fit = pieces
+      .where((p) => p.category != Category.shoes)
+      .map((p) => p.occasions.isEmpty ? 0.6 : (p.occasions.contains(ctx.occasion) ? 1.0 : 0.2))
+      .toList();
   final occScore = fit.isEmpty ? 0.6 : fit.reduce((a, b) => a + b) / fit.length;
   final offPiece = _find(pieces, (p) => p.occasions.isNotEmpty && !p.occasions.contains(ctx.occasion) && p.category != Category.shoes);
-  reasons.add(Reason(
+  reasons.add(
+    Reason(
       'occasion',
       'Occasion',
       occScore > 0.8
           ? 'Every piece works for ${_lower(ctx.occasion)}'
           : offPiece != null
-              ? 'The ${_lower(offPiece.name)} is less suited to ${_lower(ctx.occasion)}'
-              : 'Fine for ${_lower(ctx.occasion)}'));
+          ? 'The ${_lower(offPiece.name)} is less suited to ${_lower(ctx.occasion)}'
+          : 'Fine for ${_lower(ctx.occasion)}',
+    ),
+  );
   // ---- rotation
   final owned = pieces.where((p) => p.owned && p.lastWorn != null).toList();
   var rotScore = 0.7;
@@ -242,8 +254,12 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
   }
   reasons.add(Reason('rotation', 'Rotation', rtext));
   final score = 0.45 * colourScore + 0.25 * weatherScore + 0.15 * occScore + 0.15 * rotScore;
-  return ScoredOutfit(pieces, score, main.relation, main.contrast, reasons, Layers(base, outer, outer == null && need == 1 ? 'too warm today' : null),
-      {'colour': colourScore, 'weather': weatherScore, 'occasion': occScore, 'rotation': rotScore});
+  return ScoredOutfit(pieces, score, main.relation, main.contrast, reasons, Layers(base, outer, outer == null && need == 1 ? 'too warm today' : null), {
+    'colour': colourScore,
+    'weather': weatherScore,
+    'occasion': occScore,
+    'rotation': rotScore,
+  });
 }
 
 /// All sensible outfits from the pieces given, best first.
@@ -304,13 +320,13 @@ List<ScoredOutfit> generate(List<Piece> pieces, OutfitContext ctx, [int limit = 
 }
 
 List<Category> _partners(Category c) => switch (c) {
-      Category.top => [Category.bottom],
-      Category.bottom => [Category.top],
-      Category.outer => [Category.top, Category.dress],
-      Category.shoes => [Category.top, Category.dress, Category.bottom],
-      Category.dress => [Category.shoes, Category.outer],
-      Category.accessory => [],
-    };
+  Category.top => [Category.bottom],
+  Category.bottom => [Category.top],
+  Category.outer => [Category.top, Category.dress],
+  Category.shoes => [Category.top, Category.dress, Category.bottom],
+  Category.dress => [Category.shoes, Category.outer],
+  Category.accessory => [],
+};
 
 /// How many outfits from the closet a product would complete (pairs at a good colour score).
 int fitsCount(Product p, List<Piece> closet) {
@@ -337,9 +353,11 @@ List<Look> buildLooks(List<Piece> closet, List<Product> products, OutfitContext 
     final c = ctx.copyWith(occasion: occ);
     final pool = [...closet, ...catalog.where((p) => p.occasions.contains(occ))];
     for (final seed in seeds) {
-      final options = generate(pool.where((p) => p.category != seed.category || p.key == seed.key).toList(), c, 30)
-          .where((o) => o.pieces.any((p) => p.key == seed.key) && o.pieces.any((p) => !p.owned))
-          .toList();
+      final options = generate(
+        pool.where((p) => p.category != seed.category || p.key == seed.key).toList(),
+        c,
+        30,
+      ).where((o) => o.pieces.any((p) => p.key == seed.key) && o.pieces.any((p) => !p.owned)).toList();
       if (options.isEmpty) continue;
       final best = options.first;
       final key = (best.pieces.map((p) => p.key).toList()..sort()).join('|');

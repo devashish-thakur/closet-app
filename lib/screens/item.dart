@@ -24,7 +24,12 @@ class ItemDetail extends StatelessWidget {
     final s = context.store;
     final item = s.item(id);
     if (item == null) {
-      return const Screen(children: [Row(children: [BackBtn()]), EmptyState(icon: I.hanger, text: 'This item was deleted.')]);
+      return const Screen(
+        children: [
+          Row(children: [BackBtn()]),
+          EmptyState(icon: I.hanger, text: 'This item was deleted.'),
+        ],
+      );
     }
     final worn = s.wearCounts[item.id] ?? 0;
     final l = s.lastWorn[item.id];
@@ -41,144 +46,245 @@ class ItemDetail extends StatelessWidget {
     final top = MediaQuery.of(context).padding.top;
     return Scaffold(
       backgroundColor: T.card,
-      bottomNavigationBar: ActionBar(children: [
-        Expanded(
-            child: Btn(wornToday ? 'Logged for today' : 'Wear today', block: true, onTap: () {
-          if (wornToday) {
-            s.unlogWear([item.id]);
-          } else {
-            s.logWear([item.id]);
-            context.toast('Logged as worn today');
-          }
-        })),
-        Btn('Plan', kind: BtnKind.ghost, onTap: () => openTab(context, 1, view: 1)),
-      ]),
-      body: ListView(padding: EdgeInsets.zero, children: [
-        Stack(children: [
-          Container(
-            height: 372 + top,
-            color: tileBg(item),
-            alignment: Alignment.center,
-            padding: EdgeInsets.only(top: top + 40),
-            child: SizedBox(width: 230, height: 268, child: Center(child: ItemArt(item: item, size: 200))),
+      bottomNavigationBar: ActionBar(
+        children: [
+          Expanded(
+            child: Btn(
+              wornToday ? 'Logged for today' : 'Wear today',
+              block: true,
+              onTap: () {
+                if (wornToday) {
+                  s.unlogWear([item.id]);
+                } else {
+                  s.logWear([item.id]);
+                  context.toast('Logged as worn today');
+                }
+              },
+            ),
           ),
-          Positioned(left: 20, top: top + 16, child: const BackBtn(glass: true, label: 'Back to closet')),
-          Positioned(
-            right: 20,
-            top: top + 16,
-            child: Row(children: [
-              IconBtn(I.edit, label: 'Edit item', glass: true, onTap: () => context.go('/item/${item.id}/edit')),
-              const SizedBox(width: 8),
-              PopupMenuButton<String>(
-                tooltip: 'More options',
-                color: T.card,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                onSelected: (v) async {
-                  if (v == 'edit') context.go('/item/${item.id}/edit');
-                  if (v == 'photo') await addPhotoToItem(context, item);
-                  if (v == 'delete') {
-                    if (!await confirm(context, 'Delete ${item.name}?', 'This cannot be undone.')) return;
-                    await s.deleteItem(item.id);
-                    if (!context.mounted) return;
-                    context.toast('Item deleted');
-                    Navigator.pop(context);
-                  }
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'edit', child: Row(children: [Icon(I.edit), SizedBox(width: 12), Text('Edit details')])),
-                  PopupMenuItem(value: 'photo', child: Row(children: [Icon(I.camera), SizedBox(width: 12), Text('New photo')])),
-                  PopupMenuItem(value: 'delete', child: Row(children: [Icon(I.trash, color: T.danger), SizedBox(width: 12), Text('Delete', style: TextStyle(color: T.danger))])),
-                ],
-                child: IgnorePointer(child: IconBtn(I.more, label: 'More options', glass: true, onTap: () {})),
-              ),
-            ]),
-          ),
-          if (item.arriving) const Positioned(left: 20, bottom: 40, child: Pill('Arriving — add a photo when it comes', tone: Tone.accent)),
-        ]),
-        Transform.translate(
-          offset: const Offset(0, -24),
-          child: Container(
-            decoration: const BoxDecoration(color: T.card, borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(item.name, style: T.d(26)),
-                    const SizedBox(height: 4),
-                    Text(
-                        [catInfo(item.category).label, if (item.style != null) item.style!, if (item.colours.isNotEmpty) item.colours.map((c) => c.name).join(', ')]
-                            .join(' · '),
-                        style: T.smallMuted),
-                  ]),
-                ),
-                Swatches(item.colours.take(3).map((c) => c.hex).toList()),
-              ]),
-              if (item.image == null) ...[
-                const SizedBox(height: 16),
-                FCard(
-                  color: T.accentSoft,
-                  radius: 18,
-                  onTap: () => addPhotoToItem(context, item),
-                  child: Row(children: [
-                    Container(width: 44, height: 44, decoration: BoxDecoration(color: T.accent, borderRadius: BorderRadius.circular(14)), child: const Icon(I.camera, color: Colors.white)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(item.arriving ? 'Arrived? Add a photo' : 'Add a photo of it', style: T.b14.copyWith(color: T.accentInk)),
-                        const Text('Swap the outline for a real cutout', style: TextStyle(fontSize: 12, color: T.accentText)),
-                      ]),
+          Btn('Plan', kind: BtnKind.ghost, onTap: () => openTab(context, 1, view: 1)),
+        ],
+      ),
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          Stack(
+            children: [
+              Container(
+                height: 372 + top,
+                color: tileBg(item),
+                alignment: Alignment.center,
+                padding: EdgeInsets.only(top: top + 40),
+                child: SizedBox(
+                  width: 230,
+                  height: 268,
+                  child: Center(
+                    child: Hero(
+                      tag: 'art-${item.id}',
+                      child: ItemArt(item: item, size: 200),
                     ),
-                    const Icon(I.chevron, color: T.accentText),
-                  ]),
+                  ),
                 ),
-              ],
-              const SizedBox(height: 18),
-              Row(children: [
-                Expanded(child: _Stat('$worn', worn == 1 ? 'time worn' : 'times worn')),
-                const SizedBox(width: 10),
-                Expanded(child: _Stat(l == null ? '—' : (l == 0 ? 'Today' : plural(l, 'day')), 'since last wear')),
-                const SizedBox(width: 10),
-                Expanded(child: _Stat(item.price != null ? inr(item.price! / (worn < 1 ? 1 : worn)) : '—', item.price != null ? 'per wear' : 'add price')),
-              ]),
-              if (pairs.isNotEmpty) ...[
-                const SizedBox(height: 18),
-                Row(children: [
-                  const Expanded(child: Text('Wear it with', style: T.h3)),
-                  GestureDetector(
-                    onTap: () => context.go('/builder?with=${item.id}'),
-                    child: const Text('Build outfit', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: T.accent)),
-                  ),
-                ]),
-                const SizedBox(height: 10),
-                HScroll(children: [
-                  for (final p in pairs.take(6))
-                    Tile(width: 84, height: 84, radius: 16, color: tileBg(p), onTap: () => context.go('/item/${p.id}'), child: Padding(padding: const EdgeInsets.all(10), child: ItemArt(item: p, size: 58))),
-                ]),
-              ],
-              const SizedBox(height: 18),
-              FCard(
-                border: Border.all(color: const Color(0xFFE6E6EB)),
-                radius: 18,
-                onTap: () => openTab(context, 2),
-                child: Row(children: [
-                  Container(width: 44, height: 44, decoration: BoxDecoration(color: T.accentSoft, borderRadius: BorderRadius.circular(14)), child: const Icon(I.bag, color: T.accent)),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Looks built around this', style: T.b14),
-                      Text('See what you own and what to add', style: T.tinyMuted),
-                    ]),
-                  ),
-                  const Icon(I.chevron, color: T.muted),
-                ]),
               ),
-              if (notes.isNotEmpty) ...[const SizedBox(height: 14), Text('Cutout: ${notes.join('; ')}', style: T.tinyMuted)],
-              const SizedBox(height: 16),
-            ]),
+              Positioned(
+                left: 20,
+                top: top + 16,
+                child: const BackBtn(glass: true, label: 'Back to closet'),
+              ),
+              Positioned(
+                right: 20,
+                top: top + 16,
+                child: Row(
+                  children: [
+                    IconBtn(I.edit, label: 'Edit item', glass: true, onTap: () => context.go('/item/${item.id}/edit')),
+                    const SizedBox(width: 8),
+                    PopupMenuButton<String>(
+                      tooltip: 'More options',
+                      color: T.card,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      onSelected: (v) async {
+                        if (v == 'edit') context.go('/item/${item.id}/edit');
+                        if (v == 'photo') await addPhotoToItem(context, item);
+                        if (v == 'delete') {
+                          if (!await confirm(context, 'Delete ${item.name}?', 'This cannot be undone.')) return;
+                          await s.deleteItem(item.id);
+                          if (!context.mounted) return;
+                          context.toast('Item deleted');
+                          Navigator.pop(context);
+                        }
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Row(children: [Icon(I.edit), SizedBox(width: 12), Text('Edit details')]),
+                        ),
+                        PopupMenuItem(
+                          value: 'photo',
+                          child: Row(children: [Icon(I.camera), SizedBox(width: 12), Text('New photo')]),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(I.trash, color: T.danger),
+                              SizedBox(width: 12),
+                              Text('Delete', style: TextStyle(color: T.danger)),
+                            ],
+                          ),
+                        ),
+                      ],
+                      child: IgnorePointer(
+                        child: IconBtn(I.more, label: 'More options', glass: true, onTap: () {}),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (item.arriving) const Positioned(left: 20, bottom: 40, child: Pill('Arriving — add a photo when it comes', tone: Tone.accent)),
+            ],
           ),
-        ),
-      ]),
+          Transform.translate(
+            offset: const Offset(0, -24),
+            child: Container(
+              decoration: const BoxDecoration(
+                color: T.card,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              ),
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(item.name, style: T.d(26)),
+                            const SizedBox(height: 4),
+                            Text(
+                              [
+                                catInfo(item.category).label,
+                                if (item.style != null) item.style!,
+                                if (item.colours.isNotEmpty) item.colours.map((c) => c.name).join(', '),
+                              ].join(' · '),
+                              style: T.smallMuted,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Swatches(item.colours.take(3).map((c) => c.hex).toList()),
+                    ],
+                  ),
+                  if (item.image == null) ...[
+                    const SizedBox(height: 16),
+                    FCard(
+                      color: T.accentSoft,
+                      radius: 18,
+                      onTap: () => addPhotoToItem(context, item),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(color: T.accent, borderRadius: BorderRadius.circular(14)),
+                            child: const Icon(I.camera, color: Colors.white),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(item.arriving ? 'Arrived? Add a photo' : 'Add a photo of it', style: T.b14.copyWith(color: T.accentInk)),
+                                const Text('Swap the outline for a real cutout', style: TextStyle(fontSize: 12, color: T.accentText)),
+                              ],
+                            ),
+                          ),
+                          const Icon(I.chevron, color: T.accentText),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(child: _Stat('$worn', worn == 1 ? 'time worn' : 'times worn')),
+                      const SizedBox(width: 10),
+                      Expanded(child: _Stat(l == null ? '—' : (l == 0 ? 'Today' : plural(l, 'day')), 'since last wear')),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _Stat(item.price != null ? inr(item.price! / (worn < 1 ? 1 : worn)) : '—', item.price != null ? 'per wear' : 'add price'),
+                      ),
+                    ],
+                  ),
+                  if (pairs.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        const Expanded(child: Text('Wear it with', style: T.h3)),
+                        GestureDetector(
+                          onTap: () => context.go('/builder?with=${item.id}'),
+                          child: const Text(
+                            'Build outfit',
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: T.accent),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    HScroll(
+                      children: [
+                        for (final p in pairs.take(6))
+                          Tile(
+                            width: 84,
+                            height: 84,
+                            radius: 16,
+                            color: tileBg(p),
+                            onTap: () => context.go('/item/${p.id}'),
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: ItemArt(item: p, size: 58),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  FCard(
+                    border: Border.all(color: const Color(0xFFE6E6EB)),
+                    radius: 18,
+                    onTap: () => openTab(context, 2),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(color: T.accentSoft, borderRadius: BorderRadius.circular(14)),
+                          child: const Icon(I.bag, color: T.accent),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Looks built around this', style: T.b14),
+                              Text('See what you own and what to add', style: T.tinyMuted),
+                            ],
+                          ),
+                        ),
+                        const Icon(I.chevron, color: T.muted),
+                      ],
+                    ),
+                  ),
+                  if (notes.isNotEmpty) ...[const SizedBox(height: 14), Text('Cutout: ${notes.join('; ')}', style: T.tinyMuted)],
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -188,13 +294,19 @@ class _Stat extends StatelessWidget {
   const _Stat(this.value, this.label);
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: T.bg, borderRadius: BorderRadius.circular(16)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: T.d(20))),
-          Text(label, style: T.tinyMuted),
-        ]),
-      );
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: T.bg, borderRadius: BorderRadius.circular(16)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(value, style: T.d(20)),
+        ),
+        Text(label, style: T.tinyMuted),
+      ],
+    ),
+  );
 }
 
 class EditItem extends StatefulWidget {
@@ -239,91 +351,180 @@ class _EditItemState extends State<EditItem> {
       bg: T.card,
       gap: 14,
       children: [
-        Row(children: [
-          Btn('Cancel', kind: BtnKind.link, color: T.muted, onTap: () => Navigator.pop(context)),
-          const Expanded(child: Text('Edit item', textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600))),
-          Btn('Save', kind: BtnKind.link, onTap: _save),
-        ]),
+        Row(
+          children: [
+            Btn('Cancel', kind: BtnKind.link, color: T.muted, onTap: () => Navigator.pop(context)),
+            const Expanded(
+              child: Text(
+                'Edit item',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              ),
+            ),
+            Btn('Save', kind: BtnKind.link, onTap: _save),
+          ],
+        ),
         if (x.image != null)
           CutoutEditor(key: editor, image: x.image!, src: x.srcCrop)
         else
-          Tile(height: 200, color: tileBg(x), child: Silhouette(style: x.style, category: x.category, hex: x.colours.isNotEmpty ? x.colours.first.hex : '#888888', size: 150)),
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const FieldLabel('Name'), TextField(controller: name)]),
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const FieldLabel('Category'),
-              Select<Category>(
-                  value: x.category,
-                  values: Category.values,
-                  label: (c) => catInfo(c).label,
-                  onChanged: (c) => setState(() {
-                        x.category = c;
-                        x.style = stylesByCategory[c]!.first;
-                      })),
-            ]),
+          Tile(
+            height: 200,
+            color: tileBg(x),
+            child: Silhouette(style: x.style, category: x.category, hex: x.colours.isNotEmpty ? x.colours.first.hex : '#888888', size: 150),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const FieldLabel('Type'),
-              Select<String>(value: x.style ?? stylesByCategory[x.category]!.first, values: stylesByCategory[x.category]!, label: (v) => v, onChanged: (v) => setState(() => x.style = v)),
-            ]),
-          ),
-        ]),
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const FieldLabel('Price paid (₹)'),
-              TextField(controller: price, keyboardType: TextInputType.number),
-            ]),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const FieldLabel('Warmth'),
-              Select<int>(value: x.warmth, values: const [1, 2, 3], label: (v) => const ['Light', 'Mid layer', 'Warm'][v - 1], onChanged: (v) => setState(() => x.warmth = v)),
-            ]),
-          ),
-        ]),
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text.rich(TextSpan(children: [
-            TextSpan(text: 'Colours ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: T.muted)),
-            TextSpan(text: '· tap to remove, the first one leads', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: T.muted)),
-          ])),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final (i, c) in x.colours.indexed)
-              FChip(c.name, leading: Swatch(c.hex, size: 18), trailing: const Icon(I.close, size: 14), onTap: () => setState(() => x.colours = [...x.colours]..removeAt(i))),
-            PopupMenuButton<NamedColour>(
-              tooltip: 'Add colour',
-              color: T.card,
-              onSelected: (p) => setState(() => x.colours = [...x.colours, colourInfoOf(colourOf(name: p.name, hex: p.hex, neutral: p.neutral), 0.2)]),
-              itemBuilder: (_) => [
-                for (final p in palette)
-                  PopupMenuItem(value: p, child: Row(children: [Swatch(p.hex, size: 18), const SizedBox(width: 10), Text(p.name)])),
-              ],
-              child: const IgnorePointer(child: FChip('+ Colour')),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const FieldLabel('Name'),
+            TextField(controller: name),
+          ],
+        ),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const FieldLabel('Category'),
+                  Select<Category>(
+                    value: x.category,
+                    values: Category.values,
+                    label: (c) => catInfo(c).label,
+                    onChanged: (c) => setState(() {
+                      x.category = c;
+                      x.style = stylesByCategory[c]!.first;
+                    }),
+                  ),
+                ],
+              ),
             ),
-          ]),
-        ]),
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const FieldLabel('Occasions'),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final o in occasionsAll) FChip(o, soft: true, on: x.occasions.contains(o), onTap: () => setState(() => x.occasions = tog(x.occasions, o))),
-          ]),
-        ]),
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const FieldLabel('Seasons'),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final o in seasonsAll) FChip(o, soft: true, on: x.seasons.contains(o), onTap: () => setState(() => x.seasons = tog(x.seasons, o))),
-          ]),
-        ]),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const FieldLabel('Type'),
+                  Select<String>(
+                    value: x.style ?? stylesByCategory[x.category]!.first,
+                    values: stylesByCategory[x.category]!,
+                    label: (v) => v,
+                    onChanged: (v) => setState(() => x.style = v),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const FieldLabel('Price paid (₹)'),
+                  TextField(controller: price, keyboardType: TextInputType.number),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const FieldLabel('Warmth'),
+                  Select<int>(
+                    value: x.warmth,
+                    values: const [1, 2, 3],
+                    label: (v) => const ['Light', 'Mid layer', 'Warm'][v - 1],
+                    onChanged: (v) => setState(() => x.warmth = v),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: 'Colours ',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: T.muted),
+                  ),
+                  TextSpan(
+                    text: '· tap to remove, the first one leads',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: T.muted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (i, c) in x.colours.indexed)
+                  FChip(
+                    c.name,
+                    leading: Swatch(c.hex, size: 18),
+                    trailing: const Icon(I.close, size: 14),
+                    onTap: () => setState(() => x.colours = [...x.colours]..removeAt(i)),
+                  ),
+                PopupMenuButton<NamedColour>(
+                  tooltip: 'Add colour',
+                  color: T.card,
+                  onSelected: (p) => setState(() => x.colours = [...x.colours, colourInfoOf(colourOf(name: p.name, hex: p.hex, neutral: p.neutral), 0.2)]),
+                  itemBuilder: (_) => [
+                    for (final p in palette)
+                      PopupMenuItem(
+                        value: p,
+                        child: Row(children: [Swatch(p.hex, size: 18), const SizedBox(width: 10), Text(p.name)]),
+                      ),
+                  ],
+                  child: const IgnorePointer(child: FChip('+ Colour')),
+                ),
+              ],
+            ),
+          ],
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const FieldLabel('Occasions'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final o in occasionsAll) FChip(o, soft: true, on: x.occasions.contains(o), onTap: () => setState(() => x.occasions = tog(x.occasions, o))),
+              ],
+            ),
+          ],
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const FieldLabel('Seasons'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final o in seasonsAll) FChip(o, soft: true, on: x.seasons.contains(o), onTap: () => setState(() => x.seasons = tog(x.seasons, o))),
+              ],
+            ),
+          ],
+        ),
         if (x.arriving)
-          Btn('It arrived', kind: BtnKind.ghost, block: true, onTap: () {
-            setState(() => x.arriving = false);
-            context.toast('Marked as arrived — add a photo for a real cutout');
-          }),
+          Btn(
+            'It arrived',
+            kind: BtnKind.ghost,
+            block: true,
+            onTap: () {
+              setState(() => x.arriving = false);
+              context.toast('Marked as arrived — add a photo for a real cutout');
+            },
+          ),
       ],
     );
   }
@@ -441,63 +642,96 @@ class CutoutEditorState extends State<CutoutEditor> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SizedBox(
-        height: 290,
-        child: Checker(
-          radius: 24,
-          child: Center(
-            child: view == null
-                ? const CircularProgressIndicator()
-                : Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: AspectRatio(
-                      aspectRatio: w / h,
-                      child: compare && srcBytes != null
-                          ? Image.memory(srcBytes!, fit: BoxFit.contain)
-                          : LayoutBuilder(builder: (context, c) {
-                              final size = Size(c.maxWidth, c.maxHeight);
-                              return Semantics(
-                                label: 'Cutout — drag to brush',
-                                child: GestureDetector(
-                                  onPanStart: (d) {
-                                    _begin();
-                                    _paint(d.localPosition, size);
-                                  },
-                                  onPanUpdate: (d) => _paint(d.localPosition, size),
-                                  onTapDown: (d) {
-                                    _begin();
-                                    _paint(d.localPosition, size);
-                                  },
-                                  child: RawImage(image: view, fit: BoxFit.fill),
-                                ),
-                              );
-                            }),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 290,
+          child: Checker(
+            radius: 24,
+            child: Center(
+              child: view == null
+                  ? const CircularProgressIndicator()
+                  : Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: AspectRatio(
+                        aspectRatio: w / h,
+                        child: compare && srcBytes != null
+                            ? Image.memory(srcBytes!, fit: BoxFit.contain)
+                            : LayoutBuilder(
+                                builder: (context, c) {
+                                  final size = Size(c.maxWidth, c.maxHeight);
+                                  return Semantics(
+                                    label: 'Cutout — drag to brush',
+                                    child: GestureDetector(
+                                      onPanStart: (d) {
+                                        _begin();
+                                        _paint(d.localPosition, size);
+                                      },
+                                      onPanUpdate: (d) => _paint(d.localPosition, size),
+                                      onTapDown: (d) {
+                                        _begin();
+                                        _paint(d.localPosition, size);
+                                      },
+                                      child: RawImage(image: view, fit: BoxFit.fill),
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
                     ),
-                  ),
+            ),
           ),
         ),
-      ),
-      const SizedBox(height: 10),
-      Row(children: [
-        Expanded(child: Btn('Keep', small: true, block: true, kind: keep ? BtnKind.ink : BtnKind.ghost, onTap: widget.src == null ? null : () => setState(() => keep = true))),
-        const SizedBox(width: 8),
-        Expanded(child: Btn('Erase', small: true, block: true, kind: keep ? BtnKind.ghost : BtnKind.ink, onTap: () => setState(() => keep = false))),
-        const SizedBox(width: 8),
-        IconBtn(I.undo, label: 'Undo', onTap: () {
-          if (undo.isEmpty) return;
-          rgba = undo.removeLast();
-          dirty = true;
-          _render();
-        }),
-        const SizedBox(width: 8),
-        IconBtn(I.split, label: 'Compare with original photo', bg: compare ? T.accentSoft : null, onTap: widget.src == null ? null : () => setState(() => compare = !compare)),
-      ]),
-      Row(children: [
-        const Text('Brush', style: T.smallMuted),
-        Expanded(child: Slider(value: brush, min: 8, max: 80, onChanged: (v) => setState(() => brush = v))),
-      ]),
-      Text(keep ? 'Brush over parts of the garment that were cut away' : 'Brush over anything that is not the garment, like a thumb or a strap', style: T.tinyMuted),
-    ]);
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: Btn(
+                'Keep',
+                small: true,
+                block: true,
+                kind: keep ? BtnKind.ink : BtnKind.ghost,
+                onTap: widget.src == null ? null : () => setState(() => keep = true),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Btn('Erase', small: true, block: true, kind: keep ? BtnKind.ghost : BtnKind.ink, onTap: () => setState(() => keep = false)),
+            ),
+            const SizedBox(width: 8),
+            IconBtn(
+              I.undo,
+              label: 'Undo',
+              onTap: () {
+                if (undo.isEmpty) return;
+                rgba = undo.removeLast();
+                dirty = true;
+                _render();
+              },
+            ),
+            const SizedBox(width: 8),
+            IconBtn(
+              I.split,
+              label: 'Compare with original photo',
+              bg: compare ? T.accentSoft : null,
+              onTap: widget.src == null ? null : () => setState(() => compare = !compare),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            const Text('Brush', style: T.smallMuted),
+            Expanded(
+              child: Slider(value: brush, min: 8, max: 80, onChanged: (v) => setState(() => brush = v)),
+            ),
+          ],
+        ),
+        Text(
+          keep ? 'Brush over parts of the garment that were cut away' : 'Brush over anything that is not the garment, like a thumb or a strap',
+          style: T.tinyMuted,
+        ),
+      ],
+    );
   }
 }

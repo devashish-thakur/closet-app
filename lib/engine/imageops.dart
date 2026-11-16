@@ -633,7 +633,7 @@ List<Pt> traceContour(Mask m, int w, int h) {
   bool inside(int x, int y) => x >= 0 && y >= 0 && x < w && y < h && m[y * w + x] == 1;
   final sx = start % w, sy = start ~/ w;
   final pts = <Pt>[
-    [sx.toDouble(), sy.toDouble()]
+    [sx.toDouble(), sy.toDouble()],
   ];
   var x = sx, y = sy, dir = 7;
   for (var steps = 0; steps < 4 * w * h; steps++) {
@@ -676,7 +676,7 @@ List<int> simplifyClosed(List<Pt> pts, double eps) {
   // explicit stack instead of recursion (long contours)
   final stack = <List<int>>[
     [0, far],
-    [far, 0]
+    [far, 0],
   ];
   while (stack.isNotEmpty) {
     final seg = stack.removeLast();

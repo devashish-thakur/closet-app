@@ -73,53 +73,53 @@ class Item {
     this.productId,
     List<String>? notes,
     this.arriving = false,
-  })  : occasions = occasions ?? [],
-        seasons = seasons ?? [],
-        notes = notes ?? [];
+  }) : occasions = occasions ?? [],
+       seasons = seasons ?? [],
+       notes = notes ?? [];
 
   Item copy() => Item.fromJson(toJson());
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'createdAt': createdAt,
-        'name': name,
-        'category': category.name,
-        'style': style,
-        'colours': colours.map((c) => c.toJson()).toList(),
-        'occasions': occasions,
-        'seasons': seasons,
-        'warmth': warmth,
-        'price': price,
-        'image': image,
-        'srcCrop': srcCrop,
-        'imageW': imageW,
-        'imageH': imageH,
-        'source': source,
-        'productId': productId,
-        'notes': notes,
-        'arriving': arriving,
-      };
+    'id': id,
+    'createdAt': createdAt,
+    'name': name,
+    'category': category.name,
+    'style': style,
+    'colours': colours.map((c) => c.toJson()).toList(),
+    'occasions': occasions,
+    'seasons': seasons,
+    'warmth': warmth,
+    'price': price,
+    'image': image,
+    'srcCrop': srcCrop,
+    'imageW': imageW,
+    'imageH': imageH,
+    'source': source,
+    'productId': productId,
+    'notes': notes,
+    'arriving': arriving,
+  };
 
   factory Item.fromJson(Map<String, dynamic> j) => Item(
-        id: j['id'] as String,
-        createdAt: (j['createdAt'] as num).toInt(),
-        name: j['name'] as String,
-        category: categoryFrom(j['category'] as String),
-        style: j['style'] as String?,
-        colours: ((j['colours'] as List?) ?? []).map((c) => ColourInfo.fromJson(Map<String, dynamic>.from(c as Map))).toList(),
-        occasions: _strs(j['occasions']),
-        seasons: _strs(j['seasons']),
-        warmth: (j['warmth'] as num?)?.toInt() ?? 1,
-        price: (j['price'] as num?)?.toInt(),
-        image: j['image'] as String?,
-        srcCrop: j['srcCrop'] as String?,
-        imageW: (j['imageW'] as num?)?.toInt(),
-        imageH: (j['imageH'] as num?)?.toInt(),
-        source: j['source'] as String? ?? 'manual',
-        productId: j['productId'] as String?,
-        notes: _strs(j['notes']),
-        arriving: j['arriving'] as bool? ?? false,
-      );
+    id: j['id'] as String,
+    createdAt: (j['createdAt'] as num).toInt(),
+    name: j['name'] as String,
+    category: categoryFrom(j['category'] as String),
+    style: j['style'] as String?,
+    colours: ((j['colours'] as List?) ?? []).map((c) => ColourInfo.fromJson(Map<String, dynamic>.from(c as Map))).toList(),
+    occasions: _strs(j['occasions']),
+    seasons: _strs(j['seasons']),
+    warmth: (j['warmth'] as num?)?.toInt() ?? 1,
+    price: (j['price'] as num?)?.toInt(),
+    image: j['image'] as String?,
+    srcCrop: j['srcCrop'] as String?,
+    imageW: (j['imageW'] as num?)?.toInt(),
+    imageH: (j['imageH'] as num?)?.toInt(),
+    source: j['source'] as String? ?? 'manual',
+    productId: j['productId'] as String?,
+    notes: _strs(j['notes']),
+    arriving: j['arriving'] as bool? ?? false,
+  );
 }
 
 class WearLog {
@@ -140,16 +140,24 @@ class Outfit {
   bool favourite;
   String source; // auto | manual
   Outfit({required this.id, required this.name, required this.itemIds, required this.createdAt, this.collection, this.favourite = true, this.source = 'auto'});
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'itemIds': itemIds, 'createdAt': createdAt, 'collection': collection, 'favourite': favourite, 'source': source};
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'itemIds': itemIds,
+    'createdAt': createdAt,
+    'collection': collection,
+    'favourite': favourite,
+    'source': source,
+  };
   factory Outfit.fromJson(Map<String, dynamic> j) => Outfit(
-        id: j['id'] as String,
-        name: j['name'] as String,
-        itemIds: _strs(j['itemIds']),
-        createdAt: (j['createdAt'] as num).toInt(),
-        collection: j['collection'] as String?,
-        favourite: j['favourite'] as bool? ?? true,
-        source: j['source'] as String? ?? 'auto',
-      );
+    id: j['id'] as String,
+    name: j['name'] as String,
+    itemIds: _strs(j['itemIds']),
+    createdAt: (j['createdAt'] as num).toInt(),
+    collection: j['collection'] as String?,
+    favourite: j['favourite'] as bool? ?? true,
+    source: j['source'] as String? ?? 'auto',
+  );
 }
 
 class Plan {
@@ -187,7 +195,8 @@ class Offer {
   final int price;
   final String url, delivery;
   Offer(this.store, this.price, this.url, this.delivery);
-  factory Offer.fromJson(Map<String, dynamic> j) => Offer(j['store'] as String, (j['price'] as num).toInt(), j['url'] as String, j['delivery'] as String? ?? '');
+  factory Offer.fromJson(Map<String, dynamic> j) =>
+      Offer(j['store'] as String, (j['price'] as num).toInt(), j['url'] as String, j['delivery'] as String? ?? '');
   Map<String, dynamic> toJson() => {'store': store, 'price': price, 'url': url, 'delivery': delivery};
 }
 
@@ -212,17 +221,17 @@ class Product {
     this.wasPrice,
   });
   factory Product.fromJson(Map<String, dynamic> j) => Product(
-        id: j['id'] as String,
-        title: j['title'] as String,
-        style: j['style'] as String? ?? '',
-        category: categoryFrom(j['category'] as String),
-        colourName: (j['colour'] as Map)['name'] as String,
-        colourHex: (j['colour'] as Map)['hex'] as String,
-        warmth: (j['warmth'] as num?)?.toInt() ?? 1,
-        occasions: _strs(j['occasions']),
-        offers: (j['offers'] as List).map((o) => Offer.fromJson(Map<String, dynamic>.from(o as Map))).toList(),
-        wasPrice: (j['wasPrice'] as num?)?.toInt(),
-      );
+    id: j['id'] as String,
+    title: j['title'] as String,
+    style: j['style'] as String? ?? '',
+    category: categoryFrom(j['category'] as String),
+    colourName: (j['colour'] as Map)['name'] as String,
+    colourHex: (j['colour'] as Map)['hex'] as String,
+    warmth: (j['warmth'] as num?)?.toInt() ?? 1,
+    occasions: _strs(j['occasions']),
+    offers: (j['offers'] as List).map((o) => Offer.fromJson(Map<String, dynamic>.from(o as Map))).toList(),
+    wasPrice: (j['wasPrice'] as num?)?.toInt(),
+  );
 }
 
 class StoreInfo {
@@ -237,11 +246,11 @@ class Catalog {
   final List<Product> products;
   Catalog(this.currency, this.updated, this.stores, this.products);
   factory Catalog.fromJson(Map<String, dynamic> j) => Catalog(
-        j['currency'] as String? ?? 'INR',
-        j['updated'] as String? ?? '',
-        (j['stores'] as Map).map((k, v) => MapEntry(k as String, StoreInfo.fromJson(Map<String, dynamic>.from(v as Map)))),
-        (j['products'] as List).map((p) => Product.fromJson(Map<String, dynamic>.from(p as Map))).toList(),
-      );
+    j['currency'] as String? ?? 'INR',
+    j['updated'] as String? ?? '',
+    (j['stores'] as Map).map((k, v) => MapEntry(k as String, StoreInfo.fromJson(Map<String, dynamic>.from(v as Map)))),
+    (j['products'] as List).map((p) => Product.fromJson(Map<String, dynamic>.from(p as Map))).toList(),
+  );
   Product? product(String id) {
     for (final p in products) {
       if (p.id == id) return p;

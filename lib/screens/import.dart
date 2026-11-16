@@ -22,7 +22,14 @@ const _defaultStyle = {
 };
 
 String _defaultName(Category cat, String? colour) {
-  const noun = {Category.top: 'top', Category.bottom: 'bottoms', Category.dress: 'dress', Category.outer: 'jacket', Category.shoes: 'shoes', Category.accessory: 'item'};
+  const noun = {
+    Category.top: 'top',
+    Category.bottom: 'bottoms',
+    Category.dress: 'dress',
+    Category.outer: 'jacket',
+    Category.shoes: 'shoes',
+    Category.accessory: 'item',
+  };
   final s = '${colour ?? ''} ${noun[cat]}'.trim();
   return s[0].toUpperCase() + s.substring(1);
 }
@@ -76,11 +83,14 @@ class CutoutQueue extends ChangeNotifier {
       job.status = 'working';
       _notify();
       try {
-        final r = await CutoutEngine.instance.process(job.bytes, onProgress: (stage, f) {
-          job.stage = stage;
-          job.fraction = f;
-          _notify();
-        });
+        final r = await CutoutEngine.instance.process(
+          job.bytes,
+          onProgress: (stage, f) {
+            job.stage = stage;
+            job.fraction = f;
+            _notify();
+          },
+        );
         job.status = 'done';
         job.thumb = r.thumb;
         job.fraction = 1;
@@ -107,21 +117,23 @@ class CutoutQueue extends ChangeNotifier {
       final f = chosen[k];
       final png = await store.putBlob(f.g.png, 'png');
       final src = await store.putBlob(f.g.src, 'jpg');
-      items.add(Item(
-        id: uid(),
-        createdAt: now - k,
-        name: f.name,
-        category: f.category,
-        style: _defaultStyle[f.category],
-        colours: f.g.colours,
-        warmth: f.category == Category.outer ? 2 : 1,
-        image: png,
-        srcCrop: src,
-        imageW: f.g.w,
-        imageH: f.g.h,
-        source: source,
-        notes: f.g.notes,
-      ));
+      items.add(
+        Item(
+          id: uid(),
+          createdAt: now - k,
+          name: f.name,
+          category: f.category,
+          style: _defaultStyle[f.category],
+          colours: f.g.colours,
+          warmth: f.category == Category.outer ? 2 : 1,
+          image: png,
+          srcCrop: src,
+          imageW: f.g.w,
+          imageH: f.g.h,
+          source: source,
+          notes: f.g.notes,
+        ),
+      );
     }
     store.putItems(items);
     return items.length;
@@ -146,70 +158,104 @@ class FoundCard extends StatelessWidget {
       opacity: f.include ? 1 : 0.7,
       child: Container(
         padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(color: T.card, borderRadius: BorderRadius.circular(T.radius), border: Border.all(color: f.include ? T.accent : T.line2, width: 1.5)),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Semantics(
-            button: true,
-            label: f.include ? 'Leave out ${f.name}' : 'Include ${f.name}',
-            child: GestureDetector(
-              onTap: () {
-                f.include = !f.include;
-                onChanged();
-              },
-              child: SizedBox(
-                width: 84,
-                height: 96,
-                child: Checker(child: Center(child: Padding(padding: const EdgeInsets.all(6), child: Image.memory(f.g.png, fit: BoxFit.contain, gaplessPlayback: true)))),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              TextFormField(
-                initialValue: f.name,
-                style: const TextStyle(fontSize: 14),
-                decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
-                onChanged: (v) => f.name = v,
-              ),
-              const SizedBox(height: 6),
-              SizedBox(
-                height: 40,
-                child: Select<Category>(
-                  value: f.category,
-                  values: Category.values,
-                  label: (c) => catInfo(c).label,
-                  onChanged: (c) {
-                    f.category = c;
-                    onChanged();
-                  },
+        decoration: BoxDecoration(
+          color: T.card,
+          borderRadius: BorderRadius.circular(T.radius),
+          border: Border.all(color: f.include ? T.accent : T.line2, width: 1.5),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              button: true,
+              label: f.include ? 'Leave out ${f.name}' : 'Include ${f.name}',
+              child: GestureDetector(
+                onTap: () {
+                  f.include = !f.include;
+                  onChanged();
+                },
+                child: SizedBox(
+                  width: 84,
+                  height: 96,
+                  child: Checker(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Image.memory(f.g.png, fit: BoxFit.contain, gaplessPlayback: true),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 6),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final c in f.g.colours.take(3))
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(color: T.greyPill, borderRadius: BorderRadius.circular(99)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Container(width: 12, height: 12, decoration: BoxDecoration(color: hexColor(c.hex), shape: BoxShape.circle)),
-                      const SizedBox(width: 4),
-                      Text(c.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: T.greyPillInk)),
-                    ]),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextFormField(
+                    initialValue: f.name,
+                    style: const TextStyle(fontSize: 14),
+                    decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
+                    onChanged: (v) => f.name = v,
                   ),
-                if (note != null) Pill('${note[0].toUpperCase()}${note.substring(1)} — check', tone: Tone.warn),
-              ]),
-            ]),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            width: 26,
-            height: 26,
-            decoration: BoxDecoration(
-                color: f.include ? T.accent : Colors.white, shape: BoxShape.circle, border: f.include ? null : Border.all(color: const Color(0xFFCFCFD6), width: 1.5)),
-            child: f.include ? const Icon(I.check, size: 16, color: Colors.white) : null,
-          ),
-        ]),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 40,
+                    child: Select<Category>(
+                      value: f.category,
+                      values: Category.values,
+                      label: (c) => catInfo(c).label,
+                      onChanged: (c) {
+                        f.category = c;
+                        onChanged();
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final c in f.g.colours.take(3))
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(color: T.greyPill, borderRadius: BorderRadius.circular(99)),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 12,
+                                height: 12,
+                                decoration: BoxDecoration(color: hexColor(c.hex), shape: BoxShape.circle),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                c.name,
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: T.greyPillInk),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (note != null) Pill('${note[0].toUpperCase()}${note.substring(1)} — check', tone: Tone.warn),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                color: f.include ? T.accent : Colors.white,
+                shape: BoxShape.circle,
+                border: f.include ? null : Border.all(color: const Color(0xFFCFCFD6), width: 1.5),
+              ),
+              child: f.include ? const Icon(I.check, size: 16, color: Colors.white) : null,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -223,22 +269,28 @@ class _Thumb extends StatelessWidget {
     return Container(
       width: 84,
       height: 108,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: job.status == 'error' ? T.danger : T.accent, width: 2)),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: job.status == 'error' ? T.danger : T.accent, width: 2),
+      ),
       clipBehavior: Clip.antiAlias,
-      child: Stack(fit: StackFit.expand, children: [
-        Image.memory(job.thumb ?? job.bytes, fit: BoxFit.cover, cacheWidth: 200, gaplessPlayback: true),
-        if (job.status != 'done')
-          Container(
-            color: const Color(0x73111114),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.all(6),
-            child: Text(
-              job.status == 'error' ? 'Failed' : (job.status == 'waiting' ? 'Waiting' : '${(job.fraction * 100).round()}%'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.memory(job.thumb ?? job.bytes, fit: BoxFit.cover, cacheWidth: 200, gaplessPlayback: true),
+          if (job.status != 'done')
+            Container(
+              color: const Color(0x73111114),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.all(6),
+              child: Text(
+                job.status == 'error' ? 'Failed' : (job.status == 'waiting' ? 'Waiting' : '${(job.fraction * 100).round()}%'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+              ),
             ),
-          ),
-      ]),
+        ],
+      ),
     );
   }
 }
@@ -246,7 +298,9 @@ class _Thumb extends StatelessWidget {
 Future<List<Uint8List>> _pick(BuildContext context, {bool camera = false}) async {
   final picker = ImagePicker();
   try {
-    final files = camera ? [await picker.pickImage(source: ImageSource.camera)].whereType<XFile>().toList() : await picker.pickMultiImage(requestFullMetadata: false);
+    final files = camera
+        ? [await picker.pickImage(source: ImageSource.camera)].whereType<XFile>().toList()
+        : await picker.pickMultiImage(requestFullMetadata: false);
     return [for (final f in files) await f.readAsBytes()];
   } catch (e) {
     if (context.mounted) context.toast('Could not open your photos: $e');
@@ -288,68 +342,99 @@ class _ImportPhotosState extends State<ImportPhotos> {
     return Screen(
       bottom: q.found.isEmpty
           ? null
-          : ActionBar(children: [
-              Expanded(
-                child: Btn(q.busy ? 'Still working…' : 'Add ${plural(n, 'item')} to closet', block: true, onTap: n == 0 || q.busy
-                    ? null
-                    : () async {
-                        final k = await q.save(context.storeRead, 'photo');
-                        if (!context.mounted) return;
-                        context.toast('${plural(k, 'item')} added to your closet');
-                        Navigator.pop(context);
-                      }),
-              ),
-            ]),
-      children: [
-        Row(children: [
-          const BackBtn(label: 'Back to closet'),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Add from photos', style: T.h2),
-              Text(q.jobs.isNotEmpty ? '${plural(q.jobs.length, 'photo')} selected' : 'Outfit photos, mirror selfies, product shots', style: T.smallMuted),
-            ]),
-          ),
-        ]),
-        SizedBox(
-          height: 108,
-          child: ListView(scrollDirection: Axis.horizontal, children: [
-            for (final j in q.jobs) ...[_Thumb(j), const SizedBox(width: 10)],
-            Semantics(
-              button: true,
-              label: 'Add photos',
-              child: GestureDetector(
-                onTap: _add,
-                child: Container(
-                  width: 84,
-                  height: 108,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFCFCFD6), width: 1.5)),
-                  child: const Icon(I.plus, color: T.muted, size: 26),
+          : ActionBar(
+              children: [
+                Expanded(
+                  child: Btn(
+                    q.busy ? 'Still working…' : 'Add ${plural(n, 'item')} to closet',
+                    block: true,
+                    onTap: n == 0 || q.busy
+                        ? null
+                        : () async {
+                            final k = await q.save(context.storeRead, 'photo');
+                            if (!context.mounted) return;
+                            context.toast('${plural(k, 'item')} added to your closet');
+                            Navigator.pop(context);
+                          },
+                  ),
                 ),
+              ],
+            ),
+      children: [
+        Row(
+          children: [
+            const BackBtn(label: 'Back to closet'),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Add from photos', style: T.h2),
+                  Text(q.jobs.isNotEmpty ? '${plural(q.jobs.length, 'photo')} selected' : 'Outfit photos, mirror selfies, product shots', style: T.smallMuted),
+                ],
               ),
             ),
-          ]),
+          ],
+        ),
+        SizedBox(
+          height: 108,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              for (final j in q.jobs) ...[_Thumb(j), const SizedBox(width: 10)],
+              Semantics(
+                button: true,
+                label: 'Add photos',
+                child: GestureDetector(
+                  onTap: _add,
+                  child: Container(
+                    width: 84,
+                    height: 108,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFCFCFD6), width: 1.5),
+                    ),
+                    child: const Icon(I.plus, color: T.muted, size: 26),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
         const Banner2('Cut out on your phone — your photos never leave it', icon: I.lock),
         if (working != null)
           FCard(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${working.stage}…', style: T.small.copyWith(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              ProgressBar(working.fraction),
-              const SizedBox(height: 8),
-              const Text('Running on your phone’s processor', style: T.tinyMuted),
-            ]),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${working.stage}…', style: T.small.copyWith(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                ProgressBar(working.fraction),
+                const SizedBox(height: 8),
+                const Text('Running on your phone’s processor', style: T.tinyMuted),
+              ],
+            ),
           ),
         if (error != null) Banner2(error.message ?? 'Failed', tone: Tone.warn),
         if (q.jobs.isEmpty)
-          EmptyState(icon: I.photo, text: 'Pick a few photos of yourself or of clothes. Every garment in them will be cut out.', action: Btn('Choose photos', onTap: _add)),
+          EmptyState(
+            icon: I.photo,
+            text: 'Pick a few photos of yourself or of clothes. Every garment in them will be cut out.',
+            action: Btn('Choose photos', onTap: _add),
+          ),
         if (q.found.isNotEmpty) ...[
-          Row(children: [
-            Expanded(child: Text('Found ${plural(q.found.length, 'piece')}', style: T.h3)),
-            const Text('Tap a cutout to leave it out', style: T.smallMuted),
-          ]),
-          for (final f in q.found) FoundCard(key: ValueKey(f.key), f: f, onChanged: () => setState(() {})),
+          Row(
+            children: [
+              Expanded(child: Text('Found ${plural(q.found.length, 'piece')}', style: T.h3)),
+              const Text('Tap a cutout to leave it out', style: T.smallMuted),
+            ],
+          ),
+          for (final (k, f) in q.found.indexed)
+            FadeIn(
+              key: ValueKey(f.key),
+              index: k,
+              child: FoundCard(f: f, onChanged: () => setState(() {})),
+            ),
         ],
         if (q.jobs.any((j) => j.status == 'done') && q.found.isEmpty && working == null)
           const Banner2('No clothes found in these photos. Try a photo where the outfit is in full view.', tone: Tone.warn),
@@ -426,31 +511,42 @@ class _ScanScreenState extends State<ScanScreen> {
       final n = q.found.where((f) => f.include).length;
       final working = q.working;
       return Screen(
-        bottom: ActionBar(children: [
-          Btn('Retake', kind: BtnKind.ghost, onTap: working != null ? null : () => setState(() => q.found.clear())),
-          Expanded(
-            child: Btn('Add $n to closet', block: true, onTap: n == 0 || working != null
-                ? null
-                : () async {
-                    final k = await q.save(context.storeRead, 'scan');
-                    if (!context.mounted) return;
-                    context.toast('${plural(k, 'item')} added');
-                    Navigator.pop(context);
-                  }),
-          ),
-        ]),
+        bottom: ActionBar(
+          children: [
+            Btn('Retake', kind: BtnKind.ghost, onTap: working != null ? null : () => setState(() => q.found.clear())),
+            Expanded(
+              child: Btn(
+                'Add $n to closet',
+                block: true,
+                onTap: n == 0 || working != null
+                    ? null
+                    : () async {
+                        final k = await q.save(context.storeRead, 'scan');
+                        if (!context.mounted) return;
+                        context.toast('${plural(k, 'item')} added');
+                        Navigator.pop(context);
+                      },
+              ),
+            ),
+          ],
+        ),
         children: [
-          Row(children: [
-            const Expanded(child: Text('New items', style: T.h2)),
-            Btn('Close', kind: BtnKind.link, onTap: () => Navigator.pop(context)),
-          ]),
+          Row(
+            children: [
+              const Expanded(child: Text('New items', style: T.h2)),
+              Btn('Close', kind: BtnKind.link, onTap: () => Navigator.pop(context)),
+            ],
+          ),
           if (working != null)
             FCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${working.stage}…', style: T.small.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                ProgressBar(working.fraction),
-              ]),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${working.stage}…', style: T.small.copyWith(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  ProgressBar(working.fraction),
+                ],
+              ),
             ),
           for (final f in q.found) FoundCard(key: ValueKey(f.key), f: f, onChanged: () => setState(() {})),
         ],
@@ -459,123 +555,155 @@ class _ScanScreenState extends State<ScanScreen> {
     final pad = MediaQuery.of(context).padding;
     return Scaffold(
       backgroundColor: T.ink,
-      body: Stack(children: [
-        Positioned.fill(
-          child: cam != null && cam!.value.isInitialized
-              ? FittedBox(
-                  fit: BoxFit.cover,
-                  child: SizedBox(width: cam!.value.previewSize?.height ?? 1080, height: cam!.value.previewSize?.width ?? 1920, child: CameraPreview(cam!)),
-                )
-              : const SizedBox(),
-        ),
-        Positioned(
-          left: 20,
-          right: 20,
-          top: pad.top + 16,
-          child: Row(children: [
-            IconBtn(I.close, label: 'Close camera', bg: const Color(0x73000000), fg: Colors.white, onTap: () => Navigator.pop(context)),
-            const Spacer(),
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(color: const Color(0x73000000), borderRadius: BorderRadius.circular(99)),
-              child: Row(children: [
-                for (final (m, label) in [(false, 'Single item'), (true, 'Outfit photo')])
-                  GestureDetector(
-                    onTap: () => setState(() => outfitMode = m),
-                    child: Container(
-                      height: 36,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: outfitMode == m ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(99)),
-                      child: Text(label, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: outfitMode == m ? T.ink : Colors.white)),
-                    ),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: cam != null && cam!.value.isInitialized
+                ? FittedBox(
+                    fit: BoxFit.cover,
+                    child: SizedBox(width: cam!.value.previewSize?.height ?? 1080, height: cam!.value.previewSize?.width ?? 1920, child: CameraPreview(cam!)),
+                  )
+                : const SizedBox(),
+          ),
+          Positioned(
+            left: 20,
+            right: 20,
+            top: pad.top + 16,
+            child: Row(
+              children: [
+                IconBtn(I.close, label: 'Close camera', bg: const Color(0x73000000), fg: Colors.white, onTap: () => Navigator.pop(context)),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(color: const Color(0x73000000), borderRadius: BorderRadius.circular(99)),
+                  child: Row(
+                    children: [
+                      for (final (m, label) in [(false, 'Single item'), (true, 'Outfit photo')])
+                        GestureDetector(
+                          onTap: () => setState(() => outfitMode = m),
+                          child: Container(
+                            height: 36,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: outfitMode == m ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(99)),
+                            child: Text(
+                              label,
+                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: outfitMode == m ? T.ink : Colors.white),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-              ]),
+                ),
+                const Spacer(),
+                const SizedBox(width: 44),
+              ],
             ),
-            const Spacer(),
-            const SizedBox(width: 44),
-          ]),
-        ),
-        // framing corners
-        Positioned.fill(
-          child: LayoutBuilder(builder: (context, c) {
-            final l = c.maxWidth * 0.13, t = c.maxHeight * 0.22, b = c.maxHeight * 0.34;
-            return Stack(children: [
-              for (final (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)])
-                Positioned(
-                  left: x == 0 ? l : null,
-                  right: x == 1 ? l : null,
-                  top: y == 0 ? t : null,
-                  bottom: y == 1 ? b : null,
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      border: Border(
-                        left: x == 0 ? const BorderSide(color: Colors.white, width: 4) : BorderSide.none,
-                        right: x == 1 ? const BorderSide(color: Colors.white, width: 4) : BorderSide.none,
-                        top: y == 0 ? const BorderSide(color: Colors.white, width: 4) : BorderSide.none,
-                        bottom: y == 1 ? const BorderSide(color: Colors.white, width: 4) : BorderSide.none,
+          ),
+          // framing corners
+          Positioned.fill(
+            child: LayoutBuilder(
+              builder: (context, c) {
+                final l = c.maxWidth * 0.13, t = c.maxHeight * 0.22, b = c.maxHeight * 0.34;
+                return Stack(
+                  children: [
+                    for (final (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)])
+                      Positioned(
+                        left: x == 0 ? l : null,
+                        right: x == 1 ? l : null,
+                        top: y == 0 ? t : null,
+                        bottom: y == 1 ? b : null,
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            border: Border(
+                              left: x == 0 ? const BorderSide(color: Colors.white, width: 4) : BorderSide.none,
+                              right: x == 1 ? const BorderSide(color: Colors.white, width: 4) : BorderSide.none,
+                              top: y == 0 ? const BorderSide(color: Colors.white, width: 4) : BorderSide.none,
+                              bottom: y == 1 ? const BorderSide(color: Colors.white, width: 4) : BorderSide.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: 230 + pad.bottom,
+            child: Text(
+              camOk == false
+                  ? 'Camera not available — tap the shutter to use the system camera'
+                  : (outfitMode ? 'Stand back so the whole outfit is in view' : 'Lay it flat on a plain surface and fill the frame'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                shadows: [Shadow(color: Color(0x99000000), blurRadius: 6)],
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              height: 200 + pad.bottom,
+              color: T.ink,
+              padding: EdgeInsets.fromLTRB(44, 0, 44, pad.bottom + 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Semantics(
+                    button: true,
+                    label: 'Choose from photos',
+                    child: GestureDetector(
+                      onTap: () => Navigator.of(context).pushReplacementNamed('/import'),
+                      child: Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2A2A30),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
+                        child: const Icon(I.photo, color: Colors.white),
                       ),
                     ),
                   ),
-                ),
-            ]);
-          }),
-        ),
-        Positioned(
-          left: 20,
-          right: 20,
-          bottom: 230 + pad.bottom,
-          child: Text(
-            camOk == false
-                ? 'Camera not available — tap the shutter to use the system camera'
-                : (outfitMode ? 'Stand back so the whole outfit is in view' : 'Lay it flat on a plain surface and fill the frame'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500, shadows: [Shadow(color: Color(0x99000000), blurRadius: 6)]),
-          ),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: Container(
-            height: 200 + pad.bottom,
-            color: T.ink,
-            padding: EdgeInsets.fromLTRB(44, 0, 44, pad.bottom + 20),
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Semantics(
-                button: true,
-                label: 'Choose from photos',
-                child: GestureDetector(
-                  onTap: () => Navigator.of(context).pushReplacementNamed('/import'),
-                  child: Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(color: const Color(0xFF2A2A30), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white, width: 2)),
-                    child: const Icon(I.photo, color: Colors.white),
+                  Semantics(
+                    button: true,
+                    label: 'Take photo',
+                    child: GestureDetector(
+                      onTap: _shoot,
+                      child: Container(
+                        width: 80,
+                        height: 80,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 4),
+                        ),
+                        alignment: Alignment.center,
+                        child: Container(
+                          width: 62,
+                          height: 62,
+                          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 52),
+                ],
               ),
-              Semantics(
-                button: true,
-                label: 'Take photo',
-                child: GestureDetector(
-                  onTap: _shoot,
-                  child: Container(
-                    width: 80,
-                    height: 80,
-                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 4)),
-                    alignment: Alignment.center,
-                    child: Container(width: 62, height: 62, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 52),
-            ]),
+            ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }
@@ -583,15 +711,19 @@ class _ScanScreenState extends State<ScanScreen> {
 /// Give an existing item (a sample, or one bought through the app) a real cutout from a photo.
 Future<void> addPhotoToItem(BuildContext context, Item item) async {
   final source = await showFSheet<bool>(
-      context,
-      (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Photo of ${item.name.toLowerCase()}', style: T.h2),
-            const SizedBox(height: 6),
-            const Text('Lay it flat or wear it — it is cut out on your phone.', style: T.smallMuted),
-            const SizedBox(height: 10),
-            ListRow(icon: I.camera, title: 'Take a photo', chevron: true, onTap: () => Navigator.pop(c, true)),
-            ListRow(icon: I.photo, title: 'Choose from your photos', chevron: true, onTap: () => Navigator.pop(c, false)),
-          ]));
+    context,
+    (c) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Photo of ${item.name.toLowerCase()}', style: T.h2),
+        const SizedBox(height: 6),
+        const Text('Lay it flat or wear it — it is cut out on your phone.', style: T.smallMuted),
+        const SizedBox(height: 10),
+        ListRow(icon: I.camera, title: 'Take a photo', chevron: true, onTap: () => Navigator.pop(c, true)),
+        ListRow(icon: I.photo, title: 'Choose from your photos', chevron: true, onTap: () => Navigator.pop(c, false)),
+      ],
+    ),
+  );
   if (source == null || !context.mounted) return;
   Uint8List bytes;
   try {
@@ -606,23 +738,29 @@ Future<void> addPhotoToItem(BuildContext context, Item item) async {
   final store = context.storeRead;
   final progress = ValueNotifier<(String, double)>(('Starting', 0));
   final nav = Navigator.of(context);
-  unawaited(showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (c) => AlertDialog(
-      backgroundColor: T.card,
-      content: ValueListenableBuilder<(String, double)>(
-        valueListenable: progress,
-        builder: (c, v, _) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('${v.$1}…', style: T.small.copyWith(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 10),
-          ProgressBar(v.$2),
-          const SizedBox(height: 10),
-          const Text('Cut out on your phone — the photo never leaves it', style: T.tinyMuted),
-        ]),
+  unawaited(
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => AlertDialog(
+        backgroundColor: T.card,
+        content: ValueListenableBuilder<(String, double)>(
+          valueListenable: progress,
+          builder: (c, v, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('${v.$1}…', style: T.small.copyWith(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              ProgressBar(v.$2),
+              const SizedBox(height: 10),
+              const Text('Cut out on your phone — the photo never leaves it', style: T.tinyMuted),
+            ],
+          ),
+        ),
       ),
     ),
-  ));
+  );
   CutoutResult? r;
   try {
     r = await CutoutEngine.instance.process(bytes, onProgress: (s, f) => progress.value = (s, f));
@@ -638,22 +776,35 @@ Future<void> addPhotoToItem(BuildContext context, Item item) async {
   CutoutGarment? g = gs.first;
   if (gs.length > 1) {
     g = await showFSheet<CutoutGarment>(
-        context,
-        (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Which one is it?', style: T.h2),
-              const SizedBox(height: 14),
-              Wrap(spacing: 10, runSpacing: 10, children: [
-                for (final x in gs)
-                  GestureDetector(
-                    onTap: () => Navigator.pop(c, x),
-                    child: SizedBox(
-                      width: 110,
-                      height: 130,
-                      child: Checker(child: Padding(padding: const EdgeInsets.all(8), child: Image.memory(x.png, fit: BoxFit.contain))),
+      context,
+      (c) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Which one is it?', style: T.h2),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final x in gs)
+                GestureDetector(
+                  onTap: () => Navigator.pop(c, x),
+                  child: SizedBox(
+                    width: 110,
+                    height: 130,
+                    child: Checker(
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Image.memory(x.png, fit: BoxFit.contain),
+                      ),
                     ),
                   ),
-              ]),
-            ]));
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
     if (g == null || !context.mounted) return;
   }
   final it = item.copy();

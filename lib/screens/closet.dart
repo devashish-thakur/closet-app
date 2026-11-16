@@ -27,56 +27,71 @@ class ItemTile extends StatelessWidget {
     return Semantics(
       button: true,
       label: item.name,
-      child: GestureDetector(
+      child: Pressable(
         onTap: () => context.go('/item/${item.id}'),
-        behavior: HitTestBehavior.opaque,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Tile(
-            height: 176,
-            color: tileBg(item),
-            overlays: [
-              if (tag != null) Positioned(left: 10, top: 10, child: Pill(tag!.$1, tone: tag!.$2)),
-            ],
-            child: Padding(padding: const EdgeInsets.all(14), child: ItemArt(item: item, size: 150)),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(item.name, style: T.b14, maxLines: 1, overflow: TextOverflow.ellipsis),
-              if (meta != null) Text(meta!, style: T.tinyMuted),
-            ]),
-          ),
-        ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Tile(
+              height: 176,
+              color: tileBg(item),
+              overlays: [if (tag != null) Positioned(left: 10, top: 10, child: Pill(tag!.$1, tone: tag!.$2))],
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Hero(
+                  tag: 'art-${item.id}',
+                  child: ItemArt(item: item, size: 150),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.name, style: T.b14, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  if (meta != null) Text(meta!, style: T.tinyMuted),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 void showAddSheet(BuildContext context) => showFSheet(
-    context,
-    (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('Add clothes', style: T.h2),
-          const SizedBox(height: 12),
-          ListRow(
-              icon: I.photo,
-              title: 'From your photos',
-              subtitle: 'Outfit pics — every piece is cut out',
-              chevron: true,
-              onTap: () {
-                Navigator.pop(c);
-                context.go('/import');
-              }),
-          ListRow(
-              icon: I.camera,
-              title: 'Take a photo',
-              subtitle: 'Lay one piece flat and snap it',
-              chevron: true,
-              onTap: () {
-                Navigator.pop(c);
-                context.go('/scan');
-              }),
-        ]));
+  context,
+  (c) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const Text('Add clothes', style: T.h2),
+      const SizedBox(height: 12),
+      ListRow(
+        icon: I.photo,
+        title: 'From your photos',
+        subtitle: 'Outfit pics — every piece is cut out',
+        chevron: true,
+        onTap: () {
+          Navigator.pop(c);
+          context.go('/import');
+        },
+      ),
+      ListRow(
+        icon: I.camera,
+        title: 'Take a photo',
+        subtitle: 'Lay one piece flat and snap it',
+        chevron: true,
+        onTap: () {
+          Navigator.pop(c);
+          context.go('/scan');
+        },
+      ),
+    ],
+  ),
+);
 
 class ClosetTab extends StatefulWidget {
   const ClosetTab({super.key});
@@ -105,58 +120,91 @@ class _ClosetTabState extends State<ClosetTab> {
       ),
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 100),
       children: [
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${_greeting()}${name.isNotEmpty ? ', $name' : ''}', style: T.smallMuted.copyWith(fontWeight: FontWeight.w500)),
-              const Text('My closet', style: T.h1),
-            ]),
-          ),
-          IconBtn(I.search, label: 'Search closet', onTap: () => context.go('/search')),
-          const SizedBox(width: 8),
-          IconBtn(I.user,
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${_greeting()}${name.isNotEmpty ? ', $name' : ''}', style: T.smallMuted.copyWith(fontWeight: FontWeight.w500)),
+                  const Text('My closet', style: T.h1),
+                ],
+              ),
+            ),
+            IconBtn(I.search, label: 'Search closet', onTap: () => context.go('/search')),
+            const SizedBox(width: 8),
+            IconBtn(
+              I.user,
               label: 'Profile',
               bg: T.accent,
               onTap: () => shellTab.value = 3,
-              child: Text((name.isEmpty ? 'Me' : name).substring(0, 1).toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16))),
-        ]),
+              child: Text(
+                (name.isEmpty ? 'Me' : name).substring(0, 1).toUpperCase(),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16),
+              ),
+            ),
+          ],
+        ),
         FCard(
           color: T.ink,
           padding: const EdgeInsets.all(16),
           onTap: () => context.go('/import'),
-          child: Row(children: [
-            Container(width: 52, height: 52, decoration: BoxDecoration(color: T.accent, borderRadius: BorderRadius.circular(16)), child: const Icon(I.photo, color: Colors.white, size: 26)),
-            const SizedBox(width: 14),
-            const Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Add from your photos', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
-                SizedBox(height: 3),
-                Text('Pick outfit pics — every piece is cut out for you', style: TextStyle(fontSize: 13, color: Color(0xFFC9C9D1), height: 1.35)),
-              ]),
-            ),
-            const Icon(I.chevron, color: Colors.white),
-          ]),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(color: T.accent, borderRadius: BorderRadius.circular(16)),
+                child: const Icon(I.photo, color: Colors.white, size: 26),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Add from your photos',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
+                    ),
+                    SizedBox(height: 3),
+                    Text('Pick outfit pics — every piece is cut out for you', style: TextStyle(fontSize: 13, color: Color(0xFFC9C9D1), height: 1.35)),
+                  ],
+                ),
+              ),
+              const Icon(I.chevron, color: Colors.white),
+            ],
+          ),
         ),
         if (items.isNotEmpty)
-          HScroll(children: [
-            FChip('All', count: '${items.length}', on: cat == null, onTap: () => setState(() => cat = null)),
-            for (final c in cats) FChip(c.plural, count: '${items.where((i) => i.category == c.id).length}', on: cat == c.id, onTap: () => setState(() => cat = c.id)),
-          ]),
+          HScroll(
+            children: [
+              FChip('All', count: '${items.length}', on: cat == null, onTap: () => setState(() => cat = null)),
+              for (final c in cats)
+                FChip(c.plural, count: '${items.where((i) => i.category == c.id).length}', on: cat == c.id, onTap: () => setState(() => cat = c.id)),
+            ],
+          ),
         if (items.isEmpty)
           EmptyState(
-              icon: I.hanger,
-              title: 'Your closet is empty',
-              text: 'Add a few outfit photos and every piece will show up here.',
-              action: Btn('Choose photos', onTap: () => context.go('/import')))
+            icon: I.hanger,
+            title: 'Your closet is empty',
+            text: 'Add a few outfit photos and every piece will show up here.',
+            action: Btn('Choose photos', onTap: () => context.go('/import')),
+          )
         else
-          Grid2(children: [
-            for (final it in shown)
-              ItemTile(
-                item: it,
-                meta: wornText(counts[it.id] ?? 0, last[it.id]),
-                tag: it.arriving ? ('Arriving', Tone.accent) : ((last[it.id] ?? 0) >= 60 ? ('Rediscover', Tone.warn) : null),
-              ),
-          ]),
+          Grid2(
+            children: [
+              for (final (k, it) in shown.indexed)
+                FadeIn(
+                  key: ValueKey('${it.id}-$cat'),
+                  index: k,
+                  child: ItemTile(
+                    item: it,
+                    meta: wornText(counts[it.id] ?? 0, last[it.id]),
+                    tag: it.arriving ? ('Arriving', Tone.accent) : ((last[it.id] ?? 0) >= 60 ? ('Rediscover', Tone.warn) : null),
+                  ),
+                ),
+            ],
+          ),
       ],
     );
   }
@@ -189,65 +237,92 @@ class _SearchScreenState extends State<SearchScreen> {
       if (idle && (last[it.id] ?? 999) < 30) return false;
       return true;
     }).toList();
-    return Screen(children: [
-      Row(children: [
-        Expanded(
-          child: TextField(
-            autofocus: true,
-            onChanged: (v) => setState(() => q = v),
-            decoration: InputDecoration(
-              hintText: 'Try “navy” or “jeans”',
-              prefixIcon: const Icon(I.search, color: T.muted),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: T.accent, width: 1.5)),
-            ),
-          ),
-        ),
-        Btn('Cancel', kind: BtnKind.link, onTap: () => Navigator.pop(context)),
-      ]),
-      FCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final c in categories)
-              FChip(c.plural, on: cats.contains(c.id), onTap: () => setState(() => cats.contains(c.id) ? cats.remove(c.id) : cats.add(c.id))),
-          ]),
-          if (present.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Wrap(spacing: 10, runSpacing: 10, children: [
-              for (final p in present)
-                Semantics(
-                  label: p.name,
-                  selected: cols.contains(p.name),
-                  button: true,
-                  child: GestureDetector(
-                    onTap: () => setState(() => cols.contains(p.name) ? cols.remove(p.name) : cols.add(p.name)),
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: hexColor(p.hex),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
-                        boxShadow: [BoxShadow(color: cols.contains(p.name) ? T.accent : const Color(0xFFCFCFD6), spreadRadius: cols.contains(p.name) ? 2.5 : 1)],
-                      ),
-                    ),
+    return Screen(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                autofocus: true,
+                onChanged: (v) => setState(() => q = v),
+                decoration: InputDecoration(
+                  hintText: 'Try “navy” or “jeans”',
+                  prefixIcon: const Icon(I.search, color: T.muted),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: const BorderSide(color: T.accent, width: 1.5),
                   ),
                 ),
-            ]),
-          ],
-          const SizedBox(height: 14),
-          Row(children: [
-            const Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Not worn in 30+ days', style: T.b14),
-                Text('Find pieces you forgot about', style: T.tinyMuted),
-              ]),
+              ),
             ),
-            FSwitch(value: idle, onChanged: (v) => setState(() => idle = v), label: 'Not worn in 30+ days'),
-          ]),
-        ]),
-      ),
-      Text(plural(results.length, 'item'), style: T.smallMuted),
-      Grid2(children: [for (final it in results) ItemTile(item: it, meta: wornText(counts[it.id] ?? 0, last[it.id]))]),
-    ]);
+            Btn('Cancel', kind: BtnKind.link, onTap: () => Navigator.pop(context)),
+          ],
+        ),
+        FCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final c in categories)
+                    FChip(c.plural, on: cats.contains(c.id), onTap: () => setState(() => cats.contains(c.id) ? cats.remove(c.id) : cats.add(c.id))),
+                ],
+              ),
+              if (present.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final p in present)
+                      Semantics(
+                        label: p.name,
+                        selected: cols.contains(p.name),
+                        button: true,
+                        child: GestureDetector(
+                          onTap: () => setState(() => cols.contains(p.name) ? cols.remove(p.name) : cols.add(p.name)),
+                          child: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: hexColor(p.hex),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                              boxShadow: [
+                                BoxShadow(color: cols.contains(p.name) ? T.accent : const Color(0xFFCFCFD6), spreadRadius: cols.contains(p.name) ? 2.5 : 1),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Not worn in 30+ days', style: T.b14),
+                        Text('Find pieces you forgot about', style: T.tinyMuted),
+                      ],
+                    ),
+                  ),
+                  FSwitch(value: idle, onChanged: (v) => setState(() => idle = v), label: 'Not worn in 30+ days'),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Text(plural(results.length, 'item'), style: T.smallMuted),
+        Grid2(
+          children: [for (final it in results) ItemTile(item: it, meta: wornText(counts[it.id] ?? 0, last[it.id]))],
+        ),
+      ],
+    );
   }
 }

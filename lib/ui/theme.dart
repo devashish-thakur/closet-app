@@ -32,6 +32,7 @@ class T {
       TextStyle(fontFamily: display, fontSize: size, fontWeight: weight, color: color, letterSpacing: -0.4, height: 1.15);
   static const h1 = TextStyle(fontFamily: display, fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: ink, height: 1.12);
   static const h2 = TextStyle(fontFamily: display, fontSize: 22, fontWeight: FontWeight.w700, color: ink, height: 1.2);
+
   /// Small uppercase section label.
   static const label = TextStyle(fontFamily: body, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.9, color: muted);
   static const h3 = TextStyle(fontFamily: body, fontSize: 16, fontWeight: FontWeight.w600, color: ink);
@@ -50,6 +51,16 @@ class T {
       scaffoldBackgroundColor: bg,
       colorScheme: ColorScheme.fromSeed(seedColor: accent, primary: accent, surface: card, brightness: Brightness.light),
       splashFactory: InkSparkle.splashFactory,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: FadeForwardsPageTransitionsBuilder(),
+        },
+      ),
     );
     return base.copyWith(
       textTheme: base.textTheme.apply(fontFamily: body, bodyColor: ink, displayColor: ink),
@@ -59,9 +70,18 @@ class T {
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         hintStyle: const TextStyle(color: Color(0xFF8E8E99), fontSize: 15),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDADAE0))),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDADAE0))),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: accent, width: 2)),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFDADAE0)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFDADAE0)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: accent, width: 2),
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: ink,
@@ -69,7 +89,12 @@ class T {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         contentTextStyle: const TextStyle(fontFamily: body, fontSize: 14, color: Colors.white),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(backgroundColor: card, surfaceTintColor: Colors.transparent, showDragHandle: true, dragHandleColor: Color(0xFFDADAE0)),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: card,
+        surfaceTintColor: Colors.transparent,
+        showDragHandle: true,
+        dragHandleColor: Color(0xFFDADAE0),
+      ),
       sliderTheme: const SliderThemeData(activeTrackColor: accent, thumbColor: accent),
       progressIndicatorTheme: const ProgressIndicatorThemeData(color: accent),
     );

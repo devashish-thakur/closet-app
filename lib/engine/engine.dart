@@ -53,9 +53,9 @@ class CutoutEngine {
   int maxSide = 1024;
 
   Future<void> warmUp() => _loading ??= _load().catchError((Object e) {
-        _loading = null;
-        throw e;
-      });
+    _loading = null;
+    throw e;
+  });
 
   Future<void> _load() async {
     final ort = OnnxRuntime();

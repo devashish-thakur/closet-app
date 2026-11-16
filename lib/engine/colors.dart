@@ -13,12 +13,12 @@ class ColourInfo {
 
   Map<String, dynamic> toJson() => {'hex': hex, 'name': name, 'share': share, 'lab': lab, 'neutral': neutral};
   factory ColourInfo.fromJson(Map<String, dynamic> j) => ColourInfo(
-        hex: j['hex'] as String,
-        name: j['name'] as String,
-        share: (j['share'] as num).toDouble(),
-        lab: (j['lab'] as List).map((e) => (e as num).toDouble()).toList(),
-        neutral: j['neutral'] as bool? ?? true,
-      );
+    hex: j['hex'] as String,
+    name: j['name'] as String,
+    share: (j['share'] as num).toDouble(),
+    lab: (j['lab'] as List).map((e) => (e as num).toDouble()).toList(),
+    neutral: j['neutral'] as bool? ?? true,
+  );
 }
 
 class NamedColour {
