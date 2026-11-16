@@ -289,6 +289,24 @@ void main() {
     expect(s.hiddenOutfits, isEmpty);
   });
 
+  test('plan a week: no repeats, no piece two days running', () {
+    final pieces = [
+      for (final c in ['White', 'Navy', 'Red', 'Beige', 'Black']) itemPiece(item('t$c', Category.top, c)),
+      for (final c in ['Denim', 'Black', 'Olive', 'Beige']) itemPiece(item('b$c', Category.bottom, c)),
+      itemPiece(item('s', Category.shoes, 'White')),
+    ];
+    final days = List.generate(7, (i) => ctx.copyWith(temp: 20.0 + i, occasion: i >= 5 ? 'Weekend' : 'Office'));
+    final week = planWeek(pieces, days);
+    expect(week.whereType<ScoredOutfit>().length, 7);
+    final keys = week.map((o) => (o!.pieces.map((p) => p.key).toList()..sort()).join('|')).toList();
+    expect(keys.toSet().length, 7);
+    for (var i = 1; i < 7; i++) {
+      final a = week[i - 1]!.pieces.where((p) => p.category != Category.shoes).map((p) => p.key).toSet();
+      final b = week[i]!.pieces.where((p) => p.category != Category.shoes).map((p) => p.key).toSet();
+      expect(a.intersection(b), isEmpty, reason: 'day $i');
+    }
+  });
+
   test('dates', () {
     expect(addDays('2026-02-28', 1), '2026-03-01');
     expect(daysBetween('2026-11-10', '2026-11-16'), 6);

@@ -769,6 +769,49 @@ class PlannerView extends StatefulWidget {
 class _PlannerViewState extends State<PlannerView> {
   String sel = todayISO();
 
+  /// Fill the open days of the coming week; days already planned or worn are left alone.
+  void _planWeek(BuildContext context, AppStore s) {
+    final today = todayISO();
+    final base = s.outfitContext;
+    final work = s.occasions.where((o) => o != 'Weekend').firstOrNull ?? base.occasion;
+    final free = [
+      for (var k = 0; k < 7; k++)
+        if (!s.plans.containsKey(addDays(today, k)) && s.wearOn(addDays(today, k)) == null) addDays(today, k),
+    ];
+    if (free.isEmpty) {
+      context.toast('This week is already planned');
+      return;
+    }
+    final ctxs = [
+      for (final d in free)
+        base.copyWith(
+          temp: s.weather?.dayOf(d)?.max ?? base.temp,
+          rain: s.weather?.dayOf(d)?.rain ?? 0,
+          occasion: parseISO(d).weekday >= 6 && s.occasions.contains('Weekend') ? 'Weekend' : work,
+        ),
+    ];
+    final week = planWeek(s.available, ctxs);
+    final added = <String>[];
+    for (var i = 0; i < free.length; i++) {
+      final o = week[i];
+      if (o == null) continue;
+      s.setPlan(Plan(free[i], o.pieces.map((p) => p.key).toList(), ctxs[i].occasion));
+      added.add(free[i]);
+    }
+    if (added.isEmpty) {
+      context.toast('Add a few more clothes to plan the week');
+      return;
+    }
+    context.toast(
+      'Planned ${plural(added.length, 'day')}',
+      undo: () {
+        for (final d in added) {
+          s.clearPlan(d);
+        }
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.store;
@@ -780,6 +823,13 @@ class _PlannerViewState extends State<PlannerView> {
     return Screen(
       children: [
         widget.header,
+        Row(
+          children: [
+            Expanded(
+              child: Btn('Plan my week', small: true, icon: Icons.auto_awesome_outlined, onTap: () => _planWeek(context, s)),
+            ),
+          ],
+        ),
         FCard(
           radius: 18,
           color: T.accentSoft,

@@ -194,4 +194,18 @@ void main() {
     importQueue.clear();
     await t.runAsync(s.flush);
   });
+
+  testWidgets('planner: plan my week, then undo', (t) async {
+    final s = await _app(t);
+    shellTab.value = 1;
+    outfitsView.value = 1;
+    await settle(t);
+    await t.tap(find.text('Plan my week'));
+    await settle(t);
+    expect(s.plans.length, greaterThanOrEqualTo(5));
+    await t.tap(find.text('Undo'));
+    await settle(t);
+    expect(s.plans, isEmpty);
+    await t.runAsync(s.flush);
+  });
 }

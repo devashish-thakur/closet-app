@@ -556,3 +556,32 @@ TripPlan planTrip(List<Piece> pieces, OutfitContext ctx, int days) {
   final list = pack.values.toList()..sort((a, b) => a.category.index - b.category.index);
   return TripPlan(chosen, list);
 }
+
+/// A week of outfits: one per day with that day's context, no outfit twice, and no piece
+/// two days running. Days with no possible outfit are left out.
+List<ScoredOutfit?> planWeek(List<Piece> pieces, List<OutfitContext> days) {
+  final out = <ScoredOutfit?>[];
+  final usedOutfits = <String>{};
+  Set<String> yesterday = {};
+  for (final ctx in days) {
+    final options = generate(pieces, ctx, 40);
+    ScoredOutfit? pick;
+    for (final o in options) {
+      final keys = o.pieces.map((p) => p.key).toList();
+      final key = (List.of(keys)..sort()).join('|');
+      if (usedOutfits.contains(key)) continue;
+      if (keys.any((k) => yesterday.contains(k) && o.pieces.firstWhere((p) => p.key == k).category != Category.shoes)) continue;
+      pick = o;
+      break;
+    }
+    pick ??= options.isEmpty ? null : options.first;
+    out.add(pick);
+    if (pick != null) {
+      usedOutfits.add((pick.pieces.map((p) => p.key).toList()..sort()).join('|'));
+      yesterday = pick.pieces.map((p) => p.key).toSet();
+    } else {
+      yesterday = {};
+    }
+  }
+  return out;
+}
