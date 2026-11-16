@@ -326,7 +326,7 @@ class _SearchScreenState extends State<SearchScreen> {
   String q = '';
   final cats = <Category>{};
   final cols = <String>{};
-  bool idle = false;
+  bool idle = false, patterned = false, washing = false;
 
   @override
   Widget build(BuildContext context) {
@@ -336,11 +336,15 @@ class _SearchScreenState extends State<SearchScreen> {
     final present = palette.where((p) => items.any((i) => i.colours.any((c) => c.name == p.name))).toList();
     final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     final results = items.where((it) {
-      final text = '${it.name} ${it.style ?? ''} ${it.category.name} ${it.colours.map((c) => c.name).join(' ')} ${it.occasions.join(' ')}'.toLowerCase();
+      final text =
+          '${it.name} ${it.style ?? ''} ${it.category.name} ${it.colours.map((c) => c.name).join(' ')} ${it.occasions.join(' ')} ${it.seasons.join(' ')}${it.patterned ? ' patterned print' : ''}'
+              .toLowerCase();
       if (!words.every(text.contains)) return false;
       if (cats.isNotEmpty && !cats.contains(it.category)) return false;
       if (cols.isNotEmpty && !it.colours.any((c) => cols.contains(c.name))) return false;
       if (idle && (last[it.id] ?? 999) < 30) return false;
+      if (patterned && !it.patterned) return false;
+      if (washing && !it.inWash) return false;
       return true;
     }).toList();
     return Screen(
@@ -374,6 +378,8 @@ class _SearchScreenState extends State<SearchScreen> {
                 children: [
                   for (final c in categories)
                     FChip(c.plural, on: cats.contains(c.id), onTap: () => setState(() => cats.contains(c.id) ? cats.remove(c.id) : cats.add(c.id))),
+                  FChip('Patterned', soft: true, on: patterned, onTap: () => setState(() => patterned = !patterned)),
+                  FChip('In the wash', soft: true, on: washing, onTap: () => setState(() => washing = !washing)),
                 ],
               ),
               if (present.isNotEmpty) ...[
