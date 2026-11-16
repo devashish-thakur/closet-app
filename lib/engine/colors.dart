@@ -210,3 +210,40 @@ double patternScore(Uint8List rgb, Float32List alpha, int w, int h) {
   }
   return pairs > 200 ? sharp / pairs : 0;
 }
+
+/// Trousers, shorts or skirt, from the cutout's shape: legs show as two separate runs across the
+/// lower part of the garment; a skirt stays one piece. Shorts are legged and not much taller than wide.
+String lowerStyle(Float32List alpha, int w, int h) {
+  var x0 = w, x1 = -1, y0 = h, y1 = -1;
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      if (alpha[y * w + x] > 0.5) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  if (x1 < 0) return 'trousers';
+  final gh = y1 - y0 + 1, gw = x1 - x0 + 1;
+  var legged = 0, rows = 0;
+  final minRun = math.max(2, (gw * 0.08).round());
+  for (var y = y0 + (gh * 0.7).round(); y <= y1 - (gh * 0.04).round(); y++) {
+    var runs = 0, len = 0;
+    for (var x = x0; x <= x1 + 1; x++) {
+      final on = x <= x1 && alpha[y * w + x] > 0.5;
+      if (on) {
+        len++;
+      } else {
+        if (len >= minRun) runs++;
+        len = 0;
+      }
+    }
+    rows++;
+    if (runs >= 2) legged++;
+  }
+  final legs = rows > 0 && legged > 0.5 * rows;
+  if (!legs) return 'skirt';
+  return gh < 1.15 * gw ? 'shorts' : 'trousers';
+}

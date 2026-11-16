@@ -545,10 +545,45 @@ List<Garment> _productGarments(RGBImage img, List<Float32List> P, Float32List F,
     if (skinOut > 0.06 * fn && gIn < 0.6 * fn) continue; // a small person the parser could not read
     final mxc = cls.reduce(math.max);
     final best = cls.indexOf(mxc);
-    final label = mxc > 0.05 * fn ? classNames[best + 1]! : 'item';
+    var label = mxc > 0.05 * fn ? classNames[best + 1]! : 'item';
+    // busy prints can fool the parser; two separate legs at the bottom mean trousers or shorts
+    if ((label == 'upper' || label == 'full') && hasLegs(full, w, h)) {
+      label = 'lower';
+      notes.add('labelled as bottoms from its shape');
+    }
     out.add(Garment(label: label, mask: full, score: (cls[0] + cls[1] + cls[2]) / fn, subject: l, person: false, notes: notes, never: never));
   }
   return out;
+}
+
+/// Do the bottom 30% of the mask's rows mostly split into two or more wide runs (legs)?
+bool hasLegs(Mask m, int w, int h) {
+  final b = maskBox(m, w, h);
+  if (b == null) return false;
+  final gw = b[2] - b[0] + 1, gh = b[3] - b[1] + 1;
+  if (gh < 0.8 * gw) return false; // too squat for trousers seen whole
+  final minRun = math.max(2, (gw * 0.1).round());
+  var rows = 0, legged = 0;
+  for (var y = b[1] + (gh * 0.72).round(); y <= b[3] - (gh * 0.03).round(); y++) {
+    final runs = <List<int>>[]; // [start, end)
+    var start = -1;
+    for (var x = b[0]; x <= b[2] + 1; x++) {
+      final on = x <= b[2] && m[y * w + x] != 0;
+      if (on && start < 0) start = x;
+      if (!on && start >= 0) {
+        if (x - start >= minRun) runs.add([start, x]);
+        start = -1;
+      }
+    }
+    rows++;
+    // legs: exactly two runs of fair width with a modest gap near the middle (sleeves hang at the
+    // far edges with a wide gap; a hem is one run)
+    if (runs.length != 2) continue;
+    final l = runs[0], r = runs[1];
+    final gap = r[0] - l[1], mid = (l[1] + r[0]) / 2 - b[0];
+    if (l[1] - l[0] >= 0.18 * gw && r[1] - r[0] >= 0.18 * gw && gap <= 0.45 * gw && mid > 0.35 * gw && mid < 0.65 * gw) legged++;
+  }
+  return rows > 0 && legged > 0.6 * rows;
 }
 
 // ============================================================== worn clothes: leaks, holes, borders

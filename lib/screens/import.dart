@@ -24,8 +24,12 @@ const _defaultStyle = {
 };
 
 /// "Navy top", or "Black & beige print bottoms" for a patterned piece.
-String defaultName(Category cat, List<String> colours, {bool patterned = false}) {
+String defaultName(Category cat, List<String> colours, {bool patterned = false, String? style}) {
   final c = patterned && colours.length > 1 ? '${colours[0]} & ${colours[1].toLowerCase()} print' : (colours.isEmpty ? null : colours.first);
+  if (cat == Category.bottom && style != null) {
+    final s = '${c ?? ''} $style'.trim();
+    return s[0].toUpperCase() + s.substring(1);
+  }
   return _defaultName(cat, c);
 }
 
@@ -110,7 +114,7 @@ class CutoutQueue extends ChangeNotifier {
           final cat = _labelToCat[g.label] ?? Category.top;
           // pieces cut off by the photo's edge start unticked: usually only part of them shows
           found.add(
-            Found('$i-$n', g, cat, defaultName(cat, g.colours.map((c) => c.name).toList(), patterned: g.patterned))
+            Found('$i-$n', g, cat, defaultName(cat, g.colours.map((c) => c.name).toList(), patterned: g.patterned, style: g.style))
               ..include = !g.notes.contains('partly outside the photo'),
           );
         }
@@ -137,7 +141,7 @@ class CutoutQueue extends ChangeNotifier {
           createdAt: now - k,
           name: f.name,
           category: f.category,
-          style: _defaultStyle[f.category],
+          style: f.category == _labelToCat[f.g.label] ? (f.g.style ?? _defaultStyle[f.category]) : _defaultStyle[f.category],
           colours: f.g.colours,
           warmth: f.category == Category.outer ? 2 : 1,
           image: png,

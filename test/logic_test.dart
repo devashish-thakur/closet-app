@@ -271,6 +271,7 @@ void main() {
     expect(defaultName(Category.top, ['Navy', 'Black']), 'Navy top');
     expect(defaultName(Category.bottom, ['Black', 'Beige'], patterned: true), 'Black & beige print bottoms');
     expect(defaultName(Category.dress, []), 'Dress');
+    expect(defaultName(Category.bottom, ['Black', 'Beige'], patterned: true, style: 'skirt'), 'Black & beige print skirt');
   });
 
   test('dates', () {

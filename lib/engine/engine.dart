@@ -21,7 +21,8 @@ class CutoutGarment {
   final List<ColourInfo> colours;
   final List<String> notes;
   final bool patterned;
-  CutoutGarment(this.label, this.png, this.src, this.w, this.h, this.colours, this.notes, {this.patterned = false});
+  final String? style; // skirt / shorts / trousers for lower garments, when the shape says so
+  CutoutGarment(this.label, this.png, this.src, this.w, this.h, this.colours, this.notes, {this.patterned = false, this.style});
 }
 
 class CutoutResult {
@@ -183,7 +184,20 @@ CutoutResult _finish(RGBImage img, List<Float32List> P, Float32List F, Progress 
       crop.setRange(y * cw * 3, (y + 1) * cw * 3, srcRgb, ((y + b[1]) * img.w + b[0]) * 3);
     }
     final jpg = im.encodeJpg(im.Image.fromBytes(width: cw, height: ch, bytes: crop.buffer, numChannels: 3), quality: 90);
-    garments.add(CutoutGarment(g.label, png, jpg, cw, ch, g.colours, g.notes, patterned: isPatterned(g.rgb!, g.alpha!, cw, ch)));
+    final partial = g.notes.contains('partly outside the photo');
+    garments.add(
+      CutoutGarment(
+        g.label,
+        png,
+        jpg,
+        cw,
+        ch,
+        g.colours,
+        g.notes,
+        patterned: isPatterned(g.rgb!, g.alpha!, cw, ch),
+        style: g.label == 'lower' && !partial ? lowerStyle(g.alpha!, cw, ch) : (g.label == 'full' ? 'dress' : null),
+      ),
+    );
   }
   final ts = math.min(1.0, 360 / math.max(img.w, img.h));
   final small = resizeRGB(img, math.max(1, (img.w * ts).round()), math.max(1, (img.h * ts).round()));

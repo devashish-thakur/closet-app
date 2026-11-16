@@ -24,7 +24,7 @@ void main(List<String> args) {
     print('${d.path.split('/').last.padRight(14)} ${sw.elapsedMilliseconds} ms  ${r.timings}');
     for (final g in r.garments) {
       final b = g.bbox!;
-      print('   ${g.label.padRight(6)} ${g.colours.map((c) => c.name).join('/')}  pattern ${patternScore(g.rgb!, g.alpha!, b[2] - b[0], b[3] - b[1]).toStringAsFixed(3)}');
+      print('   ${g.label.padRight(6)} ${g.colours.map((c) => c.name).join('/')}  pattern ${patternScore(g.rgb!, g.alpha!, b[2] - b[0], b[3] - b[1]).toStringAsFixed(3)}${g.label == 'lower' ? '  ${lowerStyle(g.alpha!, b[2] - b[0], b[3] - b[1])}' : ''}');
     }
   }
 }
