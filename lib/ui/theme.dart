@@ -111,6 +111,28 @@ class T {
       bottomSheetTheme: BottomSheetThemeData(backgroundColor: card, surfaceTintColor: Colors.transparent, showDragHandle: true, dragHandleColor: border),
       sliderTheme: SliderThemeData(activeTrackColor: accent, thumbColor: accent),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: accent),
+      dialogTheme: DialogThemeData(
+        backgroundColor: card,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        titleTextStyle: TextStyle(fontFamily: display, fontSize: 20, fontWeight: FontWeight.w700, color: ink),
+      ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: card,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        headerForegroundColor: ink,
+        headerHeadlineStyle: TextStyle(fontFamily: display, fontSize: 28, fontWeight: FontWeight.w700, color: ink),
+        dividerColor: line,
+        todayBorder: BorderSide(color: accent),
+        cancelButtonStyle: TextButton.styleFrom(foregroundColor: muted),
+        confirmButtonStyle: TextButton.styleFrom(foregroundColor: accent, textStyle: const TextStyle(fontWeight: FontWeight.w700)),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: card,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
     );
   }
 }

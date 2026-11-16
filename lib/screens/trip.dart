@@ -18,6 +18,28 @@ class _TripScreenState extends State<TripScreen> {
   int days = 4;
   String occasion = 'Travel';
   double? temp;
+  String? leave; // first day away (ISO); tomorrow unless picked
+
+  static const _wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const _mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  String _label(String iso) {
+    if (iso == addDays(todayISO(), 1)) return 'Tomorrow';
+    if (iso == todayISO()) return 'Today';
+    final d = parseISO(iso);
+    return '${_wd[d.weekday - 1]} ${d.day} ${_mo[d.month - 1]}';
+  }
+
+  Future<void> _pickLeave(String current) async {
+    final now = DateTime.now();
+    final d = await showDatePicker(
+      context: context,
+      initialDate: parseISO(current),
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 365)),
+      helpText: 'Leaving on',
+    );
+    if (d != null) setState(() => leave = todayISO(d));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +47,7 @@ class _TripScreenState extends State<TripScreen> {
     final t = temp ?? s.outfitContext.temp;
     final ctx = s.outfitContext.copyWith(occasion: occasion, temp: t, rain: 0);
     final plan = planTrip(s.available, ctx, days);
-    final start = addDays(todayISO(), 1);
+    final start = leave ?? addDays(todayISO(), 1);
     return Screen(
       bottom: plan.days.isEmpty
           ? null
@@ -53,7 +75,7 @@ class _TripScreenState extends State<TripScreen> {
                       }
                       if (!context.mounted) return;
                       context.toast(
-                        'Planned from tomorrow',
+                        'Planned from ${start == addDays(todayISO(), 1) ? 'tomorrow' : _label(start)}',
                         undo: () {
                           for (final e in before.entries) {
                             e.value == null ? s.clearPlan(e.key) : s.setPlan(e.value!);
@@ -78,6 +100,13 @@ class _TripScreenState extends State<TripScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Row(
+                children: [
+                  Expanded(child: Text('Leaving', style: T.b15)),
+                  Btn(_label(start), small: true, kind: BtnKind.ghost, icon: Icons.event_outlined, onTap: () => _pickLeave(start)),
+                ],
+              ),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(child: Text('Days away', style: T.b15)),
@@ -167,7 +196,7 @@ class _TripScreenState extends State<TripScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Day ${d + 1}', style: T.tinyMuted.copyWith(fontWeight: FontWeight.w600)),
+                          Text('Day ${d + 1} · ${_label(addDays(start, d))}', style: T.tinyMuted.copyWith(fontWeight: FontWeight.w600)),
                           Text(
                             o.pieces.map((p) => p.name).join(' · '),
                             style: T.small.copyWith(fontWeight: FontWeight.w600),
