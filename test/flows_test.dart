@@ -336,4 +336,24 @@ void main() {
     await settle(t);
     expect(T.dark, isFalse);
   });
+
+  testWidgets('builder: picking a top moves on to bottoms, then saves', (t) async {
+    final s = await _app(t);
+    final before = s.outfits.length;
+    navigatorKey.currentState!.pushNamed('/builder');
+    await settle(t);
+    await t.tap(find.bySemanticsLabel(RegExp('^Navy piqué polo')).first);
+    await settle(t);
+    // the bottoms are on show without tapping "Bottom"
+    final jeans = find.bySemanticsLabel(RegExp('^Denim straight jeans')).first;
+    await t.ensureVisible(jeans);
+    await t.tap(jeans);
+    await settle(t);
+    expect(find.bySemanticsLabel(RegExp('^No shoes')), findsOneWidget); // and now the shoes
+    await t.tap(find.text('Save'));
+    await settle(t);
+    expect(s.outfits.length, before + 1);
+    expect(s.outfits.last.itemIds.length, 2);
+    await t.runAsync(s.flush);
+  });
 }
