@@ -7,6 +7,7 @@ import 'package:fitted/engine/imageops.dart';
 import 'package:fitted/logic/outfits.dart';
 import 'package:fitted/logic/shop.dart';
 import 'package:fitted/models.dart';
+import 'package:fitted/screens/import.dart' show similarItem;
 import 'package:fitted/store/app_store.dart';
 import 'package:fitted/store/storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -141,6 +142,15 @@ void main() {
     final out = generate(pieces, ctx);
     expect(out.first.pieces.map((p) => p.key), contains('tLast'));
     expect(sw.elapsedMilliseconds, lessThan(2000));
+  });
+
+  test('duplicate hint on import', () {
+    final a = item('a', Category.top, 'Navy')..image = 'x.png';
+    a.colours = [...a.colours, colourInfoOf(colourOf(name: 'Black', hex: '#1c1c1f'), 0.2)];
+    expect(similarItem([a], Category.top, ['Navy', 'Black'])?.id, 'a');
+    expect(similarItem([a], Category.top, ['Navy']), isNotNull);
+    expect(similarItem([a], Category.bottom, ['Navy', 'Black']), isNull);
+    expect(similarItem([a], Category.top, ['Red']), isNull);
   });
 
   test('dates', () {

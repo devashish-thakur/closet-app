@@ -153,6 +153,7 @@ class FoundCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final note = f.g.notes.where((n) => RegExp('reconstructed|released|trimmed').hasMatch(n)).firstOrNull;
+    final twin = similarItem(context.store.items, f.category, f.g.colours.map((c) => c.name).toList());
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 150),
       opacity: f.include ? 1 : 0.7,
@@ -238,6 +239,7 @@ class FoundCard extends StatelessWidget {
                           ),
                         ),
                       if (note != null) Pill('${note[0].toUpperCase()}${note.substring(1)} — check', tone: Tone.warn),
+                      if (twin != null) Pill('Looks like your ${twin.name.toLowerCase()}', tone: Tone.accent, icon: I.layers),
                     ],
                   ),
                 ],
@@ -817,4 +819,17 @@ Future<void> addPhotoToItem(BuildContext context, Item item) async {
   it.arriving = false;
   store.putItems([it]);
   if (context.mounted) context.toast('Photo added — ${it.name} now has a real cutout');
+}
+
+/// An item already in the closet that looks like a new cutout: same category and the same
+/// leading colours. Used to warn about adding a piece twice.
+Item? similarItem(List<Item> items, Category cat, List<String> colours) {
+  if (colours.isEmpty) return null;
+  final mine = colours.take(2).toSet();
+  for (final it in items) {
+    if (it.category != cat || it.colours.isEmpty || it.image == null) continue;
+    final theirs = it.colours.take(2).map((c) => c.name).toSet();
+    if (it.colours.first.name == colours.first && (mine.length == 1 || theirs.length == 1 || mine.containsAll(theirs))) return it;
+  }
+  return null;
 }

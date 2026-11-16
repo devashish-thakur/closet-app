@@ -167,7 +167,17 @@ CutoutResult _finish(RGBImage img, List<Float32List> P, Float32List F) {
 
 /// Decode with the platform codec (applies EXIF rotation), composite on white, shrink to maxSide.
 Future<RGBImage> decodeForEngine(Uint8List bytes, int maxSide) async {
-  final codec = await ui.instantiateImageCodec(bytes);
+  // Decode straight to about twice the working size: a 48 MP photo would otherwise need ~190 MB.
+  // Only the longer side is constrained, so the aspect ratio (and EXIF rotation) is kept.
+  final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+  final codec = await ui.instantiateImageCodecWithSize(
+    buffer,
+    getTargetSize: (iw, ih) {
+      final cap = maxSide * 2;
+      if (math.max(iw, ih) <= cap) return const ui.TargetImageSize();
+      return iw >= ih ? ui.TargetImageSize(width: cap) : ui.TargetImageSize(height: cap);
+    },
+  );
   final frame = await codec.getNextFrame();
   final src = frame.image;
   final s = math.min(1.0, maxSide / math.max(src.width, src.height));

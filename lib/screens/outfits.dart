@@ -1,4 +1,8 @@
+import 'dart:ui' show ImageByteFormat;
+
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../logic/outfits.dart';
 import '../logic/shop.dart';
@@ -314,6 +318,25 @@ class WhyScreen extends StatefulWidget {
 
 class _WhyScreenState extends State<WhyScreen> {
   int? vote;
+  final shareKey = GlobalKey();
+
+  /// The outfit picture with its one-line reason, as a PNG to send to friends.
+  Future<void> _share(ScoredOutfit o) async {
+    try {
+      final boundary = shareKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final img = await boundary.toImage(pixelRatio: 3);
+      final png = (await img.toByteData(format: ImageByteFormat.png))!.buffer.asUint8List();
+      img.dispose();
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile.fromData(png, mimeType: 'image/png', name: 'fitted-outfit.png')],
+          text: '${o.pieces.map((p) => p.name).join(' · ')} — picked with Fitted',
+        ),
+      );
+    } catch (_) {
+      if (mounted) context.toast('Could not share this outfit');
+    }
+  }
 
   static const relationName = {
     Relation.neutral: 'neutral pairings',
@@ -404,7 +427,36 @@ class _WhyScreenState extends State<WhyScreen> {
                 ],
               ),
             ),
+            IconBtn(Icons.ios_share_rounded, label: 'Share this outfit', onTap: () => _share(o)),
           ],
+        ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(T.radius),
+          child: RepaintBoundary(
+            key: shareKey,
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              color: T.card,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Collage(pieces: pieces, height: 220, bg: tint(pieces.first.colour.hex, 0.88)),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Swatches(pieces.where((p) => p.category != Category.shoes).take(3).map((p) => p.colour.hex).toList(), size: 16),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(o.reason('colour').split(';').first, style: T.small.copyWith(fontWeight: FontWeight.w600), maxLines: 2),
+                      ),
+                      const SizedBox(width: 8),
+                      Text('Fitted', style: T.d(13, color: T.accent)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
         _ScoreCard(o: o, ctx: ctx),
         FCard(
