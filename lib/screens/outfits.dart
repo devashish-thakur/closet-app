@@ -239,16 +239,29 @@ class _TodayViewState extends State<TodayView> {
                 Row(
                   children: [
                     Expanded(
-                      child: Btn(
-                        wornNow ? 'Worn today' : 'Wear this',
-                        block: true,
-                        onTap: wornNow
-                            ? null
-                            : () {
-                                final ids = o.pieces.where((p) => p.owned).map((p) => p.key).toList();
-                                s.logWear(ids);
-                                context.toast('Logged as today’s outfit', undo: () => s.unlogWear(ids));
-                              },
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 260),
+                        transitionBuilder: (c, a) => FadeTransition(
+                          opacity: a,
+                          child: ScaleTransition(scale: Tween(begin: 0.94, end: 1.0).animate(a), child: c),
+                        ),
+                        child: Btn(
+                          key: ValueKey(wornNow),
+                          wornNow ? 'Worn today' : 'Wear this',
+                          icon: wornNow ? I.check : null,
+                          kind: wornNow ? BtnKind.done : BtnKind.ink,
+                          block: true,
+                          onTap: () {
+                            final ids = o.pieces.where((p) => p.owned).map((p) => p.key).toList();
+                            if (wornNow) {
+                              s.unlogWear(ids);
+                              context.toast('Taken off today’s log', undo: () => s.logWear(ids));
+                            } else {
+                              s.logWear(ids);
+                              context.toast('Logged as today’s outfit', undo: () => s.unlogWear(ids));
+                            }
+                          },
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -411,6 +424,8 @@ class _WhyScreenState extends State<WhyScreen> {
     final ctx = s.outfitContext;
     final pieces = s.resolve(widget.ids);
     final saved = s.savedOutfit(pieces.map((p) => p.key));
+    final owned = pieces.where((p) => p.owned).map((p) => p.key).toList();
+    final worn = owned.isNotEmpty && (s.wearOn(todayISO())?.itemIds.toSet().containsAll(owned) ?? false);
     if (pieces.isEmpty || !pieces.any((p) => p.category == Category.top || p.category == Category.dress)) {
       return const Screen(
         children: [
@@ -521,13 +536,20 @@ class _WhyScreenState extends State<WhyScreen> {
           children: [
             Expanded(
               child: Btn(
-                (s.wearOn(todayISO())?.itemIds.toSet().containsAll(pieces.where((p) => p.owned).map((p) => p.key)) ?? false) ? 'Worn today' : 'Wear today',
+                worn ? 'Worn today' : 'Wear today',
+                icon: worn ? I.check : null,
+                kind: worn ? BtnKind.done : BtnKind.ink,
                 small: true,
                 block: true,
                 onTap: () {
                   final ids = pieces.where((p) => p.owned).map((p) => p.key).toList();
-                  s.logWear(ids);
-                  context.toast('Logged as today’s outfit', undo: () => s.unlogWear(ids));
+                  if (worn) {
+                    s.unlogWear(ids);
+                    context.toast('Taken off today’s log', undo: () => s.logWear(ids));
+                  } else {
+                    s.logWear(ids);
+                    context.toast('Logged as today’s outfit', undo: () => s.unlogWear(ids));
+                  }
                 },
               ),
             ),

@@ -58,7 +58,9 @@ class ItemDetail extends StatelessWidget {
         children: [
           Expanded(
             child: Btn(
-              wornToday ? 'Logged for today' : 'Wear today',
+              wornToday ? 'Worn today' : 'Wear today',
+              icon: wornToday ? I.check : null,
+              kind: wornToday ? BtnKind.done : BtnKind.ink,
               block: true,
               onTap: () {
                 if (wornToday) {

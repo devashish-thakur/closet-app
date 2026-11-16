@@ -5,7 +5,7 @@ import 'theme.dart';
 import 'widgets.dart';
 
 // ------------------------------------------------------------------ controls
-enum BtnKind { ink, accent, ghost, link, danger }
+enum BtnKind { ink, accent, ghost, link, danger, done }
 
 class Btn extends StatelessWidget {
   final String label;
@@ -23,6 +23,7 @@ class Btn extends StatelessWidget {
       BtnKind.ghost => (T.card, T.ink, T.border),
       BtnKind.link => (Colors.transparent, color ?? T.accent, Colors.transparent),
       BtnKind.danger => (T.card, T.danger, T.dangerLine),
+      BtnKind.done => (T.okSoft, T.okInk, Colors.transparent),
     };
     final h = kind == BtnKind.link ? 44.0 : (small ? 40.0 : 54.0);
     final r = small ? 14.0 : 18.0;
@@ -43,7 +44,7 @@ class Btn extends StatelessWidget {
       ],
     );
     return Opacity(
-      opacity: onTap == null ? 0.45 : 1,
+      opacity: onTap == null && kind != BtnKind.done ? 0.45 : 1,
       child: Material(
         color: bg,
         shape: RoundedRectangleBorder(
