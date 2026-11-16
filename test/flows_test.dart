@@ -326,8 +326,7 @@ void main() {
     s.setSetting('appearance', 'dark');
     await settle(t);
     expect(T.dark, isTrue);
-    final bg = (Scaffold s) => s.backgroundColor;
-    expect(t.widgetList<Scaffold>(find.byType(Scaffold)).map(bg).whereType<Color>().any((c) => c.computeLuminance() < 0.05), isTrue);
+    expect(t.widgetList<Scaffold>(find.byType(Scaffold)).map((x) => x.backgroundColor).whereType<Color>().any((c) => c.computeLuminance() < 0.05), isTrue);
     for (var k = 0; k < 4; k++) {
       shellTab.value = k;
       await settle(t);
