@@ -40,6 +40,7 @@ void main() {
     ('small phone, 135% text, dark', const Size(360, 690), 1.35, true),
     ('tiny phone (320 wide), 135% text', const Size(320, 640), 1.35, false),
     ('phone at the largest text size (200%)', const Size(390, 844), 2.0, false),
+    ('tablet, landscape', const Size(1024, 768), 1.0, false),
   ]) {
     testWidgets('all screens: $name', (t) async {
       t.view.physicalSize = size * 2;
