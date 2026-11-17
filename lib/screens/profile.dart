@@ -704,7 +704,7 @@ void _showDay(BuildContext context, AppStore s, String d) {
           children: [
             Expanded(
               child: Btn(
-                'Remove from log',
+                'Remove',
                 kind: BtnKind.ghost,
                 block: true,
                 onTap: () {

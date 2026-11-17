@@ -459,7 +459,7 @@ void main() {
     await t.tap(find.bySemanticsLabel(RegExp('What you wore on Yesterday')));
     await settle(t);
     expect(find.text('Yesterday'), findsOneWidget);
-    await t.tap(find.text('Remove from log'));
+    await t.tap(find.text('Remove'));
     await settle(t);
     expect(s.wearOn(y), isNull);
     await t.tap(find.text('Undo'));
