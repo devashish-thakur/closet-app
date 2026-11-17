@@ -53,6 +53,18 @@ Future<bool> goToStore(AppStore store, Catalog c, Product p, Offer o) async {
   return opened;
 }
 
+/// A piece you already own that this product would nearly duplicate: same kind, same colour.
+Item? ownedTwin(Product p, List<Item> items) {
+  final colour = colourOf(name: p.colourName, hex: p.colourHex).name;
+  for (final it in items) {
+    if (it.productId == p.id) return it; // bought from this very listing
+    if (it.category != p.category || it.colours.isEmpty || it.colours.first.name != colour) continue;
+    if (it.style != null && it.style != p.style) continue;
+    return it;
+  }
+  return null;
+}
+
 /// Add a bought product to the closet (photo can be taken when it arrives).
 Item addProductToCloset(AppStore store, Product p, int price) {
   final c = colourOf(name: p.colourName, hex: p.colourHex);

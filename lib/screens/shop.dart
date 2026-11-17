@@ -498,6 +498,17 @@ class _ProductPageState extends State<ProductPage> {
               children: [
                 Text(p.title, style: T.d(24)),
                 Text('${p.colourName} · ${p.occasions.join(', ')}', style: T.smallMuted),
+                if (ownedTwin(p, s.items) case final twin?) ...[
+                  const SizedBox(height: 12),
+                  Banner2(
+                    twin.productId == p.id
+                        ? 'You bought this — it’s in your closet.'
+                        : 'You already own ${isPluralName(twin.name) ? '' : 'a '}${twin.name.toLowerCase()} — this would be a near-duplicate.',
+                    tone: twin.productId == p.id ? Tone.ok : Tone.warn,
+                    icon: twin.productId == p.id ? I.check : Icons.content_copy_rounded,
+                    trailing: Btn('See it', kind: BtnKind.link, small: true, onTap: () => context.go('/item/${twin.id}')),
+                  ),
+                ],
                 if (fitsWith(p, s.pieces).isNotEmpty) ...[
                   const SizedBox(height: 14),
                   Text('Goes with', style: T.small.copyWith(fontWeight: FontWeight.w600)),

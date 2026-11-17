@@ -475,4 +475,23 @@ void main() {
     expect(c2!.products.length, greaterThan(3));
     expect(s.catalogError, contains('sample catalog'));
   });
+
+  test('shop: a product that nearly duplicates an owned piece is spotted', () {
+    final p = Product(
+      id: 'x',
+      title: 'Navy tee',
+      style: 'tee',
+      category: Category.top,
+      colourName: 'Navy',
+      colourHex: '#23304f',
+      warmth: 1,
+      occasions: const [],
+      offers: const [],
+    );
+    final navyTee = item('a', Category.top, 'Navy')..style = 'tee';
+    final navyShirt = item('b', Category.top, 'Navy')..style = 'shirt';
+    final whiteTee = item('c', Category.top, 'White')..style = 'tee';
+    expect(ownedTwin(p, [navyShirt, whiteTee]), isNull);
+    expect(ownedTwin(p, [navyShirt, navyTee])?.id, 'a');
+  });
 }
