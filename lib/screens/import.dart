@@ -517,7 +517,7 @@ class _ImportPhotosState extends State<ImportPhotos> {
               children: [
                 Expanded(
                   child: Btn(
-                    q.busy ? 'Still working…' : 'Add ${plural(n, 'item')} to closet',
+                    q.busy ? 'Still working…' : (n == 0 ? 'Tap a cutout to add it' : 'Add ${plural(n, 'item')} to closet'),
                     block: true,
                     onTap: n == 0 || q.busy
                         ? null
@@ -777,7 +777,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
             Btn('Retake', kind: BtnKind.ghost, onTap: working != null ? null : () => setState(() => q.found.clear())),
             Expanded(
               child: Btn(
-                'Add $n to closet',
+                n == 0 ? 'Tap a cutout to add it' : 'Add $n to closet',
                 block: true,
                 onTap: n == 0 || working != null
                     ? null

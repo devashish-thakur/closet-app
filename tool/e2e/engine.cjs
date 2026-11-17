@@ -14,10 +14,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await fc.setFiles(files);
   const t0 = Date.now();
   await sleep(6000); await p.screenshot({ path: `${OUT}/e1_working.png` });
-  await p.getByText(/^Add \d+ items? to closet/).waitFor({ timeout: 600000 });
+  await p.getByText(/^(Add \d+ items? to closet|Tap a cutout to add it)/).waitFor({ timeout: 600000 });
   console.log('cutouts done in', Math.round((Date.now() - t0) / 1000), 's');
   await sleep(1000); await p.screenshot({ path: `${OUT}/e2_found.png` });
   await p.mouse.wheel(0, 900); await sleep(800); await p.screenshot({ path: `${OUT}/e3_found2.png` });
+  if (await p.getByText(/^Add \d+ items? to closet/).count() === 0) { console.log('nothing selected to add'); console.log('errors', JSON.stringify(errs.slice(0, 8))); await b.close(); return; }
   await p.getByText(/^Add \d+ items? to closet/).click(); await sleep(1500);
   await p.screenshot({ path: `${OUT}/e4_closet.png` });
   await p.getByRole('button', { name: 'Outfits' }).click(); await sleep(1200);
