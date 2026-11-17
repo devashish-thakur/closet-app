@@ -15,7 +15,7 @@ import '../engine/imageops.dart';
 import '../engine/pipeline.dart' show cropImage;
 import '../models.dart';
 import '../store/app_store.dart';
-import '../tryon/compose.dart' show topLooseness;
+import '../tryon/compose.dart' show isClothesKind, topLooseness;
 import '../tryon/fit.dart';
 import '../tryon/frames.dart';
 import '../tryon/live.dart';
@@ -220,7 +220,7 @@ class _TryOnScreenState extends State<TryOnScreen> {
               const SizedBox(height: 4),
               Text('If a piece sits a little off, nudge it. It is kept for that piece.', style: T.smallMuted),
               const SizedBox(height: 12),
-              for (final p in pieces.where((p) => tryOnLayer(p.category) >= 0))
+              for (final p in pieces.where((p) => isClothesKind(p.kind)))
                 Builder(
                   builder: (_) {
                     final a = FitAdjust.of(s.settings, p.image);
@@ -255,7 +255,7 @@ class _TryOnScreenState extends State<TryOnScreen> {
   Future<void> _addFromCloset() async {
     final s = context.storeRead;
     final have = _pieces(s).map((p) => p.image).toSet();
-    final choices = s.itemsNewestFirst.where((it) => it.image != null && tryOnLayer(it.category) >= 0 && !have.contains(it.image)).toList();
+    final choices = s.itemsNewestFirst.where((it) => it.image != null && tryOnLayer(it.category, it.style) >= 0 && !have.contains(it.image)).toList();
     if (choices.isEmpty) {
       context.toast('Add clothes from your photos first — then you can try them on together');
       return;
@@ -549,14 +549,14 @@ class _TryOnScreenState extends State<TryOnScreen> {
             runSpacing: 8,
             children: [
               for (final p in all)
-                if (tryOnLayer(p.category) >= 0)
+                if (p.kind >= 0)
                   FChip(
                     p.name,
                     on: !off.contains(p.image),
                     onTap: () => setState(() => off.contains(p.image) ? off.remove(p.image) : off.add(p.image)),
                   ),
               FChip('Add from closet', leading: Icon(I.plus, size: 16, color: T.ink), onTap: _addFromCloset),
-              if (on.any((p) => tryOnLayer(p.category) >= 0))
+              if (on.any((p) => isClothesKind(p.kind)))
                 FChip('Adjust fit', leading: Icon(Icons.tune_rounded, size: 16, color: T.ink), onTap: () => _adjust(on)),
               // a lookbook picture: the person on a plain background (once the photo's clothes are known)
               if (body.clothes != null)
@@ -568,7 +568,7 @@ class _TryOnScreenState extends State<TryOnScreen> {
                 ),
             ],
           ),
-          if (notShown.isNotEmpty) Text('Not shown: ${notShown.map((p) => p.name).join(', ')} (shoes and accessories are not placed yet)', style: T.tinyMuted),
+          if (notShown.isNotEmpty) Text('Not shown: ${notShown.map((p) => p.name).join(', ')} (belts, hats, scarves and jewellery are not placed)', style: T.tinyMuted),
           if (body.loose)
             Banner2(
               'The top in your photo is loose, so it can show around the new clothes. A photo in a close-fitting top gives a cleaner picture.',

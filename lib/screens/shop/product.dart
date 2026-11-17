@@ -98,7 +98,7 @@ class _ProductPageState extends State<ProductPage> {
                   child: Pill('Goes with $n of your pieces', tone: Tone.accent, icon: I.layers, bg: T.card),
                 ),
               // a product with a picture can be tried on: its garment is cut out of the picture
-              if (p.image != null && p.category != Category.shoes && p.category != Category.accessory)
+              if (p.image != null && tryOnLayer(p.category, p.style) >= 0)
                 Positioned(
                   right: 20,
                   bottom: 12,

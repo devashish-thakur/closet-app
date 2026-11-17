@@ -225,10 +225,11 @@ void main() {
     expect(s.wearOn(todayISO())!.itemIds, containsAll(['top1', 'jeans1', 'shoes1']));
     await t.pump(const Duration(seconds: 5));
     expect(find.bySemanticsLabel('Worn today'), findsOneWidget);
-    // under the picture: what could not be shown, and a chip per piece to take it off
+    // under the picture: a chip per piece to take it off (the sneakers are at the feet now)
     await t.drag(find.byType(ListView), const Offset(0, -500));
     await t.pump();
-    expect(find.textContaining('Not shown: White sneakers'), findsOneWidget);
+    expect(find.textContaining('Not shown'), findsNothing);
+    expect(find.widgetWithText(FChip, 'White sneakers'), findsOneWidget);
     await t.tap(find.text('Blue jeans'));
     await t.pump();
     await t.drag(find.byType(ListView), const Offset(0, 500));
@@ -272,11 +273,14 @@ void main() {
         TryPiece(name: 'Jacket', image: await s.putBlob(_png(90, 100, 10, 10, 10), 'png'), category: Category.outer),
         TryPiece(name: 'Tee', image: await s.putBlob(_png(80, 90, 250, 250, 250), 'png'), category: Category.top),
         TryPiece(name: 'Jeans', image: await s.putBlob(_png(60, 120, 60, 90, 140), 'png'), category: Category.bottom),
-        TryPiece(name: 'Bag', image: await s.putBlob(_png(30, 30, 1, 1, 1), 'png'), category: Category.accessory),
+        TryPiece(name: 'Bag', image: await s.putBlob(_png(30, 30, 1, 1, 1), 'png'), category: Category.accessory, style: 'bag'),
+        TryPiece(name: 'Belt', image: await s.putBlob(_png(60, 8, 1, 1, 1), 'png'), category: Category.accessory, style: 'belt'),
+        TryPiece(name: 'Shoes', image: await s.putBlob(_png(80, 30, 200, 30, 30), 'png'), category: Category.shoes, style: 'sneakers'),
       ];
       final scene = await buildTryOn(body, pieces, s.blob);
-      expect(scene.shown.map((p) => p.name), ['Jeans', 'Tee', 'Jacket']);
-      expect(scene.left.single.name, 'Bag');
+      // shoes under trouser hems, then bottoms, tops, outer layers, and the bag in front
+      expect(scene.shown.map((p) => p.name), ['Shoes', 'Jeans', 'Tee', 'Jacket', 'Bag']);
+      expect(scene.left.single.name, 'Belt'); // belts, hats, scarves, jewellery: not placed
       // drawn: the chest shows the jacket (dark), the thigh shows the jeans (blue), beside the body is the photo (grey)
       final png = await scene.png();
       final img = im.decodePng(png)!;
@@ -285,6 +289,9 @@ void main() {
       expect(chest.r, lessThan(40));
       expect(shin.b, greaterThan(shin.r + 40));
       expect((wall.r - 200).abs(), lessThan(12));
+      // the shoes on the floor below the ankles (red), under nothing
+      final foot = img.getPixel(124, 525);
+      expect(foot.r, greaterThan(foot.g + 60));
       scene.dispose();
     });
   });

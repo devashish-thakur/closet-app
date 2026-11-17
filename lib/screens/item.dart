@@ -15,6 +15,7 @@ import '../nav.dart';
 import '../store/app_store.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
+import '../tryon/scene.dart' show tryOnLayer;
 import 'import.dart' show addPhotoToItem, cutoutNote;
 
 part 'item/edit.dart';
@@ -111,7 +112,7 @@ class ItemDetail extends StatelessWidget {
                 child: Row(
                   children: [
                     // clothes with a cutout can be tried on (not shoes or accessories)
-                    if (item.image != null && item.category != Category.shoes && item.category != Category.accessory) ...[
+                    if (item.image != null && tryOnLayer(item.category, item.style) >= 0) ...[
                       IconBtn(Icons.accessibility_new_rounded, label: 'Try it on', glass: true, onTap: () => context.go('/tryon?ids=${item.id}')),
                       const SizedBox(width: 8),
                     ],

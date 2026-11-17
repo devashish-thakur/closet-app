@@ -307,7 +307,7 @@ class LookScreen extends StatelessWidget {
       );
     }
     final link = look.link == null ? null : Uri.tryParse(look.link!);
-    final wearable = look.pieces.where((p) => p.category != Category.accessory && p.category != Category.shoes).isNotEmpty;
+    final wearable = look.pieces.where((p) => tryOnLayer(p.category, p.style) >= 0).isNotEmpty;
     return Screen(
       bottom: ActionBar(
         children: [
@@ -428,7 +428,7 @@ class _Recreate extends StatelessWidget {
     final products = s.catalog?.products ?? const <Product>[];
     final shop = {for (final m in matches) if (m.item == null) m.piece: closestProduct(m.piece, products)};
     if (yours.isEmpty && shop.values.every((p) => p == null)) return const SizedBox.shrink();
-    final wearable = yours.where((it) => it.image != null && it.category != Category.shoes && it.category != Category.accessory).toList();
+    final wearable = yours.where((it) => it.image != null && tryOnLayer(it.category, it.style) >= 0).toList();
     Widget thumb(Widget child) => Container(
       width: 64,
       height: 72,

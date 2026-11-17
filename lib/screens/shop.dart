@@ -4,6 +4,7 @@ import '../logic/outfits.dart';
 import '../logic/shop.dart';
 import '../models.dart';
 import '../nav.dart';
+import '../tryon/scene.dart' show tryOnLayer;
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 

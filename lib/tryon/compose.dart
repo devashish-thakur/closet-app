@@ -15,8 +15,15 @@ import 'dart:typed_data';
 import '../engine/imageops.dart' show closeMask, components, dilate, erode, gaussBlur, isSkin, rgbToLab;
 import 'fit.dart';
 
-/// Layer kinds, in the order they are worn.
-const kindBottom = 0, kindTop = 1, kindOuter = 2;
+/// Layer kinds, in the order they are drawn: shoes (under trouser hems), bottoms, tops and
+/// dresses, outer layers, then a bag (in front).
+const kindShoes = 0, kindBottom = 1, kindTop = 2, kindOuter = 3, kindBag = 4;
+
+/// A top, dress or outer layer: what has sleeves and a hem.
+bool isTopKind(int kind) => kind == kindTop || kind == kindOuter;
+
+/// A garment worn on the body (not shoes or a bag): its fabric may be continued over old clothes.
+bool isClothesKind(int kind) => kind == kindBottom || isTopKind(kind);
 
 class ComposeLayer {
   final Uint8List rgba; // photo-sized, straight alpha
@@ -288,7 +295,7 @@ Uint8List composeTryOn(ComposeJob job) {
       }
       if (a > 127) owner[i] = li + 1;
       allAlpha[i] = math.max(allAlpha[i], af);
-      if (l.kind != kindBottom) topAlpha[i] = math.max(topAlpha[i], af);
+      if (isTopKind(l.kind)) topAlpha[i] = math.max(topAlpha[i], af);
     }
   }
   if (job.layers.isEmpty) {
@@ -329,7 +336,10 @@ Uint8List composeTryOn(ComposeJob job) {
           x++;
         }
         final x1 = x - 1; // the run x0..x1
-        final lo = x0 > 0 ? owner[row + x0 - 1] : 0, hi = x1 < w - 1 ? owner[row + x1 + 1] : 0;
+        // (only clothes are continued over old clothes: never shoes or a bag)
+        var lo = x0 > 0 ? owner[row + x0 - 1] : 0, hi = x1 < w - 1 ? owner[row + x1 + 1] : 0;
+        if (lo != 0 && !isClothesKind(job.layers[lo - 1].kind)) lo = 0;
+        if (hi != 0 && !isClothesKind(job.layers[hi - 1].kind)) hi = 0;
         if (lo == 0 && hi == 0) continue;
         final len = x1 - x0 + 1;
         if (lo == 0 || hi == 0) {
@@ -353,7 +363,7 @@ Uint8List composeTryOn(ComposeJob job) {
           filled[row + xx] = 1;
           owner[row + xx] = layer;
           allAlpha[row + xx] = 1;
-          if (job.layers[layer - 1].kind != kindBottom) topAlpha[row + xx] = 1;
+          if (isTopKind(job.layers[layer - 1].kind)) topAlpha[row + xx] = 1;
         }
       }
     }
@@ -415,7 +425,7 @@ Uint8List composeTryOn(ComposeJob job) {
         // over bottoms only the hands come forward; over a top whatever its sleeve leaves bare
         // (from a third of the way down the upper arm when it has none)
         final reach = layer.sleeve[side] <= 0 ? 0.3 * upper : layer.sleeve[side] + 0.06 * upper;
-        final inFront = layer.kind == kindBottom ? handPart : along > reach && along <= total;
+        final inFront = layer.kind == kindBottom || layer.kind == kindShoes ? handPart : along > reach && along <= total;
         if (!inFront) continue;
         front[i] = 1;
       }
@@ -478,7 +488,7 @@ void _hemDown(Uint8List out, ComposeJob job, Uint8List owner, Float32List allAlp
     var hem = -1, layer = 0;
     for (var y = h - 1; y >= 0; y--) {
       final o = owner[y * w + x];
-      if (o != 0 && job.layers[o - 1].kind != kindBottom) {
+      if (o != 0 && isTopKind(job.layers[o - 1].kind)) {
         hem = y;
         layer = o;
         break;
@@ -568,7 +578,7 @@ class BareArmZone {
 /// there is none, or the person's skin colour cannot be told.
 BareArmZone? bareArmZone(ComposeJob job, Uint8List owner, List<V2> j, BodyFrame f) {
   final w = job.w, h = job.h, clothes = job.clothes!, photo = job.photo;
-  final tops = job.layers.where((l) => l.kind != kindBottom).toList();
+  final tops = job.layers.where((l) => isTopKind(l.kind)).toList();
   if (tops.isEmpty) return null;
   final skin = skinColour(w, h, photo, clothes, j);
   if (skin == null) return null;

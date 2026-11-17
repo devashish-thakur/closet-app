@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart';
 
 import '../engine/colors.dart' show ColourInfo;
 import '../models.dart';
+import 'accessories.dart';
 import 'compose.dart';
 import 'fit.dart';
 
@@ -22,10 +23,12 @@ class TryPiece {
   final int? w, h; // the cutout's size when the joints were noted
   final List<ColourInfo> colours;
   final FitAdjust adjust; // the person's own nudges to the automatic fit
+  final String? style;
   TryPiece({
     required this.name,
     required this.image,
     required this.category,
+    this.style,
     this.joints,
     this.w,
     this.h,
@@ -33,10 +36,31 @@ class TryPiece {
     this.adjust = FitAdjust.none,
   });
 
-  factory TryPiece.item(Item it, {FitAdjust adjust = FitAdjust.none}) =>
-      TryPiece(name: it.name, image: it.image!, category: it.category, joints: it.joints, w: it.imageW, h: it.imageH, colours: it.colours, adjust: adjust);
-  factory TryPiece.look(LookPiece p, {FitAdjust adjust = FitAdjust.none}) =>
-      TryPiece(name: p.name, image: p.image, category: p.category, joints: p.joints, w: p.w, h: p.h, colours: p.colours, adjust: adjust);
+  factory TryPiece.item(Item it, {FitAdjust adjust = FitAdjust.none}) => TryPiece(
+    name: it.name,
+    image: it.image!,
+    category: it.category,
+    style: it.style,
+    joints: it.joints,
+    w: it.imageW,
+    h: it.imageH,
+    colours: it.colours,
+    adjust: adjust,
+  );
+  factory TryPiece.look(LookPiece p, {FitAdjust adjust = FitAdjust.none}) => TryPiece(
+    name: p.name,
+    image: p.image,
+    category: p.category,
+    style: p.style,
+    joints: p.joints,
+    w: p.w,
+    h: p.h,
+    colours: p.colours,
+    adjust: adjust,
+  );
+
+  /// How it is put on ([tryOnLayer]); -1 when it is not placed.
+  int get kind => tryOnLayer(category, style);
 }
 
 /// Nudges to a garment's automatic fit: up or down (in steps of 2% of the torso), bigger or
@@ -99,12 +123,14 @@ class FitAdjust {
   }
 }
 
-/// Bottoms first, then tops and dresses, then outer layers: each is drawn over the ones before.
-int tryOnLayer(Category c) => switch (c) {
+/// How a piece is put on (see the kinds in compose.dart), in drawing order: shoes, bottoms, tops
+/// and dresses, outer layers, a bag. -1 for what is not placed (belts, hats, scarves, jewellery).
+int tryOnLayer(Category c, [String? style]) => switch (c) {
+  Category.shoes => kindShoes,
   Category.bottom => kindBottom,
   Category.top || Category.dress => kindTop,
   Category.outer => kindOuter,
-  _ => -1, // shoes and accessories are not placed on the body
+  Category.accessory => style == null || style == 'bag' ? kindBag : -1,
 };
 
 class TryOnScene {
@@ -289,14 +315,14 @@ class PieceCache {
 /// Read and prepare one garment; null when it cannot be placed on a body (shoes, accessories,
 /// a missing or empty picture).
 Future<PreparedPiece?> preparePiece(TryPiece p, Future<Uint8List?> Function(String key) blob) async {
-  final kind = tryOnLayer(p.category);
+  final kind = p.kind;
   final bytes = kind < 0 ? null : await blob(p.image);
   if (bytes == null) return null;
   var img = await _decode(bytes);
   final gw = img.width, gh = img.height;
   var rgba = await _pixels(img);
   List<V2>? wearer;
-  if (p.joints != null && p.joints!.length == jointCount * 2) {
+  if (isClothesKind(kind) && p.joints != null && p.joints!.length == jointCount * 2) {
     final sx = gw / (p.w ?? gw), sy = gh / (p.h ?? gh);
     wearer = [for (final j in jointsFromList(p.joints!)) V2(j.x * sx, j.y * sy)];
     // arms and hands that came with a garment cut from a worn photo
@@ -359,7 +385,7 @@ Future<TryOnScene> buildTryOn(
       img.dispose();
     }
   }
-  final ordered = [...pieces]..sort((a, b) => tryOnLayer(a.category).compareTo(tryOnLayer(b.category)));
+  final ordered = [...pieces]..sort((a, b) => a.kind.compareTo(b.kind));
   final layers = <ComposeLayer>[];
   // what each new garment should cover: the person's own top / bottoms; an outer layer also
   // covers the new tops under it
@@ -385,6 +411,33 @@ Future<TryOnScene> buildTryOn(
         continue;
       }
       final kind = prepared.kind, mask = prepared.mask;
+      if (!isClothesKind(kind)) {
+        // shoes at the feet, a bag at a hand: placed whole
+        final places = kind == kindShoes
+            ? shoePlacements(mask, joints, floor: clothes == null ? null : floorOf(w, h, clothes, joints))
+            : [?bagPlacement(mask, joints)];
+        if (places.isEmpty) {
+          left.add(p);
+          continue;
+        }
+        final rec = ui.PictureRecorder();
+        final canvas = Canvas(rec);
+        final paint = Paint()..filterQuality = FilterQuality.medium;
+        for (final pl in places) {
+          canvas.save();
+          if (pl.mirror) {
+            canvas.translate(pl.dst.center.dx, 0);
+            canvas.scale(-1, 1);
+            canvas.translate(-pl.dst.center.dx, 0);
+          }
+          canvas.drawImageRect(prepared.image, pl.src, pl.dst, paint);
+          canvas.restore();
+        }
+        layerImg = await rec.endRecording().toImage(w, h);
+        layers.add(ComposeLayer(await _pixels(layerImg), kind));
+        shown.add(p);
+        continue;
+      }
       final lower = prepared.lower;
       var mesh = prepared.fit(joints);
       Uint8List? target = lower ? oldBottom : oldTop;

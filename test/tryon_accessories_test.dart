@@ -1,0 +1,91 @@
+import 'dart:typed_data';
+
+import 'package:fitted/tryon/accessories.dart';
+import 'package:fitted/tryon/fit.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show Rect;
+
+/// A standing person in a 300x600 photo (shoulders, elbows, wrists, hips, knees, ankles).
+final body = jointsFromList(const <double>[185, 150, 115, 150, 200, 220, 100, 220, 205, 285, 95, 285, 172, 290, 128, 290, 175, 400, 125, 400, 176, 505, 124, 505]);
+
+GarmentMask mask(int w, int h, List<List<int>> rects) {
+  final a = Uint8List(w * h);
+  for (final r in rects) {
+    for (var y = r[1]; y < r[3]; y++) {
+      a.fillRange(y * w + r[0], y * w + r[2], 1);
+    }
+  }
+  return GarmentMask(w, h, a);
+}
+
+void main() {
+  const shin = 105.0; // knee to ankle on the body above
+
+  test('a side-view shoe goes on both feet, toes outward, soles on the floor', () {
+    // a side view, toe to the right (lower at the right end)
+    final m = mask(200, 80, [
+      [0, 10, 120, 80],
+      [120, 40, 200, 80],
+    ]);
+    final p = shoePlacements(m, body);
+    expect(p, hasLength(2));
+    // the photo's left foot (the person's right) gets the shoe flipped (toe to the left, outward)
+    expect(p[0].mirror, isTrue);
+    expect(p[1].mirror, isFalse);
+    expect(p[0].dst.center.dx, lessThan(p[1].dst.center.dx));
+    // on one floor, below the ankles, a foreshortened size from the shin
+    expect(p[0].dst.bottom, p[1].dst.bottom);
+    expect(p[0].dst.bottom, closeTo(505 + 0.27 * shin, 0.5));
+    expect(p[0].dst.width, closeTo(0.56 * shin, 0.5));
+  });
+
+  test('a pair photo: each foot its own shoe; feet too close together are moved apart', () {
+    final m = mask(240, 100, [
+      [0, 20, 100, 100],
+      [140, 20, 240, 100],
+    ]);
+    final close = [...body];
+    close[jLA] = V2(close[jRA].x + 10, close[jRA].y);
+    final p = shoePlacements(m, close);
+    expect(p.map((x) => x.src.left), [0, 140]);
+    expect(p.every((x) => !x.mirror), isTrue);
+    expect(p[1].dst.center.dx - p[0].dst.center.dx, greaterThanOrEqualTo(0.62 * shin - 0.5));
+  });
+
+  test('the floor from the person outline: the lowest part of the person under the ankles', () {
+    const w = 300, h = 600;
+    final clothes = Uint8List(w * h * 4);
+    void person(int x0, int y0, int x1, int y1) {
+      for (var y = y0; y < y1; y++) {
+        for (var x = x0; x < x1; x++) {
+          clothes[(y * w + x) * 4 + 2] = 255;
+        }
+      }
+    }
+
+    person(110, 100, 190, 560); // feet reach down to row 559
+    expect(floorOf(w, h, clothes, body), 559);
+    // a floor lower than the ankles suggest is used for the shoes
+    final p = shoePlacements(mask(200, 80, [
+      [0, 0, 200, 80],
+    ]), body, floor: 559);
+    expect(p.first.dst.bottom, 559);
+  });
+
+  test('a bag hangs from the hand further from the body, at a size from the torso', () {
+    final m = mask(100, 120, [
+      [0, 30, 100, 120],
+      [30, 0, 40, 30],
+      [60, 0, 70, 30],
+    ]);
+    final out = [...body];
+    out[jLW] = V2(260, 300); // the person's left hand held away from the body
+    final p = bagPlacement(m, out)!;
+    expect(p.dst.center.dx, greaterThan(230));
+    expect(p.dst.top, greaterThan(290));
+    // the whole bag (with its handles), about half the torso tall
+    expect(p.src, const Rect.fromLTRB(0, 0, 100, 120));
+    final torso = ((body[jLH] + body[jRH]) / 2 - (body[jLS] + body[jRS]) / 2).len;
+    expect(p.dst.height, closeTo(0.5 * torso, 1));
+  });
+}

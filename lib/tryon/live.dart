@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 
+import 'compose.dart' show isClothesKind;
 import 'fit.dart';
 import 'scene.dart';
 
@@ -13,6 +14,7 @@ List<(PreparedPiece, FitMesh)> fitAll(List<PreparedPiece> pieces, List<V2> joint
   final ordered = [...pieces]..sort((a, b) => a.kind.compareTo(b.kind));
   final out = <(PreparedPiece, FitMesh)>[];
   for (final p in ordered) {
+    if (!isClothesKind(p.kind)) continue; // shoes and bags show in the picture, not live
     final mesh = p.fit(joints);
     p.piece.adjust.apply(mesh, joints, lower: p.lower); // the person's own nudges
     out.add((p, mesh));

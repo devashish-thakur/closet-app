@@ -104,9 +104,16 @@ void main() {
     final jacket = garment('Jensen.jpeg', 0, Category.outer, 'Jacket');
     final mesh = garment('01008_00.jpg', 0, Category.top, 'Mesh top');
     final skirt = garment('01008_00.jpg', 1, Category.bottom, 'Skirt');
+    // drawn test pictures (the photos here have no usable shoe or bag)
+    blobs['sneaker.png'] = File('$dir/tryon/sneaker.png').readAsBytesSync();
+    blobs['tote.png'] = File('$dir/tryon/tote.png').readAsBytesSync();
+    final sneaker = TryPiece(name: 'Sneakers', image: 'sneaker.png', category: Category.shoes, style: 'sneakers');
+    final tote = TryPiece(name: 'Tote', image: 'tote.png', category: Category.accessory, style: 'bag');
     final raised = TryPiece(name: 'Polo', image: polo.image, category: Category.top, joints: polo.joints, w: polo.w, h: polo.h, adjust: const FitAdjust(up: 3, size: 2, length: -3));
     final looks = {
       'polo_adjusted': [raised],
+      'polo_chinos_shoes_bag': [polo, chinos, sneaker, tote],
+      'mesh_skirt_shoes': [mesh, skirt, sneaker],
       'tee': [tee],
       'blouse': [blouse],
       'polo': [polo],
