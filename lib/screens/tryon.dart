@@ -1,6 +1,7 @@
 // Try it on: one full-body photo of the user, with closet pieces (or a look's pieces) fitted over it.
 import 'dart:async';
 import 'dart:isolate';
+import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart' hide Category;
@@ -9,7 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../engine/engine.dart' show decodeForEngine;
+import '../engine/engine.dart' show CutoutEngine, decodeForEngine;
 import '../engine/imageops.dart';
 import '../engine/pipeline.dart' show cropImage;
 import '../models.dart';
@@ -38,14 +39,54 @@ Future<BodyRead> readBody(Uint8List bytes) async {
 
 Uint8List _jpg(int w, int h, Uint8List rgb) => im.encodeJpg(im.Image.fromBytes(width: w, height: h, bytes: rgb.buffer, numChannels: 3), quality: 88);
 
-/// Keep [r] as the try-on photo (needs a pose), cropped to the person.
+/// Keep [r] as the try-on photo (needs a pose), cropped to the person. The clothes the person
+/// has on are then worked out in the background (see [prepareBody]).
 Future<void> keepBody(AppStore s, BodyRead r) async {
   final joints = r.pose!.joints;
   final (x0, y0, w, h) = bodyBox(r.img.w, r.img.h, joints);
-  final rgb = cropImage(r.img, x0, y0, x0 + w, y0 + h).rgb;
+  final crop = cropImage(r.img, x0, y0, x0 + w, y0 + h);
+  final rgb = crop.rgb;
   final jpg = kIsWeb ? _jpg(w, h, rgb) : await Isolate.run(() => _jpg(w, h, rgb));
   final key = await s.putBlob(jpg, 'jpg');
   await s.setTryOnBody(TryOnBody(key, w, h, jointsToList([for (final p in joints) V2(p.x - x0, p.y - y0)])));
+  unawaited(prepareBody(s, crop));
+}
+
+/// Where the person's own clothes are in a try-on photo (tests swap in a fake).
+Future<Uint8List> Function(RGBImage img) clothesMapper = CutoutEngine.instance.clothesMap;
+
+/// True while the clothes in the try-on photo are being worked out.
+final bodyPreparing = ValueNotifier<bool>(false);
+
+Uint8List _png(int w, int h, Uint8List rgba) => im.encodePng(im.Image.fromBytes(width: w, height: h, bytes: rgba.buffer, numChannels: 4), level: 1);
+
+/// Work out the clothes the person wears in the try-on photo, so new clothes can cover them.
+/// [img] is the stored photo (read from storage when not given). Nothing changes if the photo
+/// is replaced meanwhile or the work fails (the try-on then simply does without it).
+Future<void> prepareBody(AppStore s, [RGBImage? img]) async {
+  final body = s.tryOnBody;
+  if (body == null || body.clothes != null || bodyPreparing.value) return;
+  bodyPreparing.value = true;
+  try {
+    var photo = img;
+    if (photo == null) {
+      final bytes = await s.blob(body.photo);
+      if (bytes == null) return;
+      photo = await decodeForEngine(bytes, math.max(body.w, body.h));
+    }
+    if (photo.w != body.w || photo.h != body.h) return;
+    final map = await clothesMapper(photo);
+    final w = photo.w, h = photo.h;
+    final png = kIsWeb ? _png(w, h, map) : await Isolate.run(() => _png(w, h, map));
+    final now = s.tryOnBody;
+    if (now == null || now.photo != body.photo) return; // a new photo came in meanwhile
+    final key = await s.putBlob(png, 'png');
+    await s.setTryOnBody(now.withClothes(key));
+  } catch (e) {
+    debugPrint('Could not find the clothes in the try-on photo: $e');
+  } finally {
+    bodyPreparing.value = false;
+  }
 }
 
 /// Pick a photo from the gallery as the try-on photo. True when one was kept.
@@ -255,11 +296,17 @@ class _TryOnScreenState extends State<TryOnScreen> {
       );
     }
     final on = all.where((p) => !off.contains(p.image)).toList();
-    final tag = '${body.photo}|${on.map((p) => p.image).join(',')}';
+    final tag = '${body.photo}|${body.clothes}|${on.map((p) => p.image).join(',')}';
     if (tag != _builtFor) {
       // (after this frame: building changes state)
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && tag != _builtFor) _build(s, body, on, tag);
+      });
+    }
+    // a photo kept before the clothes in it were worked out (or while that failed): do it now
+    if (body.clothes == null && !bodyPreparing.value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(prepareBody(s));
       });
     }
     final sc = scene;
@@ -291,6 +338,32 @@ class _TryOnScreenState extends State<TryOnScreen> {
                     child: CustomPaint(painter: TryOnPainter(sc)),
                   ),
                 if (busy || (sc == null && error == null)) Center(child: CircularProgressIndicator(color: T.accent, strokeWidth: 3)),
+                Positioned(
+                  left: 10,
+                  right: 10,
+                  bottom: 10,
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: bodyPreparing,
+                    builder: (context, preparing, _) => AnimatedOpacity(
+                      opacity: preparing && sc != null ? 1 : 0,
+                      duration: const Duration(milliseconds: 250),
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(color: const Color(0xCC000000), borderRadius: BorderRadius.circular(99)),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)),
+                              const SizedBox(width: 8),
+                              Text('Fitting to your photo…', style: T.tiny.copyWith(color: Colors.white, fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 if (error != null && sc == null)
                   Center(
                     child: Padding(

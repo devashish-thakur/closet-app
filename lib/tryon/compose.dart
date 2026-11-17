@@ -1,0 +1,508 @@
+// The finishing pass of a try-on picture, on raw pixels (pure Dart, run in a background isolate).
+//
+// The fitted clothes are already drawn, one picture per layer. This pass puts them together over
+// the photo so they look worn rather than pasted:
+//  - the photo's own light and shadow on the body (taken from the clothes the person has on) is
+//    carried over to the new clothes;
+//  - where the clothes in the photo still show at the edge of a new garment, that garment's
+//    fabric is continued over them (mirrored from just inside its edge);
+//  - hands, and arms below a sleeve, stay in front of the clothes;
+//  - a soft shadow falls where a garment ends.
+// Also here: taking arms and hands out of a garment cut from a photo of someone wearing it.
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import '../engine/imageops.dart' show components, dilate, erode, gaussBlur, isSkin, rgbToLab;
+import 'fit.dart';
+
+/// Layer kinds, in the order they are worn.
+const kindBottom = 0, kindTop = 1, kindOuter = 2;
+
+class ComposeLayer {
+  final Uint8List rgba; // photo-sized, straight alpha
+  final int kind;
+  final List<double> sleeve; // for tops: how far along each arm the sleeve reaches (photo px)
+  ComposeLayer(this.rgba, this.kind, {this.sleeve = const [0, 0]});
+}
+
+class ComposeJob {
+  final int w, h;
+  final Uint8List photo; // RGBA
+  /// What the person wears in the photo: R = top or dress, G = bottoms or dress, B = the person
+  /// (0..255, photo-sized RGBA); null when it is not known.
+  final Uint8List? clothes;
+  final List<double> joints; // x, y pairs (see fit.dart)
+  final List<ComposeLayer> layers; // in drawing order
+  ComposeJob(this.w, this.h, this.photo, this.clothes, this.joints, this.layers);
+}
+
+double _luma(Uint8List p, int i) => 0.299 * p[i * 4] + 0.587 * p[i * 4 + 1] + 0.114 * p[i * 4 + 2];
+
+/// Light and shade on the body, 1 = average: the low-frequency brightness of the clothes the
+/// person has on (their pattern blurred away), relative to that garment's average. Top and
+/// bottoms are measured apart, so a white shirt over dark jeans is not mistaken for light.
+Float32List bodyShading(int w, int h, Uint8List photo, Uint8List clothes) {
+  final n = w * h;
+  final out = Float32List(n)..fillRange(0, n, 1);
+  final sigma = 0.03 * math.max(w, h);
+  final maps = <(Float32List, Float32List, double)>[];
+  for (final ch in const [0, 1]) {
+    final y = Float32List(n), m = Float32List(n);
+    var sum = 0.0;
+    var count = 0;
+    for (var i = 0; i < n; i++) {
+      // the bottoms' share of a dress is measured with the top
+      if (clothes[i * 4 + ch] > 127 && (ch == 0 || clothes[i * 4] <= 127)) {
+        m[i] = 1;
+        final v = _luma(photo, i);
+        y[i] = v;
+        sum += v;
+        count++;
+      }
+    }
+    if (count < 200) continue;
+    maps.add((gaussBlur(y, w, h, sigma), gaussBlur(m, w, h, sigma), math.max(12.0, sum / count)));
+  }
+  for (var i = 0; i < n; i++) {
+    // the garment that is most present around this pixel
+    var best = -1;
+    var bestDen = 0.02;
+    for (var k = 0; k < maps.length; k++) {
+      if (maps[k].$2[i] > bestDen) {
+        bestDen = maps[k].$2[i];
+        best = k;
+      }
+    }
+    if (best < 0) continue;
+    final (num, den, ref) = maps[best];
+    final s = ((num[i] / den[i]) / ref).clamp(0.5, 1.4);
+    out[i] = 1 + (s - 1) * math.min(1.0, den[i] * 3);
+  }
+  return out;
+}
+
+/// Distance from [p] to the segment a-b, and how far along it (0..1) the nearest point is.
+(double, double) _seg(double px, double py, V2 a, V2 b) {
+  final abx = b.x - a.x, aby = b.y - a.y;
+  final l2 = abx * abx + aby * aby;
+  final t = l2 < 1e-9 ? 0.0 : (((px - a.x) * abx + (py - a.y) * aby) / l2).clamp(0.0, 1.0);
+  final dx = px - (a.x + abx * t), dy = py - (a.y + aby * t);
+  return (math.sqrt(dx * dx + dy * dy), t);
+}
+
+Uint8List composeTryOn(ComposeJob job) {
+  final w = job.w, h = job.h, n = w * h;
+  final out = Uint8List.fromList(job.photo);
+  final clothes = job.clothes;
+  final j = jointsFromList(job.joints);
+  final f = BodyFrame(j);
+  final shade = clothes == null ? null : bodyShading(w, h, job.photo, clothes);
+  // under an outer layer, a top's sleeves are inside the outer layer's sleeves: whatever of them
+  // would show beside the arm is hidden
+  final outers = job.layers.where((l) => l.kind == kindOuter).toList();
+  if (outers.isNotEmpty) {
+    // rows the outer layer spans: an inner top shows only inside it (an open front), and below it
+    final ol = Int32List(h)..fillRange(0, h, 1 << 30), or = Int32List(h)..fillRange(0, h, -1);
+    for (final o in outers) {
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          if (o.rgba[(y * w + x) * 4 + 3] > 127) {
+            if (x < ol[y]) ol[y] = x;
+            if (x > or[y]) or[y] = x;
+          }
+        }
+      }
+    }
+    for (final l in job.layers.where((l) => l.kind == kindTop)) {
+      for (var y = 0; y < h; y++) {
+        if (or[y] < 0) continue;
+        for (var x = 0; x < w; x++) {
+          if (x >= ol[y] && x <= or[y]) continue;
+          l.rgba[(y * w + x) * 4 + 3] = 0;
+        }
+      }
+    }
+    for (final l in job.layers.where((l) => l.kind == kindTop)) {
+      for (final (side, sh, el, wr) in const [(0, jLS, jLE, jLW), (1, jRS, jRE, jRW)]) {
+        if (!outers.any((o) => o.sleeve[side] > 0)) continue;
+        final s = j[sh], e = j[el], wv = j[wr];
+        final upper = (e - s).len;
+        if (upper < 2) continue;
+        final r = 0.6 * upper, half = (j[jLS] - j[jRS]).len / 2;
+        final x0 = math.min(s.x, math.min(e.x, wv.x)) - r, x1 = math.max(s.x, math.max(e.x, wv.x)) + r;
+        final y0 = math.min(s.y, math.min(e.y, wv.y)) - r, y1 = math.max(s.y, math.max(e.y, wv.y)) + r;
+        for (var y = math.max(0, y0.floor()); y < math.min(h, y1.ceil()); y++) {
+          for (var x = math.max(0, x0.floor()); x < math.min(w, x1.ceil()); x++) {
+            final i = y * w + x;
+            if (l.rgba[i * 4 + 3] == 0) continue;
+            if (outers.any((o) => o.rgba[i * 4 + 3] > 127)) continue;
+            // only out to the side of the shoulder, never the front of the body
+            final lateral = (V2(x + .5, y + .5) - f.ms).dot(f.across) * (side == 0 ? 1 : -1);
+            if (lateral < 0.85 * half) continue;
+            final d = math.min(_seg(x + .5, y + .5, s, e).$1, _seg(x + .5, y + .5, e, wv).$1);
+            if (d < r) l.rgba[i * 4 + 3] = 0;
+          }
+        }
+      }
+    }
+  }
+  // 1. layers over the photo, in order; remember which layer is on top at each pixel
+  final owner = Uint8List(n); // layer index + 1
+  final topAlpha = Float32List(n), allAlpha = Float32List(n);
+  for (var li = 0; li < job.layers.length; li++) {
+    final l = job.layers[li], px = l.rgba;
+    for (var i = 0; i < n; i++) {
+      final a = px[i * 4 + 3];
+      if (a == 0) continue;
+      final af = a / 255;
+      final s = shade == null ? 1.0 : math.pow(shade[i], 0.75).toDouble();
+      for (var c = 0; c < 3; c++) {
+        final p = px[i * 4 + c].toDouble();
+        // shadow darkens; light only lifts toward white (so light fabrics keep their detail)
+        final v = (s <= 1 ? p * s : p + (255 - p) * (s - 1) * 0.6).clamp(0.0, 255.0);
+        out[i * 4 + c] = (out[i * 4 + c] * (1 - af) + v * af).round();
+      }
+      if (a > 127) owner[i] = li + 1;
+      allAlpha[i] = math.max(allAlpha[i], af);
+      if (l.kind != kindBottom) topAlpha[i] = math.max(topAlpha[i], af);
+    }
+  }
+  if (job.layers.isEmpty) return out;
+  // 2. the clothes in the photo still showing next to a new garment: continue that garment over them
+  if (clothes != null) {
+    final shY = math.min(j[jLS].y, j[jRS].y) - 0.12 * f.torso;
+    // a thin sliver at a garment's edge is filled; anything wider is left (it would look made up)
+    final edgeTop = math.max(2, (0.22 * f.shW).round()), edgeBottom = math.max(2, (0.08 * f.shW).round());
+    final holeMax = (0.35 * f.shW).round();
+    // below the crotch, the space between trouser legs stays open
+    final crotchY = (j[jLH].y + j[jRH].y) / 2 + 0.15 * ((j[jLK].y + j[jRK].y) / 2 - (j[jLH].y + j[jRH].y) / 2);
+    final src = Uint8List.fromList(out);
+    bool old(int i) => owner[i] == 0 && (clothes[i * 4] > 127 || clothes[i * 4 + 1] > 127);
+    void copy(int to, int from) {
+      out[to * 4] = src[from * 4];
+      out[to * 4 + 1] = src[from * 4 + 1];
+      out[to * 4 + 2] = src[from * 4 + 2];
+    }
+
+    for (var y = math.max(0, shY.floor()); y < h; y++) {
+      final row = y * w;
+      var x = 0;
+      while (x < w) {
+        if (!old(row + x)) {
+          x++;
+          continue;
+        }
+        final x0 = x;
+        while (x < w && old(row + x)) {
+          x++;
+        }
+        final x1 = x - 1; // the run x0..x1
+        final lo = x0 > 0 ? owner[row + x0 - 1] : 0, hi = x1 < w - 1 ? owner[row + x1 + 1] : 0;
+        if (lo == 0 && hi == 0) continue;
+        final len = x1 - x0 + 1;
+        if (lo == 0 || hi == 0) {
+          if (len > (job.layers[(lo == 0 ? hi : lo) - 1].kind == kindBottom ? edgeBottom : edgeTop)) continue;
+        } else {
+          if (len > holeMax) continue;
+          if (lo == hi && job.layers[lo - 1].kind == kindBottom && y > crotchY) continue;
+        }
+        final mid = lo != 0 && hi != 0 ? (x0 + x1) ~/ 2 : (lo != 0 ? x1 : x0 - 1);
+        for (var xx = x0; xx <= x1; xx++) {
+          final fromLeft = lo != 0 && xx <= mid;
+          final edge = fromLeft ? x0 - 1 : x1 + 1, layer = fromLeft ? lo : hi;
+          // mirror about the garment's edge; fall back to the edge pixel
+          var s = 2 * edge - xx;
+          if (s < 0 || s >= w || owner[row + s] != layer) s = edge;
+          copy(row + xx, row + s);
+          owner[row + xx] = layer;
+          allAlpha[row + xx] = 1;
+          if (job.layers[layer - 1].kind != kindBottom) topAlpha[row + xx] = 1;
+        }
+      }
+    }
+  }
+  // 3. hands, and arms below a sleeve, in front of the clothes (each garment's own sleeve)
+  for (final (side, sh, el, wr) in const [(0, jLS, jLE, jLW), (1, jRS, jRE, jRW)]) {
+    final s = j[sh], e = j[el], wv = j[wr];
+    final upper = (e - s).len, fore = (wv - e).len;
+    if (fore < 2 || upper < 2) continue;
+    final hand = wv + (wv - e) * 0.55;
+    final r = 0.26 * fore;
+    final total = upper + fore + (hand - wv).len;
+    final x0 = [s.x, e.x, wv.x, hand.x].reduce(math.min) - r, x1 = [s.x, e.x, wv.x, hand.x].reduce(math.max) + r;
+    final y0 = [s.y, e.y, wv.y, hand.y].reduce(math.min) - r, y1 = [s.y, e.y, wv.y, hand.y].reduce(math.max) + r;
+    for (var y = math.max(0, y0.floor()); y < math.min(h, y1.ceil()); y++) {
+      for (var x = math.max(0, x0.floor()); x < math.min(w, x1.ceil()); x++) {
+        final i = y * w + x;
+        if (owner[i] == 0) continue;
+        final p = job.photo;
+        if (!isSkin(p[i * 4], p[i * 4 + 1], p[i * 4 + 2])) continue;
+        if (clothes != null && clothes[i * 4 + 2] < 100) continue; // not the person
+        // nearest point on the arm, as a distance from the shoulder
+        final (d1, t1) = _seg(x + .5, y + .5, s, e);
+        final (d2, t2) = _seg(x + .5, y + .5, e, wv);
+        final (d3, t3) = _seg(x + .5, y + .5, wv, hand);
+        double along;
+        double d;
+        if (d1 <= d2 && d1 <= d3) {
+          d = d1;
+          along = t1 * upper;
+        } else if (d2 <= d3) {
+          d = d2;
+          along = upper + t2 * fore;
+        } else {
+          d = d3;
+          along = upper + fore + t3 * (hand - wv).len;
+        }
+        final handPart = along >= upper + fore * 0.95;
+        if (d > (handPart ? r * 1.25 : r)) continue;
+        final layer = job.layers[owner[i] - 1];
+        // over bottoms only the hands come forward; over a top whatever its sleeve leaves bare
+        // (from a third of the way down the upper arm when it has none)
+        final reach = layer.sleeve[side] <= 0 ? 0.3 * upper : layer.sleeve[side] + 0.06 * upper;
+        final front = layer.kind == kindBottom ? handPart : along > reach && along <= total;
+        if (!front) continue;
+        out[i * 4] = p[i * 4];
+        out[i * 4 + 1] = p[i * 4 + 1];
+        out[i * 4 + 2] = p[i * 4 + 2];
+        allAlpha[i] = 0;
+        topAlpha[i] = 0;
+        owner[i] = 0;
+      }
+    }
+  }
+  // 4. soft shadows: under every garment's edge, and of tops on bottoms
+  final sig = math.max(1.5, 0.006 * h), drop = math.max(1, (0.004 * h).round());
+  final sAll = gaussBlur(allAlpha, w, h, sig), sTop = gaussBlur(topAlpha, w, h, sig);
+  for (var y = drop; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final i = y * w + x, k = i - drop * w;
+      var dark = 0.0;
+      if (allAlpha[i] < 0.5) dark = 0.24 * sAll[k] * (1 - allAlpha[i]);
+      if (topAlpha[i] < 0.5 && owner[i] != 0) dark = math.max(dark, 0.2 * sTop[k]);
+      if (dark <= 0.003) continue;
+      for (var c = 0; c < 3; c++) {
+        out[i * 4 + c] = (out[i * 4 + c] * (1 - dark)).round();
+      }
+    }
+  }
+  return out;
+}
+
+/// A garment's main colours (Lab): from all of it except the far part of each arm, where a hand
+/// or forearm may have come with the cutout.
+List<List<double>> _palette(Uint8List rgba, int w, int h, List<V2> g) {
+  final arms = [
+    for (final (el, wr) in const [(jLE, jLW), (jRE, jRW)]) (g[el], g[wr] + (g[wr] - g[el]) * 0.6, 0.3 * (g[el] - g[el == jLE ? jLS : jRS]).len),
+  ];
+  final samples = <List<double>>[];
+  final rnd = math.Random(7);
+  for (var k = 0; k < 30000 && samples.length < 3000; k++) {
+    final x = rnd.nextInt(w), y = rnd.nextInt(h);
+    final i = y * w + x;
+    if (rgba[i * 4 + 3] < 200) continue;
+    if (arms.any((a) => _seg(x + .5, y + .5, a.$1, a.$2).$1 < a.$3)) continue;
+    samples.add(rgbToLab(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]));
+  }
+  if (samples.length < 30) return const [];
+  // k-means, 5 centres spread over the samples' lightness
+  samples.sort((a, b) => a[0].compareTo(b[0]));
+  var c = [for (var k = 0; k < 5; k++) samples[((k + 0.5) * samples.length / 5).floor()]];
+  final lab = List<int>.filled(samples.length, 0);
+  for (var it = 0; it < 10; it++) {
+    for (var s = 0; s < samples.length; s++) {
+      var best = 0;
+      var bd = double.infinity;
+      for (var k = 0; k < c.length; k++) {
+        final d = _d2(samples[s], c[k]);
+        if (d < bd) {
+          bd = d;
+          best = k;
+        }
+      }
+      lab[s] = best;
+    }
+    c = [
+      for (var k = 0; k < c.length; k++)
+        () {
+          final m = [0.0, 0.0, 0.0];
+          var cnt = 0;
+          for (var s = 0; s < samples.length; s++) {
+            if (lab[s] != k) continue;
+            cnt++;
+            for (var q = 0; q < 3; q++) {
+              m[q] += samples[s][q];
+            }
+          }
+          return cnt == 0 ? c[k] : [m[0] / cnt, m[1] / cnt, m[2] / cnt];
+        }(),
+    ];
+  }
+  final counts = List<int>.filled(c.length, 0);
+  for (final k in lab) {
+    counts[k]++;
+  }
+  return [
+    for (var k = 0; k < c.length; k++)
+      if (counts[k] >= samples.length * 0.06) c[k],
+  ];
+}
+
+double _d2(List<double> a, List<double> b) {
+  final x = a[0] - b[0], y = a[1] - b[1], z = a[2] - b[2];
+  return x * x + y * y + z * z;
+}
+
+/// Take arms and hands out of a garment cut from a photo of someone wearing it ([wearer]: their
+/// joints in cutout pixels). Walks down the middle of each arm from the shoulder; where the
+/// garment's own colours stop (skin, a tattoo, a watch), whatever along the rest of the arm is not
+/// the garment's colour is cleared, and bits of arm left floating are dropped. Gives up (changes
+/// nothing) if that would take away a large part of the garment. Changes [rgba] in place and
+/// returns how many pixels were cleared.
+int clearWornArms(Uint8List rgba, int w, int h, List<V2> wearer, {void Function(String)? debug}) {
+  final pal = _palette(rgba, w, h, wearer);
+  debug?.call('palette ${pal.map((c) => c.map((v) => v.round()).toList()).toList()}');
+  if (pal.isEmpty) return 0;
+  const near = 20.0 * 20.0;
+  final onPalCache = <int, bool>{};
+  bool onPal(int i) => onPalCache.putIfAbsent(i, () {
+    final l = rgbToLab(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]);
+    for (final c in pal) {
+      if (_d2(l, c) < near) return true;
+    }
+    return false;
+  });
+  var area = 0;
+  for (var i = 0; i < w * h; i++) {
+    if (rgba[i * 4 + 3] > 64) area++;
+  }
+  final before = Uint8List(w * h);
+  for (var i = 0; i < w * h; i++) {
+    before[i] = rgba[i * 4 + 3];
+  }
+  final zone = Uint8List(w * h); // where arm was cleared: floating bits here are arm, not garment
+  var cleared = 0;
+  for (final (sh, el, wr) in const [(jLS, jLE, jLW), (jRS, jRE, jRW)]) {
+    final s = wearer[sh], e = wearer[el], wv = wearer[wr];
+    final upper = (e - s).len, fore = (wv - e).len;
+    if (upper < 6 || fore < 6) continue;
+    final end = wv + (wv - e) * 0.6;
+    final path = [s, e, wv, end];
+    final lens = [upper, fore, (end - wv).len];
+    final total = lens.reduce((a, b) => a + b);
+    V2 at(double d) {
+      for (var k = 0; k < 3; k++) {
+        if (d <= lens[k] || k == 2) return path[k] + (path[k + 1] - path[k]) * (math.min(d, lens[k]) / lens[k]);
+        d -= lens[k];
+      }
+      return end;
+    }
+
+    // the middle of the arm: a small window, so the body beside the arm does not count
+    final rc = math.max(3.0, 0.08 * upper), step = 0.05 * upper;
+    double? cut;
+    var low = 0;
+    for (var d = 0.35 * upper; d <= total; d += step) {
+      final c = at(d);
+      var g = 0, on = 0, n = 0;
+      for (var y = (c.y - rc).floor(); y <= (c.y + rc).ceil(); y++) {
+        for (var x = (c.x - rc).floor(); x <= (c.x + rc).ceil(); x++) {
+          if ((x - c.x) * (x - c.x) + (y - c.y) * (y - c.y) > rc * rc) continue;
+          n++;
+          if (x < 0 || y < 0 || x >= w || y >= h) continue;
+          final i = y * w + x;
+          if (rgba[i * 4 + 3] < 128) continue;
+          g++;
+          if (onPal(i)) on++;
+        }
+      }
+      debug?.call('arm $sh at ${d.toStringAsFixed(0)}/${total.toStringAsFixed(0)}: garment $g of $n, on $on');
+      if (g < 0.3 * n) break; // the garment ends here: the arm was not cut out with it
+      if (on < 0.4 * g) {
+        if (++low >= 2) {
+          cut = d - 2 * step;
+          break;
+        }
+      } else {
+        low = 0;
+      }
+    }
+    if (cut == null) continue;
+    final a = at(cut);
+    final rr = 0.24 * upper;
+    final pts = [a];
+    var acc = 0.0;
+    for (var k = 0; k < 3; k++) {
+      acc += lens[k];
+      if (acc > cut) pts.add(path[k + 1]);
+    }
+    final bx0 = pts.map((p) => p.x).reduce(math.min) - rr, bx1 = pts.map((p) => p.x).reduce(math.max) + rr;
+    final by0 = pts.map((p) => p.y).reduce(math.min) - rr, by1 = pts.map((p) => p.y).reduce(math.max) + rr;
+    // a hand can point any way from the wrist (into a pocket, across the body)
+    final handR = 0.85 * fore;
+    final hx0 = math.min(bx0, wv.x - handR), hx1 = math.max(bx1, wv.x + handR);
+    final hy0 = math.min(by0, wv.y - handR), hy1 = math.max(by1, wv.y + handR);
+    for (var y = math.max(0, hy0.floor()); y < math.min(h, hy1.ceil()); y++) {
+      for (var x = math.max(0, hx0.floor()); x < math.min(w, hx1.ceil()); x++) {
+        final i = y * w + x;
+        var dist = double.infinity;
+        for (var k = 0; k + 1 < pts.length; k++) {
+          dist = math.min(dist, _seg(x + .5, y + .5, pts[k], pts[k + 1]).$1);
+        }
+        final nearHand = (x + .5 - wv.x) * (x + .5 - wv.x) + (y + .5 - wv.y) * (y + .5 - wv.y) < handR * handR;
+        if (dist > rr && !(nearHand && cut <= upper + fore)) continue;
+        zone[i] = 1;
+        if (rgba[i * 4 + 3] == 0 || onPal(i)) continue;
+        rgba[i * 4 + 3] = 0;
+        cleared++;
+      }
+    }
+  }
+  if (cleared == 0) return 0;
+  // thin leftovers along the cleared arm (the rim of a tattoo, a shadow): an opening of the
+  // garment there cuts them loose
+  final upperLen = ((wearer[jLE] - wearer[jLS]).len + (wearer[jRE] - wearer[jRS]).len) / 2;
+  final ro = math.max(2, (0.05 * upperLen).round());
+  final solid = Uint8List(w * h);
+  for (var i = 0; i < w * h; i++) {
+    solid[i] = rgba[i * 4 + 3] > 64 ? 1 : 0;
+  }
+  final opened = dilate(erode(solid, w, h, ro), w, h, ro);
+  for (var i = 0; i < w * h; i++) {
+    if (zone[i] != 0 && rgba[i * 4 + 3] != 0 && opened[i] == 0) {
+      rgba[i * 4 + 3] = 0;
+      cleared++;
+    }
+  }
+  // bits of arm left floating (ink, shadow): small pieces that are mostly inside the cleared arm
+  final mask = Uint8List(w * h);
+  for (var i = 0; i < w * h; i++) {
+    mask[i] = rgba[i * 4 + 3] > 64 ? 1 : 0;
+  }
+  final comp = components(mask, w, h);
+  var biggest = 0;
+  for (var l = 1; l < comp.n; l++) {
+    biggest = math.max(biggest, comp.area[l]);
+  }
+  final inZone = Int32List(comp.n);
+  for (var i = 0; i < w * h; i++) {
+    if (zone[i] != 0) inZone[comp.labels[i]]++;
+  }
+  for (var i = 0; i < w * h; i++) {
+    final l = comp.labels[i];
+    if (l == 0 || rgba[i * 4 + 3] == 0) continue;
+    if (comp.area[l] < 0.15 * biggest && inZone[l] * 2 >= comp.area[l]) {
+      rgba[i * 4 + 3] = 0;
+      cleared++;
+    }
+  }
+  if (cleared > 0.12 * area) {
+    // that much is not an arm: leave the garment as it was
+    for (var i = 0; i < w * h; i++) {
+      rgba[i * 4 + 3] = before[i];
+    }
+    debug?.call('gave up: would clear $cleared of $area');
+    return 0;
+  }
+  return cleared;
+}

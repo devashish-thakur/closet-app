@@ -1,0 +1,171 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:fitted/tryon/compose.dart';
+import 'package:fitted/tryon/fit.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const w = 300, h = 600;
+
+/// A standing person (x, y pairs: shoulders, elbows, wrists, hips, knees, ankles), arms at the sides.
+final joints = <double>[185, 150, 115, 150, 200, 220, 100, 220, 205, 285, 95, 285, 172, 290, 128, 290, 175, 400, 125, 400, 176, 505, 124, 505];
+
+Uint8List canvas(int r, int g, int b, [int a = 255]) {
+  final px = Uint8List(w * h * 4);
+  for (var i = 0; i < w * h; i++) {
+    px[i * 4] = r;
+    px[i * 4 + 1] = g;
+    px[i * 4 + 2] = b;
+    px[i * 4 + 3] = a;
+  }
+  return px;
+}
+
+void rect(Uint8List px, int x0, int y0, int x1, int y1, List<int> c) {
+  for (var y = y0; y < y1; y++) {
+    for (var x = x0; x < x1; x++) {
+      px.setRange((y * w + x) * 4, (y * w + x) * 4 + 4, c);
+    }
+  }
+}
+
+List<int> at(Uint8List px, int x, int y) => px.sublist((y * w + x) * 4, (y * w + x) * 4 + 3);
+
+void main() {
+  const skin = [205, 150, 120, 255], navy = [30, 40, 80, 255], red = [200, 30, 30, 255], cream = [235, 225, 205, 255];
+
+  test('a thin sliver of the old top beside a new top is covered with the new top\'s fabric; a wide one is left', () {
+    final photo = canvas(120, 120, 120);
+    final clothes = canvas(0, 0, 0);
+    // old red top from x 100 to 200 (rows 150-290); only 104..196 gets a new navy top
+    rect(photo, 100, 150, 200, 290, red);
+    rect(clothes, 100, 150, 200, 290, [255, 0, 255, 255]);
+    final top = canvas(0, 0, 0, 0);
+    rect(top, 104, 150, 196, 290, navy);
+    final out = composeTryOn(ComposeJob(w, h, photo, clothes, joints, [ComposeLayer(top, kindTop, sleeve: [60, 60])]));
+    // the 4 px of red at each side are now navy-ish (shading aside)
+    expect(at(out, 101, 200)[0], lessThan(90));
+    expect(at(out, 198, 200)[0], lessThan(90));
+    // a much wider old top: its far part stays as it was
+    final wide = canvas(120, 120, 120);
+    rect(wide, 40, 150, 260, 290, red);
+    final wideClothes = canvas(0, 0, 0);
+    rect(wideClothes, 40, 150, 260, 290, [255, 0, 255, 255]);
+    final out2 = composeTryOn(ComposeJob(w, h, wide, wideClothes, joints, [ComposeLayer(top, kindTop, sleeve: [60, 60])]));
+    expect(at(out2, 45, 200)[0], greaterThan(150));
+  });
+
+  test('the space between trouser legs stays open', () {
+    final photo = canvas(120, 120, 120);
+    final clothes = canvas(0, 0, 0);
+    // old jeans as one block over both legs
+    rect(photo, 110, 290, 190, 510, [60, 80, 140, 255]);
+    rect(clothes, 110, 290, 190, 510, [0, 255, 255, 255]);
+    final trousers = canvas(0, 0, 0, 0);
+    rect(trousers, 110, 290, 190, 330, cream); // waist
+    rect(trousers, 110, 330, 145, 510, cream); // right leg
+    rect(trousers, 155, 330, 190, 510, cream); // left leg
+    final out = composeTryOn(ComposeJob(w, h, photo, clothes, joints, [ComposeLayer(trousers, kindBottom)]));
+    // between the legs, well below the crotch, the old jeans still show (blue), not new fabric
+    final gap = at(out, 150, 450);
+    expect(gap[2], greaterThan(gap[0] + 40));
+  });
+
+  test('hands come in front of trousers; a bare forearm in front of a short-sleeved top, not a long sleeve', () {
+    final photo = canvas(120, 120, 120);
+    // skin along both arms (elbow to below the wrist)
+    for (final (ex, ey, wx, wy) in [(200, 220, 205, 285), (100, 220, 95, 285)]) {
+      for (var t = 0.0; t <= 1.5; t += 0.01) {
+        final x = (ex + (wx - ex) * t).round(), y = (ey + (wy - ey) * t).round();
+        rect(photo, x - 6, y - 4, x + 6, y + 4, skin);
+      }
+    }
+    final top = canvas(0, 0, 0, 0);
+    rect(top, 80, 140, 220, 300, navy); // covers the arms too
+    final shortSleeve = composeTryOn(ComposeJob(w, h, photo, null, joints, [ComposeLayer(top, kindTop, sleeve: [40, 40])]));
+    expect(at(shortSleeve, 203, 255)[0], greaterThan(170)); // forearm in front (skin, in a little shadow)
+    final longSleeve = composeTryOn(ComposeJob(w, h, photo, null, joints, [ComposeLayer(top, kindTop, sleeve: [200, 200])]));
+    expect(at(longSleeve, 203, 255)[0], lessThan(60)); // the sleeve covers it
+    final trousers = canvas(0, 0, 0, 0);
+    rect(trousers, 80, 280, 220, 510, cream);
+    final hands = composeTryOn(ComposeJob(w, h, photo, null, joints, [ComposeLayer(trousers, kindBottom)]));
+    expect(at(hands, 207, 305)[0], greaterThan(170)); // the hand, below the wrist
+  });
+
+  test('under a jacket, a top shows only inside the jacket\'s outline and below it', () {
+    final photo = canvas(120, 120, 120);
+    final tee = canvas(0, 0, 0, 0), jacket = canvas(0, 0, 0, 0);
+    rect(tee, 90, 150, 210, 320, [250, 250, 250, 255]);
+    rect(jacket, 105, 150, 140, 290, [20, 20, 20, 255]); // an open jacket: two front panels
+    rect(jacket, 160, 150, 195, 290, [20, 20, 20, 255]);
+    final out = composeTryOn(
+      ComposeJob(w, h, photo, null, joints, [ComposeLayer(tee, kindTop, sleeve: [40, 40]), ComposeLayer(jacket, kindOuter, sleeve: [150, 150])]),
+    );
+    expect(at(out, 150, 220)[0], greaterThan(200)); // the open front shows the tee
+    expect(at(out, 95, 220)[0], closeTo(120, 25)); // beside the jacket: no tee
+    expect(at(out, 150, 305)[0], greaterThan(200)); // below the jacket's hem: the tee
+  });
+
+  test('arms that came with a worn garment are taken out; a two-colour garment is left alone', () {
+    const gw = 200, gh = 260;
+    Uint8List garment() => Uint8List(gw * gh * 4);
+    void put(Uint8List px, int x0, int y0, int x1, int y1, List<int> c) {
+      for (var y = y0; y < y1; y++) {
+        for (var x = x0; x < x1; x++) {
+          px.setRange((y * gw + x) * 4, (y * gw + x) * 4 + 4, c);
+        }
+      }
+    }
+
+    // wearer: shoulders (140, 30) / (60, 30), elbows (150, 120) / (50, 120), wrists (152, 190) / (48, 190)
+    final wearer = jointsFromList([140, 30, 60, 30, 150, 120, 50, 120, 152, 190, 48, 190, 125, 200, 75, 200, 125, 300, 75, 300, 125, 400, 75, 400]);
+    // a navy polo with short sleeves, and the wearer's bare forearm (skin) cut out with it on one side
+    final polo = garment();
+    put(polo, 60, 20, 140, 230, navy);
+    put(polo, 40, 20, 60, 90, navy);
+    put(polo, 140, 20, 160, 90, navy);
+    put(polo, 141, 90, 159, 215, skin);
+    final cleared = clearWornArms(polo, gw, gh, wearer);
+    expect(cleared, greaterThan(1500));
+    expect(polo[(150 * gw + 150) * 4 + 3], 0); // the forearm is gone
+    expect(polo[(150 * gw + 100) * 4 + 3], 255); // the polo is not
+    expect(polo[(60 * gw + 150) * 4 + 3], 255); // nor its sleeve
+    // an open cardigan over a pink tee: two colours, both the garment's own
+    final cardigan = garment();
+    put(cardigan, 40, 20, 160, 230, [30, 60, 70, 255]);
+    put(cardigan, 85, 20, 115, 230, [190, 120, 140, 255]);
+    put(cardigan, 30, 20, 60, 200, [30, 60, 70, 255]);
+    put(cardigan, 140, 20, 170, 200, [30, 60, 70, 255]);
+    final before = Uint8List.fromList(cardigan);
+    expect(clearWornArms(cardigan, gw, gh, wearer), 0);
+    expect(cardigan, before);
+  });
+
+  test('light and shade on the body: darker where the old clothes were in shadow', () {
+    final photo = canvas(120, 120, 120);
+    final clothes = canvas(0, 0, 0);
+    // an old top, lit on the left, in shadow on the right
+    for (var y = 150; y < 290; y++) {
+      for (var x = 100; x < 200; x++) {
+        final v = x < 150 ? 200 : 90;
+        rect(photo, x, y, x + 1, y + 1, [v, v, v, 255]);
+        rect(clothes, x, y, x + 1, y + 1, [255, 0, 255, 255]);
+      }
+    }
+    final s = bodyShading(w, h, photo, clothes);
+    expect(s[220 * w + 115], greaterThan(1.1));
+    expect(s[220 * w + 185], lessThan(0.9));
+    expect(s[20 * w + 20], 1); // away from the body: unchanged
+    expect(s.every((v) => v >= 0.5 && v <= 1.4 && !v.isNaN), isTrue);
+    // a white top over dark trousers, evenly lit: no light or shade read into it
+    final even = canvas(120, 120, 120), evenClothes = canvas(0, 0, 0);
+    rect(even, 100, 150, 200, 290, [235, 235, 235, 255]);
+    rect(evenClothes, 100, 150, 200, 290, [255, 0, 255, 255]);
+    rect(even, 105, 290, 195, 500, [40, 40, 60, 255]);
+    rect(evenClothes, 105, 290, 195, 500, [0, 255, 255, 255]);
+    final e = bodyShading(w, h, even, evenClothes);
+    expect(e[220 * w + 150], closeTo(1, 0.05));
+    expect(e[420 * w + 150], closeTo(1, 0.05));
+    expect(math.max(1, 0), 1);
+  });
+}

@@ -9,6 +9,7 @@ import 'package:fitted/models.dart';
 import 'package:fitted/nav.dart';
 import 'package:fitted/screens/import.dart';
 import 'package:fitted/screens/onboarding.dart';
+import 'package:fitted/screens/tryon.dart';
 import 'package:fitted/store/app_store.dart';
 import 'package:fitted/tryon/scene.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,9 +68,29 @@ CutoutResult _twoPieces() {
 void main() {
   final realGet = pageGet;
   final realCut = cutoutProcessor;
+  final realMapper = clothesMapper;
+  var mapped = 0;
+  setUp(() {
+    mapped = 0;
+    // the person's own clothes: a top from the shoulders to the hips
+    clothesMapper = (img) async {
+      mapped++;
+      final px = Uint8List(img.w * img.h * 4);
+      for (var y = 0; y < img.h; y++) {
+        for (var x = 0; x < img.w; x++) {
+          final i = (y * img.w + x) * 4;
+          if (y > img.h * 0.25 && y < img.h * 0.5 && x > img.w * 0.3 && x < img.w * 0.7) px[i] = 255;
+          px[i + 2] = 255;
+          px[i + 3] = 255;
+        }
+      }
+      return px;
+    };
+  });
   tearDown(() {
     pageGet = realGet;
     cutoutProcessor = realCut;
+    clothesMapper = realMapper;
   });
 
   testWidgets('a shop link becomes a look: its pieces, into the closet, and it survives the look being deleted', (t) async {
@@ -153,6 +174,12 @@ void main() {
     await t.drag(find.byType(ListView), const Offset(0, 500));
     await _until(t, find.bySemanticsLabel('You wearing Navy polo, White sneakers'));
     expect(find.bySemanticsLabel('You wearing Navy polo, White sneakers'), findsOneWidget);
+    // the clothes in the photo were worked out once, in the background, and kept with it
+    await _until(t, find.text('never'));
+    expect(mapped, 1);
+    final kept = s.tryOnBody!;
+    expect(kept.clothes, isNotNull);
+    expect(await t.runAsync(() => s.blob(kept.clothes!)), isNotNull);
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await t.pump();
     await t.runAsync(s.flush);
@@ -170,7 +197,7 @@ void main() {
         TryPiece(name: 'Bag', image: await s.putBlob(_png(30, 30, 1, 1, 1), 'png'), category: Category.accessory),
       ];
       final scene = await buildTryOn(body, pieces, s.blob);
-      expect(scene.layers.map((l) => l.piece.name), ['Jeans', 'Tee', 'Jacket']);
+      expect(scene.shown.map((p) => p.name), ['Jeans', 'Tee', 'Jacket']);
       expect(scene.left.single.name, 'Bag');
       // drawn: the chest shows the jacket (dark), the thigh shows the jeans (blue), beside the body is the photo (grey)
       final png = await scene.png();

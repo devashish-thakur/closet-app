@@ -1,0 +1,111 @@
+// Renders try-on pictures from real photos, for looking at (not part of the test suite).
+//   TRYON_DATA=<scratch dir> flutter test tool/render/tryon_render_test.dart
+// <dir>/bodies/<name>/{rgb.bin,P0..3.bin,F.bin,meta.json}: a body photo with its model outputs and pose;
+// <dir>/parity/<photo>/...: cut-out garments (alpha + bbox) and <dir>/parity/wearers.json.
+// Writes <dir>/render/<body>__<look>.png.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:fitted/engine/engine.dart' show clothesMapOf;
+import 'package:fitted/engine/imageops.dart';
+import 'package:fitted/engine/pipeline.dart';
+import 'package:fitted/models.dart';
+import 'package:fitted/tryon/scene.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as im;
+
+Float32List _f32(String p) {
+  final b = File(p).readAsBytesSync();
+  return b.buffer.asFloat32List(b.offsetInBytes, b.lengthInBytes ~/ 4);
+}
+
+void main() {
+  final dir = Platform.environment['TRYON_DATA'];
+  if (dir == null) return;
+  final blobs = <String, Uint8List>{};
+  Future<Uint8List?> blob(String k) async => blobs[k];
+  final wearers = jsonDecode(File('$dir/parity/wearers.json').readAsStringSync()) as Map<String, dynamic>;
+
+  /// A garment cut out earlier (parity data): PNG + the wearer's joints in cutout pixels.
+  TryPiece garment(String photo, int gi, Category cat, String name, {bool worn = true}) {
+    final d = '$dir/parity/$photo';
+    final meta = jsonDecode(File('$d/meta.json').readAsStringSync()) as Map<String, dynamic>;
+    final w = meta['w'] as int;
+    final bbox = ((meta['garments'] as List)[gi]['bbox'] as List).cast<int>();
+    final bw = bbox[2] - bbox[0], bh = bbox[3] - bbox[1];
+    final rgb = File('$d/rgb.bin').readAsBytesSync(), a = _f32('$d/alpha$gi.bin');
+    final out = im.Image(width: bw, height: bh, numChannels: 4);
+    for (var y = 0; y < bh; y++) {
+      for (var x = 0; x < bw; x++) {
+        final s = ((y + bbox[1]) * w + x + bbox[0]) * 3;
+        out.setPixelRgba(x, y, rgb[s], rgb[s + 1], rgb[s + 2], (a[y * bw + x] * 255).round().clamp(0, 255));
+      }
+    }
+    final key = '$photo#$gi';
+    blobs[key] = im.encodePng(out);
+    List<double>? joints;
+    final wj = wearers[photo];
+    if (worn && wj != null) {
+      final j = (wj['joints'] as List).cast<num>();
+      joints = [for (var k = 0; k < j.length; k += 2) ...[j[k] - bbox[0].toDouble(), j[k + 1] - bbox[1].toDouble()]];
+    }
+    return TryPiece(name: name, image: key, category: cat, joints: joints, w: bw, h: bh);
+  }
+
+  /// A body photo: kept as JPEG + its clothes map, like the app does at capture.
+  TryOnBody body(String name, {bool clothes = true}) {
+    final d = '$dir/bodies/$name';
+    final meta = jsonDecode(File('$d/meta.json').readAsStringSync()) as Map<String, dynamic>;
+    final w = meta['w'] as int, h = meta['h'] as int;
+    final rgb = File('$d/rgb.bin').readAsBytesSync();
+    blobs['$name.jpg'] = im.encodeJpg(im.Image.fromBytes(width: w, height: h, bytes: rgb.buffer, numChannels: 3), quality: 92);
+    String? key;
+    if (clothes) {
+      final img = RGBImage(w, h, rgb);
+      final P = List.generate(4, (k) => Float32List.fromList(_f32('$d/P$k.bin')));
+      final F = Float32List.fromList(_f32('$d/F.bin'));
+      final r = postProcess(img, P, F);
+      final map = clothesMapOf(r, F);
+      key = '$name-clothes.png';
+      blobs[key] = im.encodePng(im.Image.fromBytes(width: w, height: h, bytes: map.buffer, numChannels: 4));
+    }
+    return TryOnBody('$name.jpg', w, h, (meta['joints'] as List).map((e) => (e as num).toDouble()).toList(), clothes: key);
+  }
+
+  test('render', () async {
+    final tee = garment('09166_00.jpg', 0, Category.top, 'Tee', worn: false);
+    final chinos = garment('051988_1.jpg', 0, Category.bottom, 'Chinos', worn: false);
+    final floral = garment('051517_1.jpg', 0, Category.bottom, 'Printed trousers', worn: false);
+    final blouse = garment('049940_1.jpg', 0, Category.top, 'Blouse', worn: false);
+    final polo = garment('polo.png', 0, Category.top, 'Polo');
+    final jacket = garment('Jensen.jpeg', 0, Category.outer, 'Jacket');
+    final mesh = garment('01008_00.jpg', 0, Category.top, 'Mesh top');
+    final skirt = garment('01008_00.jpg', 1, Category.bottom, 'Skirt');
+    final looks = {
+      'tee': [tee],
+      'blouse': [blouse],
+      'polo': [polo],
+      'polo_chinos': [polo, chinos],
+      'tee_chinos_jacket': [tee, chinos, jacket],
+      'mesh_skirt': [mesh, skirt],
+      'blouse_floral': [blouse, floral],
+    };
+    final only = Platform.environment['LOOKS']?.split(',');
+    Directory('$dir/render').createSync(recursive: true);
+    for (final b in (Platform.environment['BODIES'] ?? 'man').split(',')) {
+      final withMap = body(b), without = body(b, clothes: false);
+      for (final e in looks.entries) {
+        if (only != null && !only.contains(e.key)) continue;
+        for (final (tag, bd) in [('new', withMap), if (Platform.environment['BEFORE'] == '1') ('plain', without)]) {
+          final sw = Stopwatch()..start();
+          final scene = await buildTryOn(bd, e.value, blob);
+          File('$dir/render/${b}__${e.key}__$tag.png').writeAsBytesSync(await scene.png());
+          // ignore: avoid_print
+          print('$b ${e.key} $tag ${sw.elapsedMilliseconds} ms');
+          scene.dispose();
+        }
+      }
+    }
+  }, timeout: const Timeout(Duration(minutes: 10)));
+}

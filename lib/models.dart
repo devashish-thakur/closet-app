@@ -141,13 +141,18 @@ class TryOnBody {
   final String photo; // blob key (JPEG)
   final int w, h;
   final List<double> joints; // x, y pairs in photo pixels (see tryon/fit.dart)
-  TryOnBody(this.photo, this.w, this.h, this.joints);
-  Map<String, dynamic> toJson() => {'photo': photo, 'w': w, 'h': h, 'joints': joints};
+
+  /// Blob key of a PNG the size of the photo: where the person's own clothes are (R top or
+  /// dress, G bottoms or dress, B the person). Null until worked out.
+  final String? clothes;
+  TryOnBody(this.photo, this.w, this.h, this.joints, {this.clothes});
+  TryOnBody withClothes(String? key) => TryOnBody(photo, w, h, joints, clothes: key);
+  Map<String, dynamic> toJson() => {'photo': photo, 'w': w, 'h': h, 'joints': joints, 'clothes': ?clothes};
   static TryOnBody? fromJson(Object? j) {
     if (j is! Map || j['photo'] is! String) return null;
     final joints = _nums(j['joints']);
     if (joints == null || joints.length != 24) return null;
-    return TryOnBody(j['photo'] as String, (j['w'] as num).toInt(), (j['h'] as num).toInt(), joints);
+    return TryOnBody(j['photo'] as String, (j['w'] as num).toInt(), (j['h'] as num).toInt(), joints, clothes: j['clothes'] as String?);
   }
 }
 

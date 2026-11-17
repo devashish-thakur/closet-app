@@ -157,6 +157,31 @@ class CutoutEngine {
     }
   }
 
+  /// Where the person's own clothes are in a try-on photo (see [clothesMapOf]); runs both
+  /// networks once, without the zoomed second look.
+  Future<Uint8List> clothesMap(RGBImage img, {EngineProgress? onProgress}) async {
+    _busy++;
+    _idle?.cancel();
+    try {
+      final p = onProgress ?? (_, _) {};
+      await warmUp();
+      final w = img.w, h = img.h;
+      p('Finding your clothes', 0.1);
+      final x1 = await chwInBackground(img, 768, true);
+      final logits = await _run(_cloth!, x1, [1, 3, 768, 768]);
+      final P = await parseInBackground(logits, w, h);
+      p('Finding you', 0.45);
+      final x2 = await chwInBackground(img, 1024, false);
+      final sal = await _run(_person!, x2, [1, 3, 1024, 1024]);
+      final F = await saliencyInBackground(sal, w, h);
+      p('Almost ready', 0.75);
+      return await _bg(() => clothesMapOf(postProcess(img, P, F), F));
+    } finally {
+      _busy--;
+      if (_busy == 0) _releaseLater();
+    }
+  }
+
   /// Cut every garment out of one photo (JPEG/PNG/HEIC bytes as the picker returns them).
   Future<CutoutResult> process(Uint8List bytes, {EngineProgress? onProgress}) async {
     _busy++;
@@ -228,6 +253,32 @@ class CutoutEngine {
     p('Done', 1);
     return out;
   }
+}
+
+/// Where the person's own clothes are, as an RGBA picture the size of the photo: R = top or
+/// dress, G = bottoms or dress, B = the person (the try-on covers these with new clothes).
+Uint8List clothesMapOf(ExtractResult r, Float32List F) {
+  final w = r.w, h = r.h;
+  final out = Uint8List(w * h * 4);
+  for (var i = 0; i < w * h; i++) {
+    out[i * 4 + 2] = clamp8(F[i] * 255);
+    out[i * 4 + 3] = 255;
+  }
+  for (final g in r.garments) {
+    if (g.label == 'item' || g.alpha == null || g.bbox == null) continue;
+    final b = g.bbox!;
+    final bw = b[2] - b[0];
+    final top = g.label != 'lower', bottom = g.label != 'upper';
+    for (var y = b[1]; y < b[3]; y++) {
+      for (var x = b[0]; x < b[2]; x++) {
+        final a = clamp8(g.alpha![(y - b[1]) * bw + (x - b[0])] * 255);
+        final i = (y * w + x) * 4;
+        if (top && a > out[i]) out[i] = a;
+        if (bottom && a > out[i + 1]) out[i + 1] = a;
+      }
+    }
+  }
+  return out;
 }
 
 /// Post-processing + encoding, in the background isolate.

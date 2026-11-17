@@ -174,6 +174,7 @@ class AppStore extends ChangeNotifier {
       for (final p in l.pieces) ...[p.image, ?p.srcCrop],
     ],
     ?tryOnBody?.photo,
+    ?tryOnBody?.clothes,
   ];
 
   // ------------------------------------------------------------ looks from pictures
@@ -243,9 +244,10 @@ class AppStore extends ChangeNotifier {
   /// The full-body photo clothes are tried on: a picture and where the joints are in it.
   TryOnBody? get tryOnBody => TryOnBody.fromJson(settings['tryOnBody']);
   Future<void> setTryOnBody(TryOnBody? b) async {
-    final old = tryOnBody?.photo;
+    final was = tryOnBody;
     setSetting('tryOnBody', b?.toJson());
-    if (old != null && old != b?.photo) {
+    for (final old in [?was?.photo, ?was?.clothes]) {
+      if (old == b?.photo || old == b?.clothes) continue;
       _dropBlob(old);
       await storage.deleteBlob(old).catchError((_) {});
     }

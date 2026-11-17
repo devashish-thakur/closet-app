@@ -186,6 +186,19 @@ class Affine {
     return Affine(a, b, c, d, to.x - (a * from.x + b * from.y), to.y - (c * from.x + d * from.y));
   }
 
+  /// This, then scaled about [o] by [kx] along [ax] and [ky] along [dn] (unit, at right angles).
+  Affine scaledAbout(V2 o, V2 ax, V2 dn, double kx, double ky) {
+    if (kx == 1 && ky == 1) return this;
+    // S = I + (kx-1) ax axᵀ + (ky-1) dn dnᵀ
+    final s00 = 1 + (kx - 1) * ax.x * ax.x + (ky - 1) * dn.x * dn.x;
+    final s01 = (kx - 1) * ax.x * ax.y + (ky - 1) * dn.x * dn.y;
+    final s11 = 1 + (kx - 1) * ax.y * ax.y + (ky - 1) * dn.y * dn.y;
+    final na = s00 * a + s01 * c, nb = s00 * b + s01 * d;
+    final nc = s01 * a + s11 * c, nd = s01 * b + s11 * d;
+    final t = V2(tx, ty) - o;
+    return Affine(na, nb, nc, nd, o.x + s00 * t.x + s01 * t.y, o.y + s01 * t.x + s11 * t.y);
+  }
+
   /// Best affine taking points [p] to [q] (least squares).
   factory Affine.fit(List<V2> p, List<V2> q) {
     // normal equations for [x y 1] -> qx and -> qy
@@ -228,7 +241,11 @@ class Skeleton {
   final List<V2> t; // where they go on the body
   final double s; // garment pixels -> photo pixels
   final bool skirt;
-  Skeleton(this.g, this.t, this.s, {this.skirt = false});
+
+  /// A flat-lay top: its body's left and right edge and the armpit row (garment pixels); what is
+  /// outside the body above the armpit is sleeve.
+  final double? bodyL, bodyR, armpitY;
+  Skeleton(this.g, this.t, this.s, {this.skirt = false, this.bodyL, this.bodyR, this.armpitY});
 }
 
 /// Skeleton for a top, dress or outer layer.
@@ -320,7 +337,16 @@ Skeleton topSkeleton(GarmentMask m, List<V2> body, [List<V2>? wearer]) {
     g[el] = g[sh] + dir * ((body[el] - t[sh]).len / s);
     g[wr] = g[el] + dir * ((body[wr] - body[el]).len / s);
   }
-  return Skeleton(g, t, s);
+  // the armpit: the first row below the shoulders no wider than the body (plus a little)
+  var armpit = top + 0.35 * hh;
+  for (var y = shY.ceil(); y < bot; y++) {
+    final xs = m.rowXs(y);
+    if (xs.isNotEmpty && xs.last - xs.first <= (xr - xl) * 1.12) {
+      armpit = y.toDouble();
+      break;
+    }
+  }
+  return Skeleton(g, t, s, bodyL: xl, bodyR: xr, armpitY: armpit);
 }
 
 double _median(List<double> v) {
@@ -390,12 +416,61 @@ class FitMesh {
   final Float32List src, dst;
   final Uint16List indices;
   final Skeleton skeleton;
-  FitMesh(this.src, this.dst, this.indices, this.skeleton);
+  final int nx, ny;
+  final double step;
+
+  /// For a top: how far along each arm (person's left, right) the sleeve reaches, in photo
+  /// pixels from the shoulder seam; 0 for no sleeve.
+  final List<double> sleeve;
+  FitMesh(this.src, this.dst, this.indices, this.skeleton, {this.nx = 0, this.ny = 0, this.step = 1, this.sleeve = const [0, 0]});
+
+  /// Where a point of the cutout lands on the photo (between grid corners, bilinear).
+  V2 map(double x, double y) {
+    final fi = (x / step).clamp(0.0, nx - 1.001), fj = (y / step).clamp(0.0, ny - 1.001);
+    final i = fi.floor(), j = fj.floor(), u = fi - i, v = fj - j;
+    final a = (j * nx + i) * 2, b = a + 2, c = a + nx * 2, d = c + 2;
+    double lerp(int o) =>
+        (dst[a + o] * (1 - u) + dst[b + o] * u) * (1 - v) + (dst[c + o] * (1 - u) + dst[d + o] * u) * v;
+    return V2(lerp(0), lerp(1));
+  }
+}
+
+/// How far along the arm a sleeve reaches, walking the wearer's arm (garment pixels) and turning
+/// it into a distance along the body's arm (photo pixels).
+double _sleeveReach(GarmentMask m, List<V2> g, List<V2> t, int sh, int el, int wr) {
+  final segs = [(g[sh], g[el], t[sh], t[el]), (g[el], g[wr], t[el], t[wr]), (g[wr], g[wr] + (g[wr] - g[el]) * 0.5, t[wr], t[wr] + (t[wr] - t[el]) * 0.5)];
+  var reach = 0.0, miss = 0;
+  var entered = false; // the walk starts at the shoulder seam, which may be just outside the garment (a wide neckline)
+  for (final (a, b, ta, tb) in segs) {
+    final len = (b - a).len, tlen = (tb - ta).len;
+    if (len < 1) continue;
+    final steps = math.max(4, (len / 3).ceil());
+    for (var k = 1; k <= steps; k++) {
+      final p = a + (b - a) * (k / steps);
+      final x = p.x.round(), y = p.y.round();
+      final inside = x >= 0 && y >= 0 && x < m.w && y < m.h && m.a[y * m.w + x] != 0;
+      if (inside) {
+        entered = true;
+        miss = 0;
+        reach += tlen / steps;
+      } else if (!entered && reach < 0.35 * (t[el] - t[sh]).len) {
+        reach += tlen / steps;
+      } else if (++miss > 2) {
+        return math.max(0, reach - tlen / steps * 2);
+      } else {
+        reach += tlen / steps;
+      }
+    }
+  }
+  return reach;
 }
 
 /// Fit one garment to [body]. [lower] for trousers and skirts; [wearer] are the joints of the
 /// person in the photo the cutout came from (in cutout pixels), when known.
-FitMesh fitGarment(GarmentMask m, List<V2> body, {required bool lower, List<V2>? wearer, int cells = 26}) {
+///
+/// [widen] and [lengthen] make the garment's body a little bigger than its own proportions (to
+/// cover clothes the person is wearing in the photo); 1 keeps it as it is.
+FitMesh fitGarment(GarmentMask m, List<V2> body, {required bool lower, List<V2>? wearer, int cells = 26, double widen = 1, double lengthen = 1}) {
   final w = m.w, h = m.h;
   final sk = lower ? bottomSkeleton(m, body) : topSkeleton(m, body, wearer);
   final g = sk.g, t = sk.t, s = sk.s;
@@ -407,20 +482,20 @@ FitMesh fitGarment(GarmentMask m, List<V2> body, {required bool lower, List<V2>?
     final u = (t[jLH] - t[jRH]).unit;
     var v = u.perp;
     if (v.y < 0) v = v * -1;
-    final pelvis = Affine.frame(u, v, s, (g[jLH] + g[jRH]) / 2, (t[jLH] + t[jRH]) / 2);
+    final pelvis = Affine.frame(u, v, s, (g[jLH] + g[jRH]) / 2, (t[jLH] + t[jRH]) / 2).scaledAbout((t[jLH] + t[jRH]) / 2, u, v, widen, 1);
     if (sk.skirt) {
       bones.add(((_) => 0.0, pelvis));
     } else {
       final band = [g[jRH] + V2(-2.0 * w, 0), g[jLH] + V2(2.0 * w, 0), V2(g[jLH].x + 2 * w, -h.toDouble()), V2(g[jRH].x - 2 * w, -h.toDouble())];
       bones.add(((p) => _quadDist(p, band), pelvis));
       for (final (hp, kn, an) in const [(jLH, jLK, jLA), (jRH, jRK, jRA)]) {
-        bones.add(((p) => _segDist(p, g[hp], g[kn]), Affine.limb(g[hp], g[kn], t[hp], t[kn], s)));
+        bones.add(((p) => _segDist(p, g[hp], g[kn]), Affine.limb(g[hp], g[kn], t[hp], t[kn], s * widen)));
         final ext = g[an] + (g[an] - g[kn]).unit * h.toDouble(); // the hem below the ankle follows the shin
-        bones.add(((p) => _segDist(p, g[kn], ext), Affine.limb(g[kn], g[an], t[kn], t[an], s)));
+        bones.add(((p) => _segDist(p, g[kn], ext), Affine.limb(g[kn], g[an], t[kn], t[an], s * widen)));
       }
     }
   } else {
-    final Affine torso;
+    Affine torso;
     if (wearer == null) {
       // flat-lay: the garment keeps its own proportions
       final f = BodyFrame(body);
@@ -429,15 +504,34 @@ FitMesh fitGarment(GarmentMask m, List<V2> body, {required bool lower, List<V2>?
       const idx = [jLS, jRS, jLH, jRH];
       torso = Affine.fit([for (final i in idx) g[i]], [for (final i in idx) t[i]]);
     }
+    if (widen != 1 || lengthen != 1) {
+      final f = BodyFrame(body);
+      torso = torso.scaledAbout(f.ms, f.across, f.dn, widen, lengthen);
+    }
     // the torso owns everything between the shoulders, down past the hem
     final dnG = ((g[jLH] + g[jRH]) / 2 - (g[jLS] + g[jRS]) / 2).unit;
     final hd = h.toDouble();
     final quad = [g[jRS] - dnG * hd, g[jLS] - dnG * hd, g[jLS] + dnG * (3 * hd), g[jRS] + dnG * (3 * hd)];
-    bones.add(((p) => _quadDist(p, quad), torso));
+    // a flat-lay's sleeves belong to the arms and its body to the torso, with a short blend
+    // between them (otherwise sleeves near the shoulder stay spread out like wings)
+    final bl = sk.bodyL, br = sk.bodyR, ap = sk.armpitY;
+    final penalty = 0.35 * math.max(w, h), blend = 0.04 * math.max(w, h);
+    double sleeveness(V2 p) {
+      if (bl == null || br == null || ap == null) return 0.5;
+      final out = math.max(bl - p.x, p.x - br);
+      if (out <= 0) return 0;
+      final across = (out / blend).clamp(0.0, 1.0);
+      final down = p.y <= ap ? 1.0 : (1 - (p.y - ap) / blend).clamp(0.0, 1.0);
+      return across * down;
+    }
+
+    final flat = bl != null;
+    bones.add(((p) => _quadDist(p, quad) + (flat ? sleeveness(p) * penalty : 0), torso));
     for (final (sh, el, wr) in const [(jLS, jLE, jLW), (jRS, jRE, jRW)]) {
-      bones.add(((p) => _segDist(p, g[sh], g[el]), Affine.limb(g[sh], g[el], t[sh], t[el], s)));
+      double arm(V2 p) => flat ? (1 - sleeveness(p)) * penalty : 0;
+      bones.add(((p) => _segDist(p, g[sh], g[el]) + arm(p), Affine.limb(g[sh], g[el], t[sh], t[el], s)));
       final ext = g[wr] + (g[wr] - g[el]).unit * hd; // a cuff past the wrist follows the forearm
-      bones.add(((p) => _segDist(p, g[el], ext), Affine.limb(g[el], g[wr], t[el], t[wr], s)));
+      bones.add(((p) => _segDist(p, g[el], ext) + arm(p), Affine.limb(g[el], g[wr], t[el], t[wr], s)));
     }
   }
   final r = 0.04 * math.max(w, h);
@@ -488,5 +582,6 @@ FitMesh fitGarment(GarmentMask m, List<V2> body, {required bool lower, List<V2>?
       idx.addAll([a, b, c, b, d, c]);
     }
   }
-  return FitMesh(src, dst, Uint16List.fromList(idx), sk);
+  final sleeve = lower ? const [0.0, 0.0] : [_sleeveReach(m, g, t, jLS, jLE, jLW), _sleeveReach(m, g, t, jRS, jRE, jRW)];
+  return FitMesh(src, dst, Uint16List.fromList(idx), sk, nx: nx, ny: ny, step: step, sleeve: sleeve);
 }
