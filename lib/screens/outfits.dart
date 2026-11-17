@@ -545,13 +545,19 @@ class _YesterdayCheck extends StatelessWidget {
             children: [
               Text('How was yesterday’s outfit?', style: T.b14),
               Text(pieces.map((p) => p.name).join(' · '), style: T.tinyMuted, maxLines: 1, overflow: TextOverflow.ellipsis),
-              Row(
+              // plain text links: they wrap on narrow screens and big text instead of overflowing
+              Wrap(
+                spacing: 18,
                 children: [
-                  Transform.translate(
-                    offset: const Offset(-8, 0), // line the first link up with the text above
-                    child: Btn('Loved it', kind: BtnKind.link, small: true, onTap: () => _answer(context, 1)),
-                  ),
-                  Btn('Not again', kind: BtnKind.link, small: true, color: T.muted, onTap: () => _answer(context, -1)),
+                  for (final (label, v, c) in [('Loved it', 1, T.accent), ('Not again', -1, T.muted)])
+                    Pressable(
+                      label: label,
+                      onTap: () => _answer(context, v),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(label, style: T.b14.copyWith(color: c)),
+                      ),
+                    ),
                 ],
               ),
             ],
