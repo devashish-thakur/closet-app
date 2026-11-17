@@ -65,7 +65,7 @@ flutter test
 ```
 
 - `test/flows_test.dart` — whole user flows with a fake cutout engine: photo → review → closet, back from a store → "did you buy it?" → closet, delete → undo (plans and saved outfits included), bulk select → in the wash → undo, trip → planner, outfit builder, dark theme switch on every tab.
-- `test/large_text_test.dart` — opens every screen at 135% text on a small phone and on a large phone; any layout overflow fails.
+- `test/large_text_test.dart` — opens every screen (and the main sheets) with the app's real fonts at 135% text on 320- and 360-wide phones, at 200% text, and in the dark theme; any layout overflow fails.
 - `test/big_closet_test.dart`, `test/perf_logic_test.dart` — a 300-piece closet stays lazy and the outfit engine stays fast.
 - `test/pattern_test.dart` — the solid/patterned detector on synthetic garments.
 
