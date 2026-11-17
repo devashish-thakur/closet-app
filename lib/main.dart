@@ -388,4 +388,7 @@ Stream<LicenseEntry> _extraLicences() async* {
   yield const LicenseEntryWithLineBreaks([
     'Person matte (IS-Net, DIS)',
   ], 'Model from https://github.com/xuebinqin/DIS (Apache License 2.0), as packaged by rembg (MIT License). Quantised to 8 bits for phones.');
+  yield const LicenseEntryWithLineBreaks([
+    'Body pose (MediaPipe Pose Landmarker, full)',
+  ], 'Model from https://github.com/google-ai-edge/mediapipe (Apache License 2.0), converted from TensorFlow Lite to ONNX for the try-on.');
 }

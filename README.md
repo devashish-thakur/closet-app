@@ -10,7 +10,9 @@ Your closet, from photos you already have. Android and iOS app (Flutter) that:
 - detects **patterns** (stripes, checks, prints), sleeve length, and the type of bottoms (trousers, shorts, skirt) from each cutout, keeps pieces that are **in the wash** out of suggestions, warns about **duplicates** on import, and shares any outfit as an image;
 - has a **dark theme** (Settings → Appearance: Light, Dark or Match phone);
 - finds pieces by plain words: colour families ("blue" finds navy and denim), everyday names ("pants" finds jeans and chinos), occasions and seasons;
-- lets people **shop a look**: complete outfits built on what they own, with only the missing pieces linked to stores through **affiliate links**, plus price comparison, a wishlist whose price drops show in the in-app notifications, and a "did you buy it?" step that adds the purchase to the closet.
+- lets people **shop a look**: complete outfits built on what they own, with only the missing pieces linked to stores through **affiliate links**, plus price comparison, a wishlist whose price drops show in the in-app notifications, and a "did you buy it?" step that adds the purchase to the closet;
+- **try clothes on**: one full-body photo (taken hands-free: the camera follows you live with the clothes drawn on you, and takes the photo by itself when the pose is right), then any outfit, closet piece, shop product or saved look is fitted to your body in layers — on the phone, free;
+- makes **looks from a link or a picture**: paste or share a Myntra, Nykaa, Amazon, Flipkart or Instagram link (or any picture); the clothes in it are separated and kept as a look to try on, or added to the closet piece by piece.
 
 ![Screens](docs/screens.jpg)
 
@@ -89,7 +91,7 @@ node tool/e2e/tabs.cjs
 node tool/e2e/engine.cjs photo1.jpg photo2.jpg
 ```
 
-`walk.cjs` opens every screen and saves screenshots (to `$OUT`; with `DARK=1` it switches to the dark theme first), `tabs.cjs` switches tabs in every order and checks that exactly the right one shows, `engine.cjs` cuts out real photos through the import screen. `trip.cjs` and `share.cjs` cover the trip planner and outfit sharing.
+`tryon.cjs` makes a look from a picture and tries it on a photo; `capture.cjs` does the hands-free camera with a recorded feed (Chromium's fake camera). `walk.cjs` opens every screen and saves screenshots (to `$OUT`; with `DARK=1` it switches to the dark theme first), `tabs.cjs` switches tabs in every order and checks that exactly the right one shows, `engine.cjs` cuts out real photos through the import screen. `trip.cjs` and `share.cjs` cover the trip planner and outfit sharing.
 
 ## How the cutout works (`lib/engine/`)
 
@@ -106,6 +108,15 @@ The networks run on the main isolate through `flutter_onnxruntime`; everything e
 Each cutout carries notes ("released 4.5% skin/hair leak"), shown on the review screen. Anything still wrong can be fixed with the **Keep / Erase** brushes on the Edit screen.
 
 Known weak spots: an open jacket over a top comes out as one piece; a white hem on a white backdrop can lose small bits; two people touching in the same dark colour come out as one.
+
+## Try-on (`lib/tryon/`)
+
+1. **Pose** — a 13 MB pose network (MediaPipe's pose landmarks, converted to ONNX) finds 12 joints (shoulders, elbows, wrists, hips, knees, ankles). It looks at the whole photo, then again at the square around the body it found. In video it starts where the person was in the last frame.
+2. **Your photo** — the hands-free camera checks the pose live (whole body in view, facing the phone, arms a little away from the sides) and says what to change. The kept photo is cropped to the person; the clothes the person has on are found once, in the background, with the cutout engine.
+3. **Fit** (`fit.dart`) — each garment gets a skeleton: where the wearer's joints sit inside it (from the photo it was cut from, or read from a flat-lay's outline). Each part follows one body segment (torso, upper arm, forearm, thigh, shin), blended at the joints, as a triangle mesh. A garment grows a little (at most 20–30%) to cover the clothes the person has on.
+4. **Finish** (`compose.dart`) — layers in order (bottoms, tops and dresses, outer layers); the photo's light and shade on the body carried over; slivers of the old clothes at a garment's edge covered with its own fabric; hands, and arms below a sleeve, kept in front; soft shadows where garments end; under a jacket a top shows only in the open front and below the hem. Arms and hands that came with a garment cut from a worn photo are taken out first.
+
+It is a preview: clothes are placed and bent to the body, not simulated — they do not fold or drape. `tool/render/tryon_render_test.dart` renders try-on pictures from real photos for checking by eye.
 
 ## Outfit engine (`lib/logic/outfits.dart`)
 
@@ -135,23 +146,25 @@ Everything lives in the app's private folder (`closet.json` plus one file per im
 ## Known limitations
 
 - **Not yet run on a physical phone.** Everything was verified with unit, widget and flow tests and in the web build (including the real cutout engine through ONNX Runtime Web). The Android/iOS builds come from the CI workflow; check speed, memory and the camera on a real device before release.
+- **Try-on** has only been seen working in the browser (with a recorded camera feed). The phone camera stream (YUV/BGRA frames, sensor rotation, front-camera mirroring) is written and unit-tested but not yet run on a device. Shoes and accessories are not placed on the body. Shop links: the page is read on the phone; some stores refuse apps (the app then suggests a screenshot), and links cannot be opened in the web version.
 - **No push notifications.** Price drops, weather and "rediscover" notes appear in the in-app Notifications (with a dot on the Profile tab). Real push needs background fetch (e.g. `workmanager`) plus `flutter_local_notifications`.
 - **Cutouts:** an open jacket over a top comes out as one piece; a white hem on a white backdrop can lose small bits; two people touching in the same dark colour merge; busy group photos (several small people) often give nothing — the import screen says so per photo and suggests one person with the whole outfit in frame. Sleeve length is read from the shape (long sleeve vs. tee), but shirts, polos and sweaters are not told apart; bottoms are (trousers, shorts, skirt).
 - **Memory:** the models are loaded for an import and let go 90 s after the last photo; images kept in memory stay under 48 MB.
-- **App size:** the two models add about 130 MB. To ship a smaller store download, host them and download on first use (the engine loads models through `createSessionFromAsset`; switch to `createSession(path)` after downloading).
+- **App size:** the three models add about 145 MB. To ship a smaller store download, host them and download on first use (the engine loads models through `createSessionFromAsset`; switch to `createSession(path)` after downloading).
 - **Sample shop data.** `assets/catalog.json` uses fictional stores and example.com links. Model licences are listed in Settings → Open-source licences; confirm them for commercial use.
 
 ## Project map
 
 ```
 lib/engine/        cutout engine (models, pipeline, image ops, colours)
+lib/tryon/         try-on: pose, fit, finishing pass, live camera frames
 lib/logic/         outfits, shop/affiliate, weather
 lib/store/         app state and on-device storage
 lib/screens/       onboarding, closet, import/ (queue, photos, camera), item/ (edit, cutout editor),
                    outfits/ (today, why, planner, saved, builder), shop/ (discover, look, product,
                    handoff, wishlist), profile/ (notifications, settings)
 lib/ui/            theme and shared widgets
-assets/models/     cloth.onnx (garment parser), person.onnx (person matte)
+assets/models/     cloth.onnx (garment parser), person.onnx (person matte), pose.onnx (body joints)
 assets/catalog.json  sample product feed
 test/              unit, widget and engine parity tests
 tool/serve.py      local server for the web preview

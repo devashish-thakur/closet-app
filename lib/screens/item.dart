@@ -110,6 +110,11 @@ class ItemDetail extends StatelessWidget {
                 top: top + 16,
                 child: Row(
                   children: [
+                    // clothes with a cutout can be tried on (not shoes or accessories)
+                    if (item.image != null && item.category != Category.shoes && item.category != Category.accessory) ...[
+                      IconBtn(Icons.accessibility_new_rounded, label: 'Try it on', glass: true, onTap: () => context.go('/tryon?ids=${item.id}')),
+                      const SizedBox(width: 8),
+                    ],
                     IconBtn(I.edit, label: 'Edit item', glass: true, onTap: () => context.go('/item/${item.id}/edit')),
                     const SizedBox(width: 8),
                     PopupMenuButton<String>(

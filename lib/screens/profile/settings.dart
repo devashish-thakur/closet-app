@@ -274,7 +274,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     : 'Working it out…',
               ),
             ),
-            const ListRow(title: 'Cutout models', subtitle: 'Built into the app (about 130 MB) — work offline, nothing uploaded'),
+            const ListRow(title: 'Cutout and try-on models', subtitle: 'Built into the app (about 145 MB) — work offline, nothing uploaded'),
           ]),
         ),
         Btn(
