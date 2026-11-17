@@ -23,6 +23,7 @@ import '../tryon/pose.dart';
 import '../tryon/scene.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
+import 'outfits.dart' show logOutfit;
 
 part 'tryon/capture.dart';
 
@@ -372,6 +373,15 @@ class _TryOnScreenState extends State<TryOnScreen> {
     final body = s.tryOnBody;
     final all = _pieces(s);
     final names = all.map((p) => p.name).join(' · ');
+    // the closet pieces being worn here (a look's pieces count once they are in the closet)
+    final look = widget.lookId == null ? null : s.look(widget.lookId!);
+    final wearIds = <String>{
+      for (final p in look?.pieces ?? const <LookPiece>[])
+        if (p.itemId != null && s.item(p.itemId!) != null && !off.contains(p.image)) p.itemId!,
+      for (final id in [...widget.ids, ...added])
+        if (s.item(id) case final it? when !off.contains(it.image)) id,
+    }.toList();
+    final wornToday = wearIds.isNotEmpty && wearIds.every((id) => s.wearOn(todayISO())?.itemIds.contains(id) ?? false);
     final header = Row(
       children: [
         const BackBtn(),
@@ -385,6 +395,13 @@ class _TryOnScreenState extends State<TryOnScreen> {
             ],
           ),
         ),
+        if (wearIds.isNotEmpty && body != null)
+          IconBtn(
+            wornToday ? I.check : Icons.event_available_rounded,
+            label: wornToday ? 'Worn today' : 'Wear today',
+            fg: wornToday ? T.okInk : null,
+            onTap: wornToday ? null : () => logOutfit(context, s, s.resolve(wearIds)),
+          ),
       ],
     );
     if (body == null) {

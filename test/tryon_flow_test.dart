@@ -219,6 +219,12 @@ void main() {
     expect(find.text('See it on you'), findsNothing);
     expect(find.bySemanticsLabel('You wearing Navy polo, Blue jeans, White sneakers'), findsOneWidget);
     expect(find.text('Share picture'), findsOneWidget);
+    // wear it today, straight from here
+    await t.tap(find.bySemanticsLabel('Wear today'));
+    await t.pump();
+    expect(s.wearOn(todayISO())!.itemIds, containsAll(['top1', 'jeans1', 'shoes1']));
+    await t.pump(const Duration(seconds: 5));
+    expect(find.bySemanticsLabel('Worn today'), findsOneWidget);
     // under the picture: what could not be shown, and a chip per piece to take it off
     await t.drag(find.byType(ListView), const Offset(0, -500));
     await t.pump();
