@@ -19,6 +19,8 @@ Your closet, from photos you already have. Android and iOS app (Flutter) that:
 
 Dark theme: [docs/screens-dark.jpg](docs/screens-dark.jpg)
 
+Try-on and looks: [docs/tryon.jpg](docs/tryon.jpg) — a look from a picture, recreating it with your closet, the hands-free camera with the clothes drawn on you live, the result, and the plain background.
+
 ## Get the Android app without installing anything
 
 Push this folder to a GitHub repository. The workflow in `.github/workflows/build.yml` runs the tests and builds the APKs. Open the run under **Actions**, download **fitted-android-apk**, and install the APK for your phone (almost all current phones: `app-arm64-v8a-release.apk`).

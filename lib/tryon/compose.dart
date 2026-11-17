@@ -12,7 +12,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import '../engine/imageops.dart' show components, dilate, erode, gaussBlur, isSkin, rgbToLab;
+import '../engine/imageops.dart' show closeMask, components, dilate, erode, gaussBlur, isSkin, rgbToLab;
 import 'fit.dart';
 
 /// Layer kinds, in the order they are worn.
@@ -393,7 +393,14 @@ Uint8List composeTryOn(ComposeJob job) {
       }
     }
   }
-  // the arm's edge is feathered (skin found by colour is ragged at the edge)
+  // skin found by colour is patchy (dim light, hair, shadows): close the small holes, so the arm
+  // is whole and not half see-through; then feather its edge
+  final r = math.max(2, (0.008 * h).round());
+  final solid = closeMask(Uint8List.fromList([for (final v in front) v > 0 ? 1 : 0]), w, h, r);
+  for (var i = 0; i < n; i++) {
+    // (only where a garment is on top, and only the person: the closing does not reach the room)
+    if (solid[i] != 0 && front[i] == 0 && owner[i] != 0 && (clothes == null || clothes[i * 4 + 2] > 100)) front[i] = 1;
+  }
   final soft = gaussBlur(front, w, h, math.max(0.8, 0.0012 * h));
   for (var i = 0; i < n; i++) {
     final a = front[i] > 0 ? math.max(soft[i], 0.75) : (owner[i] != 0 ? soft[i] * 0.8 : 0.0);
