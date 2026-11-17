@@ -77,6 +77,30 @@ void main() {
     }
   });
 
+  test('a short new sleeve over a long old one: the arm below it is bare (skin colour), not the old sleeve', () {
+    final photo = canvas(120, 120, 120), clothes = canvas(0, 0, 0);
+    // the person (matte), an old red long-sleeved top, bare hands and a face showing skin
+    rect(clothes, 60, 20, 240, 560, [0, 0, 255, 255]);
+    rect(photo, 120, 40, 180, 140, skin); // face
+    rect(photo, 90, 140, 210, 300, red);
+    rect(clothes, 90, 140, 210, 300, [255, 0, 255, 255]);
+    for (final (ex, ey, wx, wy) in [(200, 220, 205, 285), (100, 220, 95, 285)]) {
+      // old sleeves down the arms to the wrist, hands below
+      for (var t = 0.0; t <= 1.0; t += 0.01) {
+        final x = (ex + (wx - ex) * t).round(), y = (ey + (wy - ey) * t).round();
+        rect(photo, x - 8, y - 4, x + 8, y + 4, red);
+        rect(clothes, x - 8, y - 4, x + 8, y + 4, [255, 0, 255, 255]);
+      }
+      rect(photo, wx - 7, wy + 2, wx + 7, wy + 30, skin);
+    }
+    final top = canvas(0, 0, 0, 0);
+    rect(top, 110, 140, 190, 300, navy);
+    final out = composeTryOn(ComposeJob(w, h, photo, clothes, joints, [ComposeLayer(top, kindTop, sleeve: [40, 40])]));
+    final forearm = at(out, 203, 255);
+    expect(forearm[0], greaterThan(150)); // skin-like, not red: red would have little green
+    expect(forearm[1], greaterThan(90));
+  });
+
   test('the space between trouser legs stays open', () {
     final photo = canvas(120, 120, 120);
     final clothes = canvas(0, 0, 0);
