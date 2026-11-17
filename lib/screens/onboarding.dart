@@ -76,7 +76,7 @@ class Welcome extends StatelessWidget {
                           Text('Your whole closet, from photos you already have', style: T.h1),
                           const SizedBox(height: 14),
                           Text(
-                            'Pick a few outfit photos. Every piece is cut out on your phone — private, and free.',
+                            'Pick a few outfit photos. Every piece is cut out on your phone, and you can see any outfit on you before you wear or buy it — private, and free.',
                             style: TextStyle(fontSize: 15, color: T.muted, height: 1.5),
                           ),
                           const Spacer(),
