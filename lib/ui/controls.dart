@@ -498,9 +498,16 @@ class ActionBar extends StatelessWidget {
       border: Border(top: BorderSide(color: T.divider)),
     ),
     padding: EdgeInsets.fromLTRB(20, 12, 20, 18 + MediaQuery.of(context).padding.bottom),
-    child: column
-        ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: _gap(children, 8, true))
-        : Row(children: _gap(children, 10, false)),
+    // on tablets the buttons line up with the content column above
+    child: Center(
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: column
+            ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: _gap(children, 8, true))
+            : Row(children: _gap(children, 10, false)),
+      ),
+    ),
   );
   List<Widget> _gap(List<Widget> c, double g, bool v) {
     final out = <Widget>[];

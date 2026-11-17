@@ -227,61 +227,68 @@ class _TabBar extends StatelessWidget {
         border: Border(top: BorderSide(color: T.divider)),
       ),
       padding: EdgeInsets.only(top: 10, bottom: 12 + MediaQuery.of(context).padding.bottom),
-      child: Row(
-        children: [
-          for (var i = 0; i < tabs.length; i++)
-            Expanded(
-              child: Semantics(
-                selected: i == tab,
-                button: true,
-                label: tabs[i].$2,
-                child: InkWell(
-                  onTap: () {
-                    if (shellTab.value != i) Haptics.tap();
-                    shellTab.value = i;
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Stack(
-                          clipBehavior: Clip.none,
+      child: Center(
+        heightFactor: 1,
+        // tablets: the tabs stay together in the middle
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Row(
+            children: [
+              for (var i = 0; i < tabs.length; i++)
+                Expanded(
+                  child: Semantics(
+                    selected: i == tab,
+                    button: true,
+                    label: tabs[i].$2,
+                    child: InkWell(
+                      onTap: () {
+                        if (shellTab.value != i) Haptics.tap();
+                        shellTab.value = i;
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(tabs[i].$1, size: 24, color: i == tab ? T.accent : T.muted),
-                            if (i == 3 && unread > 0)
-                              Positioned(
-                                right: -3,
-                                top: -2,
-                                child: Container(
-                                  width: 9,
-                                  height: 9,
-                                  decoration: BoxDecoration(
-                                    color: T.heart,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: T.card, width: 1.5),
+                            Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Icon(tabs[i].$1, size: 24, color: i == tab ? T.accent : T.muted),
+                                if (i == 3 && unread > 0)
+                                  Positioned(
+                                    right: -3,
+                                    top: -2,
+                                    child: Container(
+                                      width: 9,
+                                      height: 9,
+                                      decoration: BoxDecoration(
+                                        color: T.heart,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: T.card, width: 1.5),
+                                      ),
+                                    ),
                                   ),
-                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              tabs[i].$2,
+                              style: TextStyle(
+                                fontFamily: T.body,
+                                fontSize: 11,
+                                fontWeight: i == tab ? FontWeight.w600 : FontWeight.w500,
+                                color: i == tab ? T.accent : T.muted,
                               ),
+                            ),
                           ],
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          tabs[i].$2,
-                          style: TextStyle(
-                            fontFamily: T.body,
-                            fontSize: 11,
-                            fontWeight: i == tab ? FontWeight.w600 : FontWeight.w500,
-                            color: i == tab ? T.accent : T.muted,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

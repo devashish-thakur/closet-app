@@ -55,12 +55,15 @@ extension StoreX on BuildContext {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!m.mounted) return onGone?.call();
       final home = !(navigatorKey.currentState?.canPop() ?? false);
+      // a phone-width toast in the middle of a tablet
+      final w = MediaQuery.maybeSizeOf(m.context)?.width ?? 400;
+      final side = w > 632 ? (w - 600) / 2 : 16.0;
       m.hideCurrentSnackBar();
       final c = m.showSnackBar(
         SnackBar(
           content: Text(msg),
           duration: Duration(milliseconds: undo != null ? 5000 : 2600),
-          margin: EdgeInsets.fromLTRB(16, 0, 16, home ? 84 : 12),
+          margin: EdgeInsets.fromLTRB(side, 0, side, home ? 84 : 12),
           action: undo == null ? null : SnackBarAction(label: 'Undo', textColor: const Color(0xFFB9AEFF), onPressed: undo),
         ),
       );

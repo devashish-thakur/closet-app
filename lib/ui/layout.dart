@@ -43,7 +43,8 @@ class Screen extends StatelessWidget {
           ListView(
             physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
             controller: controller,
-            padding: padding.copyWith(bottom: padding.bottom + MediaQuery.paddingOf(context).bottom),
+            // on tablets the content stays a comfortable column in the middle (scrolling works anywhere)
+            padding: _centred(context, padding).copyWith(bottom: padding.bottom + MediaQuery.paddingOf(context).bottom),
             children: [
               for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: gap), children[i]],
             ],
@@ -52,6 +53,15 @@ class Screen extends StatelessWidget {
       ),
     ),
   );
+
+  /// Widest the content gets on a tablet.
+  static const maxContentWidth = 640.0;
+
+  static EdgeInsets _centred(BuildContext context, EdgeInsets p) {
+    final extra = (MediaQuery.sizeOf(context).width - maxContentWidth - p.horizontal) / 2;
+    return extra <= 0 ? p : p.copyWith(left: p.left + extra, right: p.right + extra);
+  }
+
   Widget _refresh(Widget list) => onRefresh == null ? list : RefreshIndicator(color: T.accent, onRefresh: onRefresh!, child: list);
 }
 
