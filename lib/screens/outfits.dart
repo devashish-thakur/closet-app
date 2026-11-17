@@ -460,6 +460,7 @@ class _WhyScreenState extends State<WhyScreen> {
   /// The outfit picture with its one-line reason, as a PNG to send to friends.
   Future<void> _share(ScoredOutfit o) async {
     try {
+      final anchor = shareAnchor(context, shareKey);
       final boundary = shareKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final img = await boundary.toImage(pixelRatio: 3);
       final png = (await img.toByteData(format: ImageByteFormat.png))!.buffer.asUint8List();
@@ -468,6 +469,7 @@ class _WhyScreenState extends State<WhyScreen> {
         ShareParams(
           files: [XFile.fromData(png, mimeType: 'image/png', name: 'fitted-outfit.png')],
           text: '${o.pieces.map((p) => p.name).join(' · ')} — picked with Fitted',
+          sharePositionOrigin: anchor,
         ),
       );
     } catch (_) {

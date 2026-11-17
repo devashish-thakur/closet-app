@@ -430,6 +430,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _backingUp = true);
     try {
       final s = context.storeRead;
+      final anchor = shareAnchor(context);
       final (zip, bytes) = await s.exportBackup();
       final path = zip ?? (bytes == null ? null : await s.storage.exportFile('fitted-closet-${todayISO()}.json', bytes));
       if (path == null) {
@@ -440,6 +441,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ShareParams(
           files: [XFile(path, mimeType: path.endsWith('.zip') ? 'application/zip' : 'application/json')],
           subject: 'Fitted closet backup',
+          sharePositionOrigin: anchor,
         ),
       );
     } catch (e) {

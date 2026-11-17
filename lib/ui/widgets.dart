@@ -74,6 +74,14 @@ extension StoreX on BuildContext {
   }
 }
 
+/// Where an iPad's share popover points from (iPads require one; phones ignore it).
+Rect shareAnchor(BuildContext context, [GlobalKey? from]) {
+  final box = from?.currentContext?.findRenderObject();
+  if (box is RenderBox && box.hasSize) return box.localToGlobal(Offset.zero) & box.size;
+  final size = MediaQuery.sizeOf(context);
+  return Rect.fromCenter(center: Offset(size.width / 2, size.height / 3), width: 1, height: 1);
+}
+
 // ------------------------------------------------------------------ icons
 class I {
   static const back = Icons.arrow_back_ios_new_rounded;
