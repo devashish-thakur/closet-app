@@ -49,7 +49,7 @@ void main() {
         'worn',
         true,
         [
-          CutoutGarment('upper', _png(35, 48, 79), _png(35, 48, 79), 40, 48, [c('Navy', '#23304f')], ['released 2.0% skin/hair leak']),
+          CutoutGarment('upper', _png(35, 48, 79), _png(35, 48, 79), 40, 48, [c('Navy', '#23304f')], ['released 2.0% skin/hair leak', 'reconstructed 11.0% hidden behind a hand/arm']),
           CutoutGarment('lower', _png(76, 106, 146), _png(76, 106, 146), 40, 48, [c('Denim', '#4c6a92')], ['partly outside the photo']),
         ],
         [],
@@ -63,6 +63,9 @@ void main() {
     navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => ImportPhotos(initial: [Uint8List(8)])));
     await settle(t);
     expect(find.text('Found 2 pieces'), findsOneWidget);
+    // a piece a hand covered a lot of: a tip for a better photo
+    expect(find.textContaining('A hand or arm covered part of it'), findsOneWidget);
+    expect(find.textContaining('Part of it is outside the photo'), findsOneWidget);
     if (const bool.fromEnvironment('STOP')) return;
     // the cut-off bottoms start unticked, so only one is added
     expect(find.text('Add 1 item to closet'), findsOneWidget);

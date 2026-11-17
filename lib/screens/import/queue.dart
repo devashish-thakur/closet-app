@@ -269,6 +269,23 @@ class CutoutQueue extends ChangeNotifier {
   }
 }
 
+/// How much of a piece was hidden (behind a hand or arm) and filled in, as a share of it.
+double hiddenShare(List<String> notes) {
+  for (final n in notes) {
+    final m = RegExp(r'reconstructed ([\d.]+)%').firstMatch(n);
+    if (m != null) return (double.tryParse(m.group(1)!) ?? 0) / 100;
+  }
+  return 0;
+}
+
+/// What would make a better photo of this piece, when its cutout had to guess a lot; null when
+/// the photo was fine.
+String? cutoutTip(List<String> notes) {
+  if (notes.any((n) => n.startsWith('partly outside the photo'))) return 'Part of it is outside the photo — a photo with the whole piece in it will look better.';
+  if (hiddenShare(notes) >= 0.08) return 'A hand or arm covered part of it — a photo with your arms at your sides, or laid flat, will look better.';
+  return null;
+}
+
 /// The one cutout note worth showing a person, in plain words (the engine's own notes are for debugging).
 String? cutoutNote(List<String> notes) {
   for (final n in notes) {

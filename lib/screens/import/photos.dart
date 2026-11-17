@@ -98,6 +98,7 @@ class FoundCard extends StatelessWidget {
                       if (twin != null) Pill('Looks like your ${twin.name.toLowerCase()}', tone: Tone.accent, icon: I.layers),
                     ],
                   ),
+                  if (cutoutTip(f.g.notes) case final tip?) ...[const SizedBox(height: 6), Text(tip, style: T.tinyMuted)],
                 ],
               ),
             ),
