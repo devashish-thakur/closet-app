@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/colors.dart';
+import '../logic/shop.dart' show money;
 import '../models.dart';
 import '../nav.dart';
 import 'import.dart' show ImportBanner, importQueue;
@@ -132,7 +133,7 @@ class ClosetTab extends StatefulWidget {
   State<ClosetTab> createState() => _ClosetTabState();
 }
 
-const _sorts = ['Newest', 'Most worn', 'Least worn', 'Colour'];
+const _sorts = ['Newest', 'Most worn', 'Least worn', 'Cost per wear', 'Colour'];
 
 class _ClosetTabState extends State<ClosetTab> {
   Category? cat;
@@ -176,6 +177,9 @@ class _ClosetTabState extends State<ClosetTab> {
     final shown = cat == null ? [...items] : items.where((i) => i.category == cat).toList();
     if (sort == 'Most worn') shown.sort((a, b) => (counts[b.id] ?? 0) - (counts[a.id] ?? 0));
     if (sort == 'Least worn') shown.sort((a, b) => (counts[a.id] ?? 0) - (counts[b.id] ?? 0));
+    // what each wear has cost so far (highest first: the pieces most worth wearing more); unpriced last
+    double cpw(Item i) => i.price == null ? -1 : i.price! / ((counts[i.id] ?? 0) < 1 ? 1 : counts[i.id]!);
+    if (sort == 'Cost per wear') shown.sort((a, b) => cpw(b).compareTo(cpw(a)));
     if (sort == 'Colour') {
       int rank(Item i) => i.colours.isEmpty ? 99 : palette.indexWhere((p) => p.name == i.colours.first.name);
       shown.sort((a, b) => rank(a) - rank(b));
@@ -378,7 +382,9 @@ class _ClosetTabState extends State<ClosetTab> {
                     item: it,
                     selected: selecting ? sel!.contains(it.id) : null,
                     onSelect: () => _toggle(it.id),
-                    meta: wornText(counts[it.id] ?? 0, last[it.id]),
+                    meta: sort == 'Cost per wear' && it.price != null
+                        ? '${money(it.price! / ((counts[it.id] ?? 0) < 1 ? 1 : counts[it.id]!))} per wear'
+                        : wornText(counts[it.id] ?? 0, last[it.id]),
                     tag: it.arriving
                         ? ('Arriving', Tone.accent)
                         : (it.inWash ? ('In the wash', Tone.grey) : ((last[it.id] ?? 0) >= 60 ? ('Rediscover', Tone.warn) : null)),

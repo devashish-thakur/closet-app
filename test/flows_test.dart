@@ -573,4 +573,19 @@ void main() {
     handle.dispose();
     await t.runAsync(s.flush);
   });
+
+  testWidgets('closet: sort by cost per wear shows the priciest-per-wear piece first', (t) async {
+    final s = await _app(t);
+    shellTab.value = 0;
+    await settle(t);
+    await t.tap(find.byTooltip('Sort'));
+    await settle(t);
+    await t.tap(find.text('Cost per wear').last);
+    await settle(t);
+    final counts = s.wearCounts;
+    double cpw(Item i) => i.price == null ? -1 : i.price! / ((counts[i.id] ?? 0) < 1 ? 1 : counts[i.id]!);
+    final top = ([...s.items]..sort((a, b) => cpw(b).compareTo(cpw(a)))).first;
+    expect(find.bySemanticsLabel(RegExp('^${RegExp.escape(top.name)}, .* per wear')), findsOneWidget);
+    await t.runAsync(s.flush);
+  });
 }
