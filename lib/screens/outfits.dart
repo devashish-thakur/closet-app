@@ -370,6 +370,7 @@ class _TodayViewState extends State<TodayView> {
               ],
             ),
           ),
+          ?_YesterdayCheck.forStore(s),
           FCard(
             onTap: () => context.go('/why?ids=${_idsOf(o)}'),
             child: Column(
@@ -494,4 +495,69 @@ class _MissingPieces extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "How was yesterday's outfit?" — one tap teaches the picks (and "Not again" hides that outfit).
+class _YesterdayCheck extends StatelessWidget {
+  final AppStore s;
+  final String day;
+  final List<Piece> pieces;
+  const _YesterdayCheck(this.s, this.day, this.pieces);
+
+  /// Shown the day after an outfit (a top or dress) was logged, until it is answered or dismissed.
+  static Widget? forStore(AppStore s) {
+    final day = addDays(todayISO(), -1);
+    final log = s.wearOn(day);
+    if (log == null || s.setting<List<String>>('askedDays', []).contains(day)) return null;
+    final pieces = s.resolve(log.itemIds);
+    if (!pieces.any((p) => p.category == Category.top || p.category == Category.dress)) return null;
+    return _YesterdayCheck(s, day, pieces);
+  }
+
+  void _answer(BuildContext context, int vote) {
+    final asked = s.setting<List<String>>('askedDays', []);
+    s.setSetting('askedDays', [...asked.where((d) => daysBetween(d, todayISO()) < 30), day]);
+    if (vote == 0) return;
+    final rel = scoreOutfit(pieces, s.outfitContext).relation;
+    final votes = s.setting<Map<String, int>>('votes', {});
+    s.setSetting('votes', {...votes, rel.name: (votes[rel.name] ?? 0) + vote});
+    if (vote < 0) s.hideOutfit(pieces.map((p) => p.key), true);
+    context.toast(vote > 0 ? 'Noted — more outfits like that' : 'Noted — you won’t see that one again');
+  }
+
+  @override
+  Widget build(BuildContext context) => FCard(
+    radius: 20,
+    padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
+    child: Row(
+      children: [
+        Tile(
+          width: 52,
+          height: 52,
+          radius: 14,
+          color: tileBg(pieces.first.item),
+          child: PieceArt(piece: pieces.first, size: 40),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('How was yesterday’s outfit?', style: T.b14),
+              Text(pieces.map((p) => p.name).join(' · '), style: T.tinyMuted, maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 4,
+                children: [
+                  Btn('Loved it', kind: BtnKind.link, small: true, onTap: () => _answer(context, 1)),
+                  Btn('Not again', kind: BtnKind.link, small: true, color: T.muted, onTap: () => _answer(context, -1)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        IconBtn(I.close, label: 'Not now', size: 36, glass: true, onTap: () => _answer(context, 0)),
+      ],
+    ),
+  );
 }

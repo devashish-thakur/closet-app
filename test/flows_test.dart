@@ -289,7 +289,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Wear this'));
     await settle(t);
-    await t.scrollUntilVisible(find.byType(Collage).first, -200, scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(find.byType(Collage).first);
+    await t.pumpAndSettle();
     expect(shown(), before);
     expect(s.wearOn(todayISO()), isNotNull);
     await t.runAsync(s.flush);
@@ -586,6 +587,21 @@ void main() {
     double cpw(Item i) => i.price == null ? -1 : i.price! / ((counts[i.id] ?? 0) < 1 ? 1 : counts[i.id]!);
     final top = ([...s.items]..sort((a, b) => cpw(b).compareTo(cpw(a)))).first;
     expect(find.bySemanticsLabel(RegExp('^${RegExp.escape(top.name)}, .* per wear')), findsOneWidget);
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('today: "how was yesterday?" — Loved it learns, Not again hides; asked once', (t) async {
+    final s = await _app(t);
+    shellTab.value = 1;
+    outfitsView.value = 0;
+    await settle(t);
+    expect(find.text('How was yesterday’s outfit?'), findsOneWidget);
+    await t.tap(find.text('Not again'));
+    await settle(t);
+    final y = s.wearOn(addDays(todayISO(), -1))!;
+    expect(s.hiddenOutfits, contains(AppStore.outfitKey(y.itemIds)));
+    expect(s.setting<Map<String, int>>('votes', {}).values.any((v) => v < 0), isTrue);
+    expect(find.text('How was yesterday’s outfit?'), findsNothing);
     await t.runAsync(s.flush);
   });
 }

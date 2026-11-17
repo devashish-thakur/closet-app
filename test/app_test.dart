@@ -31,7 +31,7 @@ void main() {
     expect(store.items.length, 13);
     shellTab.value = 1;
     await settle(t);
-    expect(find.text('Why this works'), findsOneWidget);
+    expect(find.text('Wear this'), findsOneWidget);
     shellTab.value = 2;
     await settle(t);
     expect(find.text('Shop looks'), findsOneWidget);
