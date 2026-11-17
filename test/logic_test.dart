@@ -543,4 +543,16 @@ void main() {
     final looks = buildLooks(s.available, s.shopProducts, s.outfitContext, s.occasions);
     expect(looks.expand((l) => l.missing).map((p) => p.key), isNot(contains('p:p044')));
   });
+
+  test('most versatile piece', () {
+    final navy = itemPiece(item('n', Category.bottom, 'Navy'));
+    final tops = [
+      for (final c in ['White', 'Grey', 'Beige']) itemPiece(item(c, Category.top, c)),
+    ];
+    final red = itemPiece(item('r', Category.bottom, 'Red'));
+    final v = mostVersatile([navy, red, ...tops])!;
+    expect(v.$1.key, 'n');
+    expect(v.$2, greaterThanOrEqualTo(3));
+    expect(mostVersatile([navy]), isNull);
+  });
 }

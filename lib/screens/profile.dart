@@ -267,6 +267,33 @@ class ProfileTab extends StatelessWidget {
               ),
             ],
           ),
+        if (_versatile(s) case (final v, final n))
+          FCard(
+            onTap: () => context.go('/builder?with=${v.key}'),
+            child: Row(
+              children: [
+                Tile(
+                  width: 56,
+                  height: 64,
+                  radius: 14,
+                  color: tileBg(v.item),
+                  child: PieceArt(piece: v, size: 44),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Most versatile', style: T.tinyMuted.copyWith(fontWeight: FontWeight.w500)),
+                      Text(v.name, style: T.b15, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text('Goes with $n of your other pieces', style: T.tinyMuted),
+                    ],
+                  ),
+                ),
+                Icon(I.chevron, color: T.hint),
+              ],
+            ),
+          ),
         ListGroup([
           ListRow(icon: I.heart, title: 'Wishlist & price alerts', chevron: true, onTap: () => context.go('/wishlist')),
           ListRow(icon: I.layers, title: 'Saved outfits', chevron: true, onTap: () => openTab(context, 1, view: 2)),
@@ -275,6 +302,17 @@ class ProfileTab extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The most versatile piece, worked out once per closet change (it compares every pair).
+int _versatileFor = -1;
+(Piece, int)? _versatileCache;
+(Piece, int)? _versatile(AppStore s) {
+  if (_versatileFor != s.version) {
+    _versatileCache = mostVersatile(s.pieces);
+    _versatileFor = s.version;
+  }
+  return _versatileCache;
 }
 
 class NotificationsScreen extends StatelessWidget {

@@ -521,6 +521,21 @@ List<Category> _partners(Category c) => switch (c) {
 /// How many outfits from the closet a product would complete (pairs at a good colour score).
 int fitsCount(Product p, List<Piece> closet) => fitsWith(p, closet).length;
 
+/// The owned piece that pairs well with the most other pieces (and how many), if any pair at all.
+(Piece, int)? mostVersatile(List<Piece> closet) {
+  final owned = closet.where((p) => p.owned && p.category != Category.accessory).toList();
+  (Piece, int)? best;
+  for (final p in owned) {
+    final cats = _partners(p.category);
+    var n = 0;
+    for (final q in owned) {
+      if (!identical(p, q) && cats.contains(q.category) && relateScore(p.colour, q.colour) >= 0.75) n++;
+    }
+    if (n > 0 && (best == null || n > best.$2)) best = (p, n);
+  }
+  return best;
+}
+
 /// The closet pieces a product pairs well with, best matches first.
 List<Piece> fitsWith(Product p, List<Piece> closet) {
   final pc = productPiece(p);
