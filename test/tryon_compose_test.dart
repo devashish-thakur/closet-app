@@ -101,6 +101,66 @@ void main() {
     expect(forearm[1], greaterThan(90));
   });
 
+  test('an old top a little longer than the new one is covered by the new hem; a much longer one is left', () {
+    for (final (oldHem, covered) in [(310, true), (380, false)]) {
+      final photo = canvas(120, 120, 120), clothes = canvas(0, 0, 0), top = canvas(0, 0, 0, 0);
+      rect(photo, 100, 150, 200, oldHem, red);
+      rect(clothes, 100, 150, 200, oldHem, [255, 0, 255, 255]);
+      rect(top, 100, 150, 200, 290, navy);
+      final out = composeTryOn(ComposeJob(w, h, photo, clothes, joints, [ComposeLayer(top, kindTop, sleeve: [60, 60])]));
+      final below = at(out, 150, 300);
+      expect(below[0] < 100, covered, reason: 'old hem at $oldHem: $below');
+    }
+  });
+
+  group('bare arms', () {
+    const white = [240, 240, 240, 255], dark = [25, 25, 40, 255];
+    // an old long-sleeved top (plain dark or striped), face and hands showing skin; the new top
+    // [x0..x1] wide
+    Uint8List build({bool striped = false, bool hair = false, int x0 = 110, int x1 = 190}) {
+      final photo = canvas(120, 120, 120), clothes = canvas(0, 0, 0);
+      rect(clothes, 60, 20, 240, 560, [0, 0, 255, 255]);
+      if (hair) rect(photo, 100, 20, 200, 140, [110, 75, 50, 255]); // brown hair around the face
+      rect(photo, 130, 50, 170, 130, skin); // face
+      rect(photo, 90, 140, 210, 300, striped ? white : dark);
+      rect(clothes, 90, 140, 210, 300, [255, 0, 255, 255]);
+      for (final (ex, ey, wx, wy) in [(200, 220, 205, 285), (100, 220, 95, 285)]) {
+        for (var t = 0.0; t <= 1.0; t += 0.01) {
+          final x = (ex + (wx - ex) * t).round(), y = (ey + (wy - ey) * t).round();
+          for (var yy = y - 4; yy < y + 4; yy++) {
+            rect(photo, x - 8, yy, x + 8, yy + 1, striped ? ((yy ~/ 4).isEven ? white : dark) : dark);
+          }
+          rect(clothes, x - 8, y - 4, x + 8, y + 4, [255, 0, 255, 255]);
+        }
+        rect(photo, wx - 7, wy + 2, wx + 7, wy + 30, skin);
+      }
+      final top = canvas(0, 0, 0, 0);
+      rect(top, x0, 140, x1, 300, navy);
+      return composeTryOn(ComposeJob(w, h, photo, clothes, joints, [ComposeLayer(top, kindTop, sleeve: [40, 40])]));
+    }
+
+    test('a striped old sleeve does not print its stripes on the skin', () {
+      final out = build(striped: true);
+      final reds = [for (var y = 244; y < 268; y++) at(out, 203, y)[0]];
+      expect(reds.reduce(math.max) - reds.reduce(math.min), lessThan(25));
+      expect(reds.every((r) => r < 255), isTrue);
+    });
+
+    test('the skin colour comes from the hands and face, not the hair around it', () {
+      final out = build(hair: true);
+      final c = at(out, 203, 255);
+      // the hands' and face's skin (205,150,120), not the hair (110,75,50)
+      expect(c[0], greaterThan(150));
+    });
+
+    test('with a new top as wide as the old one, the forearm is still bare (not the new fabric)', () {
+      for (final (x0, x1) in [(100, 200), (104, 196)]) {
+        final c = at(build(x0: x0, x1: x1), 205, 255);
+        expect(c[0], greaterThan(130), reason: 'top $x0..$x1: $c');
+      }
+    });
+  });
+
   test('the space between trouser legs stays open', () {
     final photo = canvas(120, 120, 120);
     final clothes = canvas(0, 0, 0);

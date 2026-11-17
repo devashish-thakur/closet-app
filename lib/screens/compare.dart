@@ -42,24 +42,27 @@ class _CompareScreenState extends State<CompareScreen> {
   Future<void> _build(AppStore s, TryOnBody body, String tag) async {
     _builtFor = tag;
     final plain = s.setting<bool>('tryOnPlain', false);
+    TryOnScene? a;
     try {
       // one after the other: the second reuses the garments the first prepared
-      final a = await buildTryOn(body, _pieces(s, widget.a), s.blob, plain: plain, cache: _prepared);
+      a = await buildTryOn(body, _pieces(s, widget.a), s.blob, plain: plain, cache: _prepared);
       if (!mounted || _builtFor != tag) return a.dispose();
       final b = await buildTryOn(body, _pieces(s, widget.b), s.blob, plain: plain, cache: _prepared);
       if (!mounted || _builtFor != tag) {
         a.dispose();
         return b.dispose();
       }
-      final oldA = sa, oldB = sb;
+      final oldA = sa, oldB = sb, newA = a;
+      a = null; // on screen now: not ours to let go of
       setState(() {
-        sa = a;
+        sa = newA;
         sb = b;
         failed = false;
       });
       oldA?.dispose();
       oldB?.dispose();
     } catch (e) {
+      a?.dispose(); // (the first picture, if only the second failed)
       debugPrint('Compare failed: $e');
       if (mounted && _builtFor == tag) setState(() => failed = true);
     }

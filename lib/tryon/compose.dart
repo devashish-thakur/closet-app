@@ -267,6 +267,8 @@ Uint8List composeTryOn(ComposeJob job) {
     if (job.plain && clothes != null) plainBackground(out, w, h, clothes, j, allAlpha);
     return out;
   }
+  // where a bare arm will be drawn (2b): nothing else covers it
+  final armZone = clothes == null ? null : bareArmZone(job, owner, j, f);
   // 2. the clothes in the photo still showing next to a new garment: continue that garment over them
   if (clothes != null) {
     final shY = math.min(j[jLS].y, j[jRS].y) - 0.12 * f.torso;
@@ -277,7 +279,7 @@ Uint8List composeTryOn(ComposeJob job) {
     // below the crotch, the space between trouser legs stays open
     final crotchY = (j[jLH].y + j[jRH].y) / 2 + 0.15 * ((j[jLK].y + j[jRK].y) / 2 - (j[jLH].y + j[jRH].y) / 2);
     final src = Uint8List.fromList(out);
-    bool old(int i) => owner[i] == 0 && (clothes[i * 4] > 127 || clothes[i * 4 + 1] > 127);
+    bool old(int i) => owner[i] == 0 && (clothes[i * 4] > 127 || clothes[i * 4 + 1] > 127) && (armZone == null || armZone.arm[i] == 0);
     void copy(int to, int from) {
       out[to * 4] = src[from * 4];
       out[to * 4 + 1] = src[from * 4 + 1];
@@ -341,8 +343,10 @@ Uint8List composeTryOn(ComposeJob job) {
       topAlpha[i] = topBefore[i];
     }
   }
+  // 2a. the person's own top hanging a little below a new top's hem: the hem comes down over it
+  if (clothes != null) _hemDown(out, job, owner, allAlpha, topAlpha, j, f, armZone);
   // 2b. the person's own sleeves where the new top leaves the arm bare: a bare arm instead
-  if (clothes != null) bareArms(out, job, owner, j, f);
+  if (armZone != null) paintBareArms(out, job, owner, allAlpha, armZone, f);
   // 3. hands, and arms below a sleeve, in front of the clothes (each garment's own sleeve)
   final front = Float32List(n);
   for (final (side, sh, el, wr) in const [(0, jLS, jLE, jLW), (1, jRS, jRE, jRW)]) {
@@ -424,44 +428,117 @@ Uint8List composeTryOn(ComposeJob job) {
   return out;
 }
 
-/// The person's skin colour, from the skin they show (hands, face, bare arms); null if too little
-/// shows to be sure.
+/// Below a new top, the person's own top showing for a short way (it hangs lower on one side, or
+/// is a little longer): the new top's hem is continued down over it (mirrored up from the hem),
+/// in the body's middle only (not beside it, where the arms are). Longer old tops are left.
+void _hemDown(Uint8List out, ComposeJob job, Uint8List owner, Float32List allAlpha, Float32List topAlpha, List<V2> j, BodyFrame f, BareArmZone? arms) {
+  final w = job.w, h = job.h, clothes = job.clothes!;
+  final maxLen = (0.15 * f.torso).round();
+  final cx = (j[jLH].x + j[jRH].x) / 2, half = 0.9 * f.shW;
+  final src = Uint8List.fromList(out);
+  final grown = Uint8List(w * h);
+  final ownerBefore = Uint8List.fromList(owner), allBefore = Float32List.fromList(allAlpha), topBefore = Float32List.fromList(topAlpha);
+  for (var x = math.max(0, (cx - half).floor()); x < math.min(w, (cx + half).ceil()); x++) {
+    // the lowest pixel of a new top in this column
+    var hem = -1, layer = 0;
+    for (var y = h - 1; y >= 0; y--) {
+      final o = owner[y * w + x];
+      if (o != 0 && job.layers[o - 1].kind != kindBottom) {
+        hem = y;
+        layer = o;
+        break;
+      }
+    }
+    if (hem < 0 || hem < (j[jLS].y + j[jRS].y) / 2) continue;
+    var end = hem + 1;
+    while (end < h && end - hem <= maxLen + 1) {
+      final i = end * w + x;
+      if (owner[i] != 0 || clothes[i * 4] <= 127 || (arms != null && arms.arm[i] != 0)) break;
+      end++;
+    }
+    final len = end - hem - 1;
+    if (len <= 0 || len > maxLen) continue; // nothing there, or a long old top: leave it
+    for (var y = hem + 1; y < end; y++) {
+      var sy = 2 * hem + 1 - y;
+      if (sy < 0 || owner[sy * w + x] != layer) sy = hem;
+      final i = y * w + x, k = sy * w + x;
+      out[i * 4] = src[k * 4];
+      out[i * 4 + 1] = src[k * 4 + 1];
+      out[i * 4 + 2] = src[k * 4 + 2];
+      owner[i] = layer;
+      allAlpha[i] = 1;
+      topAlpha[i] = 1;
+      grown[i] = 1;
+    }
+  }
+  // a hem grown down in only a few columns is a stray tail: undo it
+  final minWidth = math.max(4, (0.08 * f.shW).round());
+  final parts = components(grown, w, h);
+  for (var i = 0; i < w * h; i++) {
+    final l = parts.labels[i];
+    if (l == 0 || parts.x1[l] - parts.x0[l] + 1 >= minWidth) continue;
+    out[i * 4] = src[i * 4];
+    out[i * 4 + 1] = src[i * 4 + 1];
+    out[i * 4 + 2] = src[i * 4 + 2];
+    owner[i] = ownerBefore[i];
+    allAlpha[i] = allBefore[i];
+    topAlpha[i] = topBefore[i];
+  }
+}
+
+/// The person's skin colour, from the skin they show: their hands, else the lower middle of the
+/// face (never the hair around it); the sample of middle brightness, so one colour is picked
+/// whole. Null if too little skin shows to be sure.
 List<double>? skinColour(int w, int h, Uint8List photo, Uint8List clothes, List<V2> j) {
-  final rs = <int>[], gs = <int>[], bs = <int>[];
   final f = BodyFrame(j);
-  final head = f.ms + f.dn * (-0.62 * f.torso);
-  final pts = [head, j[jLW], j[jRW], j[jLE], j[jRE]];
-  final r = (0.5 * f.shW).round();
-  for (final p in pts) {
-    for (var y = math.max(0, (p.y - r).round()); y < math.min(h, (p.y + r).round()); y += 2) {
-      for (var x = math.max(0, (p.x - r).round()); x < math.min(w, (p.x + r).round()); x += 2) {
+  List<List<int>> sample(V2 c, double r) {
+    final out = <List<int>>[];
+    for (var y = math.max(0, (c.y - r).round()); y < math.min(h, (c.y + r).round()); y++) {
+      for (var x = math.max(0, (c.x - r).round()); x < math.min(w, (c.x + r).round()); x++) {
+        if ((x - c.x) * (x - c.x) + (y - c.y) * (y - c.y) > r * r) continue;
         final i = y * w + x;
         if (clothes[i * 4 + 2] < 128 || clothes[i * 4] > 127 || clothes[i * 4 + 1] > 127) continue;
         final cr = photo[i * 4], cg = photo[i * 4 + 1], cb = photo[i * 4 + 2];
-        if (!isSkin(cr, cg, cb)) continue;
-        rs.add(cr);
-        gs.add(cg);
-        bs.add(cb);
+        if (isSkin(cr, cg, cb)) out.add([cr, cg, cb]);
       }
     }
+    return out;
   }
-  if (rs.length < 60) return null;
-  int med(List<int> v) => (v..sort())[v.length ~/ 2];
-  return [med(rs).toDouble(), med(gs).toDouble(), med(bs).toDouble()];
+
+  final hands = <List<int>>[];
+  for (final (el, wr) in const [(jLE, jLW), (jRE, jRW)]) {
+    final fore = (j[wr] - j[el]).len;
+    if (fore < 2) continue;
+    hands.addAll(sample(j[wr] + (j[wr] - j[el]) * 0.35, 0.3 * fore));
+  }
+  final face = sample(f.ms + f.dn * (-0.42 * f.torso), 0.16 * f.shW);
+  final use = hands.length >= 30 ? hands : (face.length >= 30 ? face : null);
+  if (use == null) return null;
+  use.sort((p, q) => (p[0] * 299 + p[1] * 587 + p[2] * 114).compareTo(q[0] * 299 + q[1] * 587 + q[2] * 114));
+  final m = use[use.length ~/ 2];
+  return [m[0].toDouble(), m[1].toDouble(), m[2].toDouble()];
 }
 
-/// Where a new top leaves the arm bare but the person's own top has a longer sleeve, draw a bare
-/// arm there: their skin colour, shaded by the light on that sleeve. Only within the arm's own
-/// width (what of the old sleeve is wider than the arm stays).
-void bareArms(Uint8List out, ComposeJob job, Uint8List owner, List<V2> j, BodyFrame f) {
+/// Where a bare arm will be drawn (see [paintBareArms]): worked out before the old clothes are
+/// covered, so nothing else paints over it.
+class BareArmZone {
+  final Float32List arm; // 1 where the arm goes
+  final Float32List round; // 1 down the middle of the arm, 0 at its edge (an arm is round)
+  final List<double> skin;
+  BareArmZone(this.arm, this.round, this.skin);
+}
+
+/// Where a new top leaves the arm bare but the person's own top has a longer sleeve: the arm
+/// there, within its own width (what of the old sleeve is wider than the arm stays). Null when
+/// there is none, or the person's skin colour cannot be told.
+BareArmZone? bareArmZone(ComposeJob job, Uint8List owner, List<V2> j, BodyFrame f) {
   final w = job.w, h = job.h, clothes = job.clothes!, photo = job.photo;
   final tops = job.layers.where((l) => l.kind != kindBottom).toList();
-  if (tops.isEmpty) return;
+  if (tops.isEmpty) return null;
   final skin = skinColour(w, h, photo, clothes, j);
-  if (skin == null) return;
-  final arm = Float32List(w * h); // where the bare arm goes
-  final round = Float32List(w * h); // 1 down the middle of the arm, 0 at its edge (an arm is round)
-  final armLum = [0.0, 0.0]; // the old sleeves' average light, per arm
+  if (skin == null) return null;
+  final arm = Float32List(w * h), round = Float32List(w * h);
+  var any = false;
   for (final (side, sh, el, wr) in const [(0, jLS, jLE, jLW), (1, jRS, jRE, jRW)]) {
     // the longest new sleeve on this arm: the arm is bare beyond it
     final reach = tops.map((l) => l.sleeve[side]).reduce(math.max);
@@ -470,7 +547,6 @@ void bareArms(Uint8List out, ComposeJob job, Uint8List owner, List<V2> j, BodyFr
     if (upper < 4 || fore < 4) continue;
     final ru = 0.17 * f.shW, rf = 0.14 * f.shW;
     final pts = <int>[];
-    var lum = 0.0;
     final x0 = math.min(s.x, math.min(e.x, wv.x)) - ru, x1 = math.max(s.x, math.max(e.x, wv.x)) + ru;
     final y0 = math.min(s.y, math.min(e.y, wv.y)) - ru, y1 = math.max(s.y, math.max(e.y, wv.y)) + ru;
     for (var y = math.max(0, y0.floor()); y < math.min(h, y1.ceil()); y++) {
@@ -485,26 +561,43 @@ void bareArms(Uint8List out, ComposeJob job, Uint8List owner, List<V2> j, BodyFr
         final q = (upperPart ? d1 / ru : d2 / rf).clamp(0.0, 1.0);
         round[i] = math.sqrt(1 - q * q);
         pts.add(i);
-        lum += _luma(photo, i);
       }
     }
     if (pts.length < 20) continue;
     for (final i in pts) {
       arm[i] = 1;
     }
-    armLum[side] = lum / pts.length;
+    any = true;
   }
-  final lumAll = (armLum[0] + armLum[1]) / ((armLum[0] > 0 ? 1 : 0) + (armLum[1] > 0 ? 1 : 0)).clamp(1, 2);
-  if (lumAll <= 0) return;
-  // its edge is soft (it meets the old sleeve's leftovers and the new garment)
-  final soft = gaussBlur(arm, w, h, math.max(0.8, 0.0012 * h));
-  for (var i = 0; i < w * h; i++) {
-    final a = arm[i] > 0 ? 1.0 : soft[i];
+  return any ? BareArmZone(arm, round, skin) : null;
+}
+
+/// Draw the bare arm: the person's skin colour, shaded by the light on the sleeve it replaces
+/// (its broad light only, so a sleeve's stripes or print do not show), round, with a soft edge.
+void paintBareArms(Uint8List out, ComposeJob job, Uint8List owner, Float32List allAlpha, BareArmZone z, BodyFrame f) {
+  final w = job.w, h = job.h, clothes = job.clothes!, photo = job.photo, n = w * h;
+  final lum = Float32List(n);
+  var sum = 0.0, cnt = 0;
+  for (var i = 0; i < n; i++) {
+    if (z.arm[i] == 0) continue;
+    lum[i] = _luma(photo, i);
+    sum += lum[i];
+    cnt++;
+  }
+  if (cnt == 0) return;
+  final mean = math.max(8.0, sum / cnt);
+  final sigma = math.max(1.5, 0.1 * f.shW);
+  final num = gaussBlur(lum, w, h, sigma), den = gaussBlur(z.arm, w, h, sigma);
+  final soft = gaussBlur(z.arm, w, h, math.max(0.8, 0.0012 * h));
+  for (var i = 0; i < n; i++) {
+    var a = z.arm[i] > 0 ? 1.0 : soft[i];
     if (a < 0.02 || owner[i] != 0 || clothes[i * 4] <= 127) continue;
-    // the sleeve's light and shade, gently, on the skin colour
-    final shade = math.pow((_luma(photo, i) / math.max(8, lumAll)).clamp(0.6, 1.35), 0.6) * (0.72 + 0.34 * round[i]);
+    a *= 1 - allAlpha[i]; // keep a new garment's soft edge
+    final light = den[i] > 0.05 ? num[i] / den[i] : mean;
+    final shade = math.pow((light / mean).clamp(0.6, 1.35), 0.6) * (0.72 + 0.34 * z.round[i]);
     for (var c = 0; c < 3; c++) {
-      out[i * 4 + c] = (out[i * 4 + c] * (1 - a) + skin[c] * shade * a).round().clamp(0, 255);
+      final v = (z.skin[c] * shade).clamp(0.0, 255.0);
+      out[i * 4 + c] = (out[i * 4 + c] * (1 - a) + v * a).round().clamp(0, 255);
     }
   }
 }
