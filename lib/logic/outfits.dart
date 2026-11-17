@@ -319,8 +319,12 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
   String wtext;
   if (outer != null) {
     wtext = '$t°: the ${_lower(outer.name)} ${isPluralName(outer.name) ? 'go' : 'goes'} over this';
+  } else if (have > need) {
+    wtext = '$t°: the ${_lower(base.name)} may feel warm today';
   } else if (need == 1) {
     wtext = '$t° today: one breathable layer is enough';
+  } else if (have >= need) {
+    wtext = '$t°: the ${_lower(base.name)} ${_is(base.name)} warm enough on ${isPluralName(base.name) ? 'their' : 'its'} own';
   } else {
     wtext = '$t°: you may want a layer over this';
   }

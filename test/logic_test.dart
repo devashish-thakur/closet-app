@@ -447,4 +447,12 @@ void main() {
       expect(isPluralName(n), isFalse, reason: n);
     }
   });
+
+  test('weather text follows how warm the outfit is', () {
+    final sweater = itemPiece(item('sw', Category.top, 'Camel', warmth: 2)), chinos = itemPiece(item('c', Category.bottom, 'Beige'));
+    String w(double temp) => scoreOutfit([sweater, chinos], ctx.copyWith(temp: temp)).reasons.firstWhere((r) => r.key == 'weather').text;
+    expect(w(16), contains('warm enough on its own'));
+    expect(w(28), contains('may feel warm'));
+    expect(w(10), contains('you may want a layer'));
+  });
 }
