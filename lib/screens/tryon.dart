@@ -157,6 +157,7 @@ class _TryOnScreenState extends State<TryOnScreen> {
   bool busy = false;
   final off = <String>{}; // pieces taken off (by image key)
   final added = <String>[]; // closet items put on as well (ids)
+  bool _prepareSoon = false; // the clothes pass is about to start
   final shareKey = GlobalKey();
 
   @override
@@ -371,8 +372,11 @@ class _TryOnScreenState extends State<TryOnScreen> {
     }
     // a photo kept before the clothes in it were worked out (or while that failed): do it now,
     // once the first picture is showing
-    if (body.clothes == null && !preparingBody(body.photo) && scene != null && !busy) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (body.clothes == null && !preparingBody(body.photo) && scene != null && !busy && !_prepareSoon) {
+      // (a moment after the picture shows: in a browser this work holds the page up while it runs)
+      _prepareSoon = true;
+      Future<void>.delayed(kIsWeb ? const Duration(milliseconds: 1500) : Duration.zero, () {
+        _prepareSoon = false;
         if (mounted) unawaited(prepareBody(s));
       });
     }
