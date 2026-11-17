@@ -195,3 +195,32 @@ Placement? hatPlacement(GarmentMask m, List<V2> body, List<V2> head) {
   final tilt = math.atan2(eyeL.y - eyeR.y, eyeL.x - eyeR.x);
   return Placement(r, Rect.fromLTWH(cx - w / 2, bottom - h, w, h), angle: tilt.abs() < 0.5 ? tilt : 0);
 }
+
+/// A scarf from the neck: a long one (laid out straight) hangs down the front a little to one side;
+/// a folded or square one sits at the neck.
+Placement? scarfPlacement(GarmentMask m, List<V2> body) {
+  final parts = _parts(m);
+  if (parts.isEmpty) return null;
+  var r = parts.first.$1;
+  for (final p in parts.skip(1)) {
+    r = r.expandToInclude(p.$1);
+  }
+  final f = BodyFrame(body);
+  final neck = f.ms - f.dn * (0.04 * f.torso);
+  final long = math.max(r.width, r.height) / math.min(r.width, r.height) > 2.2;
+  if (!long) {
+    final w = 0.6 * f.shW, h = r.height * w / r.width;
+    return Placement(r, Rect.fromLTWH(neck.x - w / 2, neck.y - 0.05 * f.torso, w, h));
+  }
+  // length down the front, its width from its own shape (never thinner or wider than a scarf)
+  final length = 0.85 * f.torso;
+  final ratio = math.max(r.width, r.height) / math.min(r.width, r.height);
+  final thick = (length / ratio).clamp(0.16 * f.shW, 0.38 * f.shW);
+  final c = neck + f.dn * (length / 2 - 0.04 * f.torso) + f.across * (0.12 * f.shW);
+  final lean = math.atan2(f.dn.x, f.dn.y); // the body's lean, so it hangs along the torso
+  if (r.width > r.height) {
+    // laid out across: turned to hang down
+    return Placement(r, Rect.fromCenter(center: Offset(c.x, c.y), width: length, height: thick), angle: math.pi / 2 - lean);
+  }
+  return Placement(r, Rect.fromCenter(center: Offset(c.x, c.y), width: thick, height: length), angle: -lean);
+}

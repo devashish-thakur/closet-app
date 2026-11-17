@@ -577,7 +577,7 @@ class _TryOnScreenState extends State<TryOnScreen> {
                 ),
             ],
           ),
-          if (notShown.isNotEmpty) Text('Not shown: ${notShown.map((p) => p.name).join(', ')} (scarves and jewellery are not placed; a hat needs a try-on photo taken in this version)', style: T.tinyMuted),
+          if (notShown.isNotEmpty) Text('Not shown: ${notShown.map((p) => p.name).join(', ')} (jewellery is not placed; a hat needs a try-on photo taken in this version)', style: T.tinyMuted),
           if (body.loose)
             Banner2(
               'The top in your photo is loose, so it can show around the new clothes. A photo in a close-fitting top gives a cleaner picture.',

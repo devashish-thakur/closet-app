@@ -123,4 +123,24 @@ void main() {
       [0, 0, 10, 10],
     ]), body, const []), isNull); // a photo without the head noted
   });
+
+  test('a long scarf hangs from the neck down the front; a folded one sits at the neck', () {
+    final f = BodyFrame(body);
+    final laidAcross = scarfPlacement(mask(400, 60, [
+      [0, 0, 400, 60],
+    ]), body)!;
+    expect(laidAcross.angle, closeTo(1.5708, 0.05)); // turned to hang down
+    expect(laidAcross.dst.width, closeTo(0.85 * f.torso, 0.5)); // its length (before turning)
+    expect(laidAcross.dst.center.dy, greaterThan(f.ms.y)); // below the shoulders
+    expect(laidAcross.dst.center.dy, lessThan(f.mh.y));
+    final hanging = scarfPlacement(mask(60, 400, [
+      [0, 0, 60, 400],
+    ]), body)!;
+    expect(hanging.angle.abs(), lessThan(0.05));
+    expect(hanging.dst.height, closeTo(0.85 * f.torso, 0.5));
+    final folded = scarfPlacement(mask(100, 90, [
+      [0, 0, 100, 90],
+    ]), body)!;
+    expect(folded.dst.width, closeTo(0.6 * f.shW, 0.5));
+  });
 }
