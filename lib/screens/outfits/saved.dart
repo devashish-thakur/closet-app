@@ -1,0 +1,170 @@
+part of '../outfits.dart';
+
+// Saved outfits and their long-press menu.
+
+class SavedView extends StatefulWidget {
+  final Widget header;
+  const SavedView({super.key, required this.header});
+  @override
+  State<SavedView> createState() => _SavedViewState();
+}
+
+class _SavedViewState extends State<SavedView> {
+  String col = 'All';
+  @override
+  Widget build(BuildContext context) {
+    final s = context.store;
+    final outfits = [...s.outfits]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final cols = ['All', ...outfits.map((o) => o.collection).whereType<String>().toSet()];
+    if (!cols.contains(col)) col = 'All'; // its last outfit was removed
+    final shown = col == 'All' ? outfits : outfits.where((o) => o.collection == col).toList();
+    return Screen(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 100),
+      fab: outfits.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: null,
+              onPressed: () => context.go('/builder'),
+              backgroundColor: T.accent,
+              foregroundColor: Colors.white,
+              icon: const Icon(I.plus),
+              label: const Text('New outfit', style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
+      children: [
+        widget.header,
+        if (outfits.isNotEmpty)
+          HScroll(
+            children: [for (final c in cols) FChip(c == 'All' ? 'All · ${outfits.length}' : c, on: col == c, onTap: () => setState(() => col = c))],
+          ),
+        if (outfits.isEmpty)
+          EmptyState(
+            icon: I.heart,
+            title: 'No saved outfits yet',
+            text: 'Tap the heart on an outfit you like, or build one yourself.',
+            action: Btn('Build an outfit', onTap: () => context.go('/builder')),
+          )
+        else
+          Grid2(
+            children: [
+              for (final o in shown)
+                Builder(
+                  builder: (context) {
+                    final ps = s.resolve(o.itemIds);
+                    final n = s.wears.where((w) => o.itemIds.every(w.itemIds.contains)).length;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Stack(
+                          children: [
+                            Pressable(
+                              onTap: () => context.go('/why?ids=${o.itemIds.join(',')}'),
+                              onLongPress: () => _manage(context, s, o),
+                              child: Collage(pieces: ps, height: 176, bg: ps.isNotEmpty ? tint(ps.first.colour.hex) : T.fill),
+                            ),
+                            Positioned(
+                              right: 8,
+                              top: 8,
+                              child: IconBtn(
+                                I.heartFull,
+                                label: 'Remove from saved',
+                                glass: true,
+                                size: 34,
+                                fg: T.heart,
+                                onTap: () {
+                                  s.deleteOutfit(o.id);
+                                  context.toast('Removed from saved', undo: () => s.saveOutfit(o));
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(o.name, style: T.b14, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(n > 0 ? 'Worn ${plural(n, 'time')}' : 'Never worn', style: T.tinyMuted),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// Long-press on a saved outfit: rename, move to a collection, wear, remove.
+void _manage(BuildContext context, AppStore s, Outfit o) {
+  final name = TextEditingController(text: o.name);
+  final cols = {...s.outfits.map((x) => x.collection).whereType<String>(), ...s.occasions};
+  var col = o.collection;
+  showFSheet(
+    context,
+    (c) => StatefulBuilder(
+      builder: (c, set) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Collage(pieces: s.resolve(o.itemIds), height: 150),
+          const SizedBox(height: 14),
+          const FieldLabel('Name'),
+          TextField(controller: name),
+          const SizedBox(height: 14),
+          const FieldLabel('Collection'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [for (final x in cols) FChip(x, on: col == x, onTap: () => set(() => col = x))],
+          ),
+          const SizedBox(height: 18),
+          Btn(
+            'Save changes',
+            block: true,
+            onTap: () {
+              o.name = name.text.trim().isEmpty ? o.name : name.text.trim();
+              o.collection = col;
+              s.saveOutfit(o);
+              Navigator.pop(c);
+            },
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Btn(
+                  'Wear today',
+                  kind: BtnKind.ghost,
+                  block: true,
+                  onTap: () {
+                    final ids = o.itemIds.where((k) => !k.startsWith('p:')).toList();
+                    Navigator.pop(c);
+                    logOutfit(context, s, s.resolve(ids));
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Btn(
+                  'Remove',
+                  kind: BtnKind.danger,
+                  block: true,
+                  onTap: () {
+                    s.deleteOutfit(o.id);
+                    Navigator.pop(c);
+                    context.toast('Removed from saved', undo: () => s.saveOutfit(o));
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
