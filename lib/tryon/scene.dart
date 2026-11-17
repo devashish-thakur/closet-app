@@ -54,13 +54,28 @@ class FitAdjust {
     length: (length ?? this.length).clamp(-limit, limit),
   );
   List<int> toJson() => [up, size, length];
-  static FitAdjust fromJson(Object? j) =>
-      j is List && j.length == 3 ? FitAdjust(up: (j[0] as num).toInt(), size: (j[1] as num).toInt(), length: (j[2] as num).toInt()) : none;
+  static FitAdjust fromJson(Object? j) {
+    if (j is! List || j.length != 3 || j.any((v) => v is! num)) return none;
+    return const FitAdjust().copyWith(up: (j[0] as num).toInt(), size: (j[1] as num).toInt(), length: (j[2] as num).toInt());
+  }
   @override
   String toString() => '$up/$size/$length';
 
   /// The adjustments kept in the app's settings, by garment picture.
   static FitAdjust of(Map<String, dynamic> settings, String image) => fromJson((settings['tryOnAdjust'] as Map?)?[image]);
+
+  /// How far down each arm the sleeves reach once adjusted: grown with the size and length, and
+  /// moved with the garment (raising it raises the sleeve hem along the upper arm).
+  List<double> sleeveReach(List<double> reach, List<V2> body) {
+    if (isNone) return reach;
+    final f = BodyFrame(body);
+    final grow = (1 + 0.04 * size) * (1 + 0.04 * length);
+    final shift = f.dn * (-0.02 * up * f.torso);
+    return [
+      for (final (k, sh, el) in const [(0, jLS, jLE), (1, jRS, jRE)])
+        if (k < reach.length) reach[k] <= 0 ? reach[k] : math.max(0.0, reach[k] * grow + shift.dot((body[el] - body[sh]).unit)),
+    ];
+  }
 
   /// Move the fitted garment's corners: scaled about its anchor (the shoulders for a top, the
   /// waist for bottoms), stretched below it, shifted up or down.
@@ -393,8 +408,7 @@ Future<TryOnScene> buildTryOn(
       canvas.drawVertices(vertices, BlendMode.srcOver, garmentPaint(prepared.image));
       layerImg = await rec.endRecording().toImage(w, h);
       final layerPx = await _pixels(layerImg);
-      final grow = (1 + 0.04 * p.adjust.size) * (1 + 0.04 * p.adjust.length);
-      layers.add(ComposeLayer(layerPx, kind, sleeve: [for (final r in mesh.sleeve) r * grow]));
+      layers.add(ComposeLayer(layerPx, kind, sleeve: p.adjust.sleeveReach(mesh.sleeve, joints)));
       if (kind == kindTop) {
         final t = innerTops ??= Uint8List(w * h);
         for (var i = 0; i < w * h; i++) {

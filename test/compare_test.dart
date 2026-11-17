@@ -7,6 +7,8 @@ import 'package:fitted/models.dart';
 import 'package:fitted/nav.dart';
 import 'package:fitted/screens/onboarding.dart';
 import 'package:fitted/store/app_store.dart';
+import 'package:fitted/tryon/scene.dart';
+import 'package:fitted/tryon/thumbs.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as im;
 import 'package:material_ui/material_ui.dart';
@@ -90,6 +92,33 @@ void main() {
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await t.pump();
     await t.runAsync(s.flush);
+  });
+
+  testWidgets('On you pictures: one no longer wanted is skipped; a picture seen is kept', (t) async {
+    final s = AppStore(storage: MemStorage());
+    await t.runAsync(() async {
+      await s.load();
+      final body = TryOnBody(await s.putBlob(_jpg(300, 600), 'jpg'), 300, 600, _joints);
+      final img = await s.putBlob(_png(80, 90, 30, 40, 80), 'png');
+      var reads = 0;
+      Future<Uint8List?> blob(String k) {
+        if (k == img) reads++;
+        return s.blob(k);
+      }
+
+      TryPiece polo(int up) => TryPiece(name: 'Polo', image: img, category: Category.top, adjust: FitAdjust(up: up));
+      final thumbs = TryOnThumbs.instance;
+      // three quick adjustments for one outfit: only the last is wanted when its turn comes
+      final first = thumbs.get('outfit:x', body, [polo(1)], blob);
+      final second = thumbs.get('outfit:x', body, [polo(2)], blob);
+      final last = thumbs.get('outfit:x', body, [polo(3)], blob);
+      expect(await last, isNotNull);
+      // (the first was already being made when the others came; the second was skipped)
+      expect(await second, isNull);
+      await first;
+      expect(thumbs.ready(TryOnThumbs.keyOf(body, [polo(3)], false)), isNotNull);
+      expect(reads, lessThanOrEqualTo(2));
+    });
   });
 
   testWidgets('two outfits side by side on the try-on photo; first asks for the photo', (t) async {

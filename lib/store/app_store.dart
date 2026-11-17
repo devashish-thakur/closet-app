@@ -162,6 +162,14 @@ class AppStore extends ChangeNotifier {
       for (final k in stored) {
         if (!used.contains(k)) await storage.deleteBlob(k);
       }
+      // fit adjustments of pieces that are gone
+      final adjust = settings['tryOnAdjust'];
+      if (adjust is Map && adjust.keys.any((k) => !used.contains(k))) {
+        setSetting('tryOnAdjust', {
+          for (final e in adjust.entries)
+            if (used.contains(e.key)) e.key: e.value,
+        });
+      }
     } catch (e) {
       debugPrint('Image clean-up skipped: $e');
     }

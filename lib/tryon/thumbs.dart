@@ -13,7 +13,8 @@ class TryOnThumbs {
   static final TryOnThumbs instance = TryOnThumbs._();
 
   static const width = 360; // pixels: enough for a grid cell on any phone
-  static const keep = 40; // pictures kept
+  static const keep = 60; // pictures kept (the least recently used go first)
+  static const garmentsPerBatch = 8; // garments kept prepared at once while pictures are made
 
   final _done = <String, Uint8List>{}; // newest last (a Dart map keeps insertion order)
   final _waiting = <String, Completer<Uint8List?>>{};
@@ -22,15 +23,25 @@ class TryOnThumbs {
 
   /// The key a picture is kept under: what it was made from.
   static String keyOf(TryOnBody body, List<TryPiece> pieces, bool plain) =>
-      '${body.photo}|${body.clothes}|$plain|${pieces.map((p) => '${p.image}:${p.adjust}').join(',')}';
+      '${body.photo}|${body.clothes}|$plain|${pieces.map((p) => '${p.image}:${p.category.name}:${p.adjust}').join(',')}';
 
-  /// Already made?
-  Uint8List? ready(String key) => _done[key];
+  /// Already made? (Seen now: kept longer.)
+  Uint8List? ready(String key) {
+    final png = _done.remove(key);
+    if (png != null) _done[key] = png;
+    return png;
+  }
 
-  /// The picture (a PNG [width] wide), made when its turn comes; null if it cannot be made.
-  Future<Uint8List?> get(TryOnBody body, List<TryPiece> pieces, Future<Uint8List?> Function(String) blob, {bool plain = false}) {
+  /// What each place on screen wants now ([owner], e.g. an outfit's id): a picture asked for
+  /// earlier that nobody wants any more is skipped when its turn comes.
+  final _wanted = <String, String>{};
+
+  /// The picture (a PNG [width] wide), made when its turn comes; null if it cannot be made, or is
+  /// no longer wanted by [owner] when its turn comes.
+  Future<Uint8List?> get(String owner, TryOnBody body, List<TryPiece> pieces, Future<Uint8List?> Function(String) blob, {bool plain = false}) {
     final key = keyOf(body, pieces, plain);
-    final done = _done[key];
+    _wanted[owner] = key;
+    final done = ready(key);
     if (done != null) return Future.value(done);
     final w = _waiting[key];
     if (w != null) return w.future;
@@ -42,11 +53,21 @@ class TryOnThumbs {
 
   Future<void> _run() async {
     _running = true;
-    // garments prepared for one batch are shared by its pictures, and let go when it is done
-    final cache = PieceCache();
+    // garments prepared are shared by the next few pictures, then let go (a big closet's garments
+    // are never all held at once)
+    var cache = PieceCache();
+    var made = 0;
     while (_queue.isNotEmpty) {
       final (key, body, pieces, blob, plain) = _queue.removeFirst();
       Uint8List? png;
+      if (!_wanted.containsValue(key)) {
+        _waiting.remove(key)?.complete(null); // out of date: an adjustment, a new photo
+        continue;
+      }
+      if (++made % garmentsPerBatch == 0) {
+        cache.dispose();
+        cache = PieceCache();
+      }
       try {
         final scene = await buildTryOn(body, pieces, blob, plain: plain, cache: cache);
         try {

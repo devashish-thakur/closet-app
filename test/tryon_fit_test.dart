@@ -144,6 +144,14 @@ void main() {
     // kept as three numbers; anything else reads as no adjustment
     expect(FitAdjust.fromJson(const FitAdjust(up: 1, size: -2, length: 3).toJson()).toString(), '1/-2/3');
     expect(FitAdjust.fromJson('nonsense').isNone, isTrue);
+    expect(FitAdjust.fromJson(const [null, 0, 0]).isNone, isTrue);
+    expect(FitAdjust.fromJson(const [99, 0, 0]).up, FitAdjust.limit);
+    // the sleeve hem moves with the garment: raised, less arm is sleeve; lowered, more
+    final reach = [40.0, 40.0];
+    expect(const FitAdjust(up: 3).sleeveReach(reach, body)[0], lessThan(40));
+    expect(const FitAdjust(up: -3).sleeveReach(reach, body)[0], greaterThan(40));
+    expect(const FitAdjust(size: 2).sleeveReach(reach, body)[0], closeTo(43.2, 0.01));
+    expect(const FitAdjust(up: 3).sleeveReach(const [0.0, 0.0], body), [0.0, 0.0]); // no sleeve stays none
     expect(const FitAdjust().copyWith(size: 99).size, FitAdjust.limit);
   });
 

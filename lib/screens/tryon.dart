@@ -158,11 +158,14 @@ class _TryOnScreenState extends State<TryOnScreen> {
   final off = <String>{}; // pieces taken off (by image key)
   final added = <String>[]; // closet items put on as well (ids)
   bool _prepareSoon = false; // the clothes pass is about to start
+  String? _pending; // the picture asked for (built after a short pause)
+  Timer? _debounce;
   final _prepared = PieceCache(); // garments ready to fit, kept while the screen is open
   final shareKey = GlobalKey();
 
   @override
   void dispose() {
+    _debounce?.cancel();
     scene?.dispose();
     _prepared.dispose();
     super.dispose();
@@ -434,10 +437,13 @@ class _TryOnScreenState extends State<TryOnScreen> {
     final on = all.where((p) => !off.contains(p.image)).toList();
     final plain = s.setting<bool>('tryOnPlain', false);
     final tag = '${body.photo}|${body.clothes}|$plain|${on.map((p) => '${p.image}:${p.adjust}').join(',')}';
-    if (tag != _builtFor) {
-      // (after this frame: building changes state)
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && tag != _builtFor) _build(s, body, on, tag);
+    if (tag != _builtFor && tag != _pending) {
+      // after this frame (building changes state); a moment later when a picture is up already, so
+      // quick taps (adjusting the fit, taking pieces off) make one new picture, not one each
+      _pending = tag;
+      _debounce?.cancel();
+      _debounce = Timer(scene == null ? Duration.zero : const Duration(milliseconds: 250), () {
+        if (mounted && tag == _pending && tag != _builtFor) _build(s, body, on, tag);
       });
     }
     // a photo kept before the clothes in it were worked out (or while that failed): do it now,

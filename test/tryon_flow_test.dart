@@ -354,6 +354,19 @@ void main() {
     expect(await s.blob(second), isNotNull);
   });
 
+  test('fit adjustments of pieces that are gone are dropped at start', () async {
+    final s = AppStore(storage: MemStorage());
+    await s.load();
+    final img = await s.putBlob(_png(10, 10, 1, 2, 3), 'png');
+    s.putItems([Item(id: 'i', createdAt: 1, name: 'Top', category: Category.top, colours: [], image: img)]);
+    s.setSetting('tryOnAdjust', {img: [1, 0, 0], 'gone.png': [2, 0, 0]});
+    await s.flush();
+    final again = AppStore(storage: s.storage);
+    await again.load();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect((again.settings['tryOnAdjust'] as Map).keys, [img]);
+  });
+
   test('looks and the try-on photo are kept through clean-up and come back from a backup', () async {
     final s = AppStore(storage: MemStorage());
     await s.load();

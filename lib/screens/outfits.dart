@@ -16,7 +16,7 @@ import '../store/app_store.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import 'import.dart' show LooksStrip;
-import '../tryon/scene.dart' show FitAdjust, TryPiece;
+import '../tryon/scene.dart' show FitAdjust, TryPiece, tryOnLayer;
 import '../tryon/thumbs.dart';
 
 part 'outfits/why.dart';

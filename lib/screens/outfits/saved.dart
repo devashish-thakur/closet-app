@@ -213,7 +213,10 @@ void _manage(BuildContext context, AppStore s, Outfit o) {
 }
 
 /// Does an outfit have a piece with a real cutout (something to put on in a try-on)?
-bool _canTryOn(AppStore s, Outfit o) => o.itemIds.any((k) => s.item(k)?.image != null);
+bool _canTryOn(AppStore s, Outfit o) => o.itemIds.any((k) {
+  final it = s.item(k);
+  return it?.image != null && tryOnLayer(it!.category) >= 0; // shoes and bags are not put on the body
+});
 
 /// A saved outfit on the try-on photo (made in the background; the collage shows meanwhile).
 class _OnYou extends StatelessWidget {
@@ -247,7 +250,7 @@ class _OnYou extends StatelessWidget {
     if (ready != null) return picture(ready);
     return FutureBuilder<Uint8List?>(
       key: ValueKey(key),
-      future: TryOnThumbs.instance.get(body, pieces, s.blob, plain: plain),
+      future: TryOnThumbs.instance.get('outfit:${outfit.id}', body, pieces, s.blob, plain: plain),
       builder: (context, snap) {
         if (snap.data != null) return picture(snap.data!);
         // still being made: the collage with a small spinner; could not be made: the collage
