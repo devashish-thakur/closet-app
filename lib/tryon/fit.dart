@@ -559,7 +559,7 @@ FitMesh fitGarment(GarmentMask m, List<V2> body, {required bool lower, List<V2>?
     // a flat-lay's sleeves belong to the arms and its body to the torso, with a short blend
     // between them (otherwise sleeves near the shoulder stay spread out like wings)
     final bl = sk.bodyL, br = sk.bodyR, ap = sk.armpitY;
-    final penalty = 0.35 * math.max(w, h), blend = 0.04 * math.max(w, h);
+    final penalty = 0.35 * math.max(w, h), blend = 0.015 * math.max(w, h);
     double sleeveness(V2 p) {
       if (bl == null || br == null || ap == null) return 0.5;
       final out = math.max(bl - p.x, p.x - br);

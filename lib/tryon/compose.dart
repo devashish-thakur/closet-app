@@ -173,6 +173,7 @@ Uint8List composeTryOn(ComposeJob job) {
     final shY = math.min(j[jLS].y, j[jRS].y) - 0.12 * f.torso;
     // a thin sliver at a garment's edge is filled; anything wider is left (it would look made up)
     final edgeTop = math.max(2, (0.22 * f.shW).round()), edgeBottom = math.max(2, (0.08 * f.shW).round());
+    final armpitY = (j[jLS].y + j[jRS].y) / 2 + 0.3 * ((j[jLH].y + j[jRH].y) / 2 - (j[jLS].y + j[jRS].y) / 2);
     final holeMax = (0.35 * f.shW).round();
     // below the crotch, the space between trouser legs stays open
     final crotchY = (j[jLH].y + j[jRH].y) / 2 + 0.15 * ((j[jLK].y + j[jRK].y) / 2 - (j[jLH].y + j[jRH].y) / 2);
@@ -184,6 +185,7 @@ Uint8List composeTryOn(ComposeJob job) {
       out[to * 4 + 2] = src[from * 4 + 2];
     }
 
+    final filled = Uint8List(n);
     for (var y = math.max(0, shY.floor()); y < h; y++) {
       final row = y * w;
       var x = 0;
@@ -201,7 +203,11 @@ Uint8List composeTryOn(ComposeJob job) {
         if (lo == 0 && hi == 0) continue;
         final len = x1 - x0 + 1;
         if (lo == 0 || hi == 0) {
-          if (len > (job.layers[(lo == 0 ? hi : lo) - 1].kind == kindBottom ? edgeBottom : edgeTop)) continue;
+          final kind = job.layers[(lo == 0 ? hi : lo) - 1].kind;
+          if (len > (kind == kindBottom ? edgeBottom : edgeTop)) continue;
+          // a top's open side only along the body, below the armpit (by the shoulder the old
+          // clothes' edge does not follow the garment's, and a fill there looks like a block)
+          if (kind != kindBottom && y < armpitY) continue;
         } else {
           if (len > holeMax) continue;
           if (lo == hi && job.layers[lo - 1].kind == kindBottom && y > crotchY) continue;
@@ -214,14 +220,35 @@ Uint8List composeTryOn(ComposeJob job) {
           var s = 2 * edge - xx;
           if (s < 0 || s >= w || owner[row + s] != layer) s = edge;
           copy(row + xx, row + s);
+          filled[row + xx] = 1;
           owner[row + xx] = layer;
           allAlpha[row + xx] = 1;
           if (job.layers[layer - 1].kind != kindBottom) topAlpha[row + xx] = 1;
         }
       }
     }
+    // a fill only a row or two tall is a stray streak (one row happened to qualify): undo it
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        final i = y * w + x;
+        if (filled[i] == 0) continue;
+        var tall = 0;
+        for (var dy = -3; dy <= 3; dy++) {
+          final yy = y + dy;
+          if (yy >= 0 && yy < h && filled[yy * w + x] != 0) tall++;
+        }
+        if (tall >= 4) continue;
+        out[i * 4] = src[i * 4];
+        out[i * 4 + 1] = src[i * 4 + 1];
+        out[i * 4 + 2] = src[i * 4 + 2];
+        owner[i] = 0;
+        allAlpha[i] = 0;
+        topAlpha[i] = 0;
+      }
+    }
   }
   // 3. hands, and arms below a sleeve, in front of the clothes (each garment's own sleeve)
+  final front = Float32List(n);
   for (final (side, sh, el, wr) in const [(0, jLS, jLE, jLW), (1, jRS, jRE, jRW)]) {
     final s = j[sh], e = j[el], wv = j[wr];
     final upper = (e - s).len, fore = (wv - e).len;
@@ -260,15 +287,25 @@ Uint8List composeTryOn(ComposeJob job) {
         // over bottoms only the hands come forward; over a top whatever its sleeve leaves bare
         // (from a third of the way down the upper arm when it has none)
         final reach = layer.sleeve[side] <= 0 ? 0.3 * upper : layer.sleeve[side] + 0.06 * upper;
-        final front = layer.kind == kindBottom ? handPart : along > reach && along <= total;
-        if (!front) continue;
-        out[i * 4] = p[i * 4];
-        out[i * 4 + 1] = p[i * 4 + 1];
-        out[i * 4 + 2] = p[i * 4 + 2];
-        allAlpha[i] = 0;
-        topAlpha[i] = 0;
-        owner[i] = 0;
+        final inFront = layer.kind == kindBottom ? handPart : along > reach && along <= total;
+        if (!inFront) continue;
+        front[i] = 1;
       }
+    }
+  }
+  // the arm's edge is feathered (skin found by colour is ragged at the edge)
+  final soft = gaussBlur(front, w, h, math.max(0.8, 0.0012 * h));
+  for (var i = 0; i < n; i++) {
+    final a = front[i] > 0 ? math.max(soft[i], 0.75) : (owner[i] != 0 ? soft[i] * 0.8 : 0.0);
+    if (a <= 0.01) continue;
+    final p = job.photo;
+    for (var c = 0; c < 3; c++) {
+      out[i * 4 + c] = (out[i * 4 + c] * (1 - a) + p[i * 4 + c] * a).round();
+    }
+    if (front[i] > 0) {
+      allAlpha[i] = 0;
+      topAlpha[i] = 0;
+      owner[i] = 0;
     }
   }
   // 4. soft shadows: under every garment's edge, and of tops on bottoms
@@ -277,6 +314,7 @@ Uint8List composeTryOn(ComposeJob job) {
   for (var y = drop; y < h; y++) {
     for (var x = 0; x < w; x++) {
       final i = y * w + x, k = i - drop * w;
+      if (front[i] > 0) continue; // an arm in front is not shaded by what is behind it
       var dark = 0.0;
       if (allAlpha[i] < 0.5) dark = 0.24 * sAll[k] * (1 - allAlpha[i]);
       if (topAlpha[i] < 0.5 && owner[i] != 0) dark = math.max(dark, 0.2 * sTop[k]);
