@@ -1,0 +1,219 @@
+// Looks from links and the try-on, end to end, with fake networks (the real ones need the phone).
+import 'dart:typed_data';
+
+import 'package:fitted/engine/colors.dart';
+import 'package:fitted/engine/engine.dart';
+import 'package:fitted/logic/linkimport.dart';
+import 'package:fitted/main.dart';
+import 'package:fitted/models.dart';
+import 'package:fitted/nav.dart';
+import 'package:fitted/screens/import.dart';
+import 'package:fitted/screens/onboarding.dart';
+import 'package:fitted/screens/tryon.dart';
+import 'package:fitted/store/app_store.dart';
+import 'package:fitted/tryon/scene.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:image/image.dart' as im;
+import 'package:material_ui/material_ui.dart';
+
+import 'helpers.dart';
+import 'logic_test.dart' show MemStorage;
+
+Uint8List _png(int w, int h, int r, int g, int b) => im.encodePng(im.Image(width: w, height: h, numChannels: 4)..clear(im.ColorRgba8(r, g, b, 255)));
+Uint8List _jpg(int w, int h) => im.encodeJpg(im.Image(width: w, height: h)..clear(im.ColorRgb8(200, 200, 200)));
+
+/// A standing person in a 300x600 photo (x, y pairs: shoulders, elbows, wrists, hips, knees, ankles).
+const _joints = <double>[185.0, 150, 115, 150, 198, 220, 102, 220, 205, 285, 95, 285, 172, 290, 128, 290, 175, 400, 125, 400, 176, 505, 124, 505];
+
+Future<AppStore> _app(WidgetTester t) async {
+  t.view.physicalSize = const Size(390, 844) * 3;
+  t.view.devicePixelRatio = 3;
+  addTearDown(t.view.reset);
+  final s = AppStore(storage: MemStorage());
+  await t.runAsync(() async {
+    await s.load();
+    await seedSample(s);
+  });
+  s.setSetting('onboarded', true);
+  shellTab.value = 0;
+  await t.pumpWidget(FittedApp(store: s));
+  await settle(t);
+  return s;
+}
+
+/// Real image work (decoding) with a spinner on screen: wait for [f] without waiting for animations to end.
+Future<void> _until(WidgetTester t, Finder f) async {
+  for (var i = 0; i < 60 && f.evaluate().isEmpty; i++) {
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+    await t.pump(const Duration(milliseconds: 40));
+  }
+}
+
+CutoutResult _twoPieces() {
+  ColourInfo c(String n, String hex) => ColourInfo(hex: hex, name: n, share: 1, lab: hexToLab(hex), neutral: true);
+  return CutoutResult(
+    'worn',
+    true,
+    [
+      CutoutGarment('upper', _png(40, 48, 35, 48, 79), _png(40, 48, 35, 48, 79), 40, 48, [c('Navy', '#23304f')], [], joints: [for (var i = 0; i < 24; i++) i * 2.0]),
+      CutoutGarment('lower', _png(40, 60, 76, 106, 146), _png(40, 60, 76, 106, 146), 40, 60, [c('Denim', '#4c6a92')], [], style: 'jeans'),
+    ],
+    [],
+    _jpg(30, 40),
+    {},
+  );
+}
+
+void main() {
+  final realGet = pageGet;
+  final realCut = cutoutProcessor;
+  tearDown(() {
+    pageGet = realGet;
+    cutoutProcessor = realCut;
+  });
+
+  testWidgets('a shop link becomes a look: its pieces, into the closet, and it survives the look being deleted', (t) async {
+    final asked = <String>[];
+    pageGet = (url, headers) async {
+      asked.add(url.toString());
+      if (url.path.endsWith('.jpg')) return http.Response.bytes(Uint8List(4000), 200, headers: {'content-type': 'image/jpeg'});
+      return http.Response('<meta property="og:title" content="Navy polo with jeans"><meta property="og:image" content="https://cdn.shop.in/look.jpg">', 200, headers: {'content-type': 'text/html; charset=utf-8'});
+    };
+    cutoutProcessor = (bytes, {onProgress}) async => _twoPieces();
+    final s = await _app(t);
+    final before = s.items.length;
+    navigatorKey.currentState!.pushNamed('/looks');
+    await settle(t);
+    await t.enterText(find.byType(TextField), 'Look at this https://www.myntra.com/polo/123');
+    await t.tap(find.text('Find the look'));
+    await settle(t);
+    await settle(t);
+    expect(asked, ['https://www.myntra.com/polo/123', 'https://cdn.shop.in/look.jpg']);
+    // the look's own page, with both pieces
+    expect(find.text('Navy polo with jeans'), findsOneWidget);
+    expect(find.text('Navy top'), findsOneWidget);
+    expect(find.text('Denim jeans'), findsOneWidget);
+    expect(find.text('Open on Myntra'), findsOneWidget);
+    final look = s.looks.single;
+    expect(look.link, 'https://www.myntra.com/polo/123');
+    expect(look.pieces.first.joints, hasLength(24)); // the wearer's joints are kept for the try-on
+    expect(s.items.length, before); // nothing joins the closet unasked
+    // one piece into the closet
+    await t.ensureVisible(find.text('Add to closet').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Add to closet').first);
+    await settle(t);
+    expect(s.items.length, before + 1);
+    final item = s.items.last;
+    expect(item.name, 'Navy top');
+    expect(item.joints, hasLength(24));
+    expect(find.text('In your closet'), findsOneWidget);
+    // deleting the look keeps the closet item's picture and drops the rest
+    final keptImage = item.image!, otherImage = look.pieces[1].image;
+    await t.runAsync(() => s.deleteLook(look.id));
+    expect(s.looks, isEmpty);
+    expect(await t.runAsync(() => s.storage.readBlob(keptImage)), isNotNull);
+    expect(await t.runAsync(() => s.storage.readBlob(otherImage)), isNull);
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('a page that will not open says why, and a picture can be chosen instead', (t) async {
+    pageGet = (url, headers) async => http.Response('no', 403);
+    await _app(t);
+    navigatorKey.currentState!.pushNamed('/looks?link=https%3A%2F%2Fwww.instagram.com%2Fp%2Fabc');
+    await settle(t);
+    await settle(t);
+    expect(find.textContaining('Instagram did not let the app read that page'), findsOneWidget);
+    expect(find.text('Choose a picture'), findsOneWidget);
+  });
+
+  testWidgets('try-on: first asks for a photo; with one, the outfit is drawn on it and pieces can be taken off', (t) async {
+    final s = await _app(t);
+    final top = Item(id: 'top1', createdAt: 1, name: 'Navy polo', category: Category.top, colours: [], image: await t.runAsync(() => s.putBlob(_png(80, 90, 35, 48, 79), 'png')), imageW: 80, imageH: 90);
+    final jeans = Item(id: 'jeans1', createdAt: 2, name: 'Blue jeans', category: Category.bottom, colours: [], image: await t.runAsync(() => s.putBlob(_png(60, 120, 60, 90, 140), 'png')), imageW: 60, imageH: 120);
+    final shoes = Item(id: 'shoes1', createdAt: 3, name: 'White sneakers', category: Category.shoes, colours: [], image: await t.runAsync(() => s.putBlob(_png(40, 30, 240, 240, 240), 'png')));
+    s.putItems([top, jeans, shoes]);
+    navigatorKey.currentState!.pushNamed('/tryon?ids=top1,jeans1,shoes1');
+    await settle(t);
+    expect(find.text('See it on you'), findsOneWidget);
+    expect(find.text('Take the photo'), findsOneWidget);
+    // a photo arrives (taken or chosen)
+    final photo = await t.runAsync(() => s.putBlob(_jpg(300, 600), 'jpg'));
+    await t.runAsync(() => s.setTryOnBody(TryOnBody(photo!, 300, 600, _joints)));
+    await _until(t, find.bySemanticsLabel('You wearing Navy polo, Blue jeans, White sneakers'));
+    expect(find.text('See it on you'), findsNothing);
+    expect(find.bySemanticsLabel('You wearing Navy polo, Blue jeans, White sneakers'), findsOneWidget);
+    expect(find.text('Share picture'), findsOneWidget);
+    // under the picture: what could not be shown, and a chip per piece to take it off
+    await t.drag(find.byType(ListView), const Offset(0, -500));
+    await t.pump();
+    expect(find.textContaining('Not shown: White sneakers'), findsOneWidget);
+    await t.tap(find.text('Blue jeans'));
+    await t.pump();
+    await t.drag(find.byType(ListView), const Offset(0, 500));
+    await _until(t, find.bySemanticsLabel('You wearing Navy polo, White sneakers'));
+    expect(find.bySemanticsLabel('You wearing Navy polo, White sneakers'), findsOneWidget);
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await t.pump();
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('the scene puts bottoms under tops under outer layers, and lands them on the body', (t) async {
+    final s = AppStore(storage: MemStorage());
+    await t.runAsync(() async {
+      await s.load();
+      final body = TryOnBody(await s.putBlob(_jpg(300, 600), 'jpg'), 300, 600, _joints);
+      final pieces = [
+        TryPiece(name: 'Jacket', image: await s.putBlob(_png(90, 100, 10, 10, 10), 'png'), category: Category.outer),
+        TryPiece(name: 'Tee', image: await s.putBlob(_png(80, 90, 250, 250, 250), 'png'), category: Category.top),
+        TryPiece(name: 'Jeans', image: await s.putBlob(_png(60, 120, 60, 90, 140), 'png'), category: Category.bottom),
+        TryPiece(name: 'Bag', image: await s.putBlob(_png(30, 30, 1, 1, 1), 'png'), category: Category.accessory),
+      ];
+      final scene = await buildTryOn(body, pieces, s.blob);
+      expect(scene.layers.map((l) => l.piece.name), ['Jeans', 'Tee', 'Jacket']);
+      expect(scene.left.single.name, 'Bag');
+      // drawn: the chest shows the jacket (dark), the thigh shows the jeans (blue), beside the body is the photo (grey)
+      final png = await scene.png();
+      final img = im.decodePng(png)!;
+      expect(img.width, 300);
+      final chest = img.getPixel(150, 200), shin = img.getPixel(128, 380), wall = img.getPixel(20, 300);
+      expect(chest.r, lessThan(40));
+      expect(shin.b, greaterThan(shin.r + 40));
+      expect((wall.r - 200).abs(), lessThan(12));
+      scene.dispose();
+    });
+  });
+
+  test('looks and the try-on photo are kept through clean-up and come back from a backup', () async {
+    final s = AppStore(storage: MemStorage());
+    await s.load();
+    final photo = await s.putBlob(_jpg(30, 40), 'jpg'), piece = await s.putBlob(_png(10, 10, 1, 2, 3), 'png'), bodyPhoto = await s.putBlob(_jpg(30, 60), 'jpg');
+    final stray = await s.putBlob(_png(5, 5, 9, 9, 9), 'png');
+    s.putLook(SavedLook(id: 'l1', createdAt: 1, name: 'Look', photo: photo, pieces: [LookPiece(image: piece, w: 10, h: 10, category: Category.top, name: 'Top', colours: [])]));
+    await s.setTryOnBody(TryOnBody(bodyPhoto, 30, 60, _joints));
+    await s.flush();
+    // a fresh start: unused pictures go, the look's and the body photo stay
+    final again = AppStore(storage: s.storage);
+    await again.load();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(await s.storage.readBlob(stray), isNull);
+    for (final k in [photo, piece, bodyPhoto]) {
+      expect(await s.storage.readBlob(k), isNotNull, reason: k);
+    }
+    expect(again.looks.single.pieces.single.name, 'Top');
+    expect(again.tryOnBody!.joints, _joints);
+    // a backup carries them to another phone
+    final backup = await again.exportAll();
+    final other = AppStore(storage: MemStorage());
+    await other.load();
+    await other.importAll(backup);
+    expect(other.looks.single.id, 'l1');
+    expect(await other.blob(piece), isNotNull);
+    expect(await other.blob(bodyPhoto), isNotNull);
+    // a new try-on photo replaces the old one's picture
+    final newer = await other.putBlob(_jpg(20, 40), 'jpg');
+    await other.setTryOnBody(TryOnBody(newer, 20, 40, _joints));
+    expect(await other.storage.readBlob(bodyPhoto), isNull);
+  });
+}

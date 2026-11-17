@@ -128,6 +128,14 @@ class _WhyScreenState extends State<WhyScreen> {
                 ],
               ),
             ),
+            if (pieces.any((p) => p.item?.image != null)) ...[
+              IconBtn(
+                Icons.accessibility_new_rounded,
+                label: 'Try it on',
+                onTap: () => context.go('/tryon?ids=${pieces.where((p) => p.item?.image != null).map((p) => p.key).join(',')}'),
+              ),
+              const SizedBox(width: 8),
+            ],
             IconBtn(Icons.ios_share_rounded, label: 'Share this outfit', onTap: () => _share(o)),
           ],
         ),

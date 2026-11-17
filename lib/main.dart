@@ -12,6 +12,7 @@ import 'screens/outfits.dart';
 import 'screens/profile.dart';
 import 'screens/shop.dart';
 import 'screens/trip.dart';
+import 'screens/tryon.dart';
 import 'store/app_store.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
@@ -169,6 +170,10 @@ Route<dynamic>? onRoute(RouteSettings settings) {
         page = BuilderScreen(withId: q['with']);
       case 'look':
         page = ShopLook(ids: ids());
+      case 'looks':
+        page = seg.length >= 2 ? LookScreen(id: seg[1]) : AddLookScreen(link: q['link']);
+      case 'tryon':
+        page = TryOnScreen(ids: ids(), lookId: q['look']);
       case 'product':
         if (seg.length >= 2) page = ProductPage(id: seg[1]);
       case 'leaving':

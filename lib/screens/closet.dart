@@ -123,6 +123,16 @@ void showAddSheet(BuildContext context) => showFSheet(
           context.go('/scan');
         },
       ),
+      ListRow(
+        icon: Icons.add_link_rounded,
+        title: 'From a link or a picture',
+        subtitle: 'A shop page or any outfit — kept as a look to try on',
+        chevron: true,
+        onTap: () {
+          Navigator.pop(c);
+          context.go('/looks');
+        },
+      ),
     ],
   ),
 );

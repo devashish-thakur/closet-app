@@ -14,6 +14,7 @@ import '../nav.dart';
 import '../store/app_store.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
+import 'import.dart' show LooksStrip;
 
 part 'outfits/why.dart';
 part 'outfits/planner.dart';

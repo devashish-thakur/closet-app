@@ -1,0 +1,85 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:fitted/tryon/fit.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// The fit must match the reference implementation (the one whose results were checked by eye
+/// on real photos): same skeletons, same mesh, for flat-lays, worn cutouts, trousers and skirts.
+void main() {
+  final ref = jsonDecode(File('test/fixtures/tryon_fit.json').readAsStringSync()) as Map<String, dynamic>;
+  List<V2> pts(Object? l) => [for (final p in l as List) V2((p[0] as num).toDouble(), (p[1] as num).toDouble())];
+
+  GarmentMask shape(Map<String, dynamic> s) {
+    final w = s['w'] as int, h = s['h'] as int;
+    final a = Uint8List(w * h);
+    for (final r in s['rects'] as List) {
+      for (var y = r[1] as int; y < (r[3] as int); y++) {
+        a.fillRange(y * w + (r[0] as int), y * w + (r[2] as int), 1);
+      }
+    }
+    return GarmentMask(w, h, a);
+  }
+
+  for (final c in (ref['cases'] as List).cast<Map<String, dynamic>>()) {
+    final name = '${c['shape']} on a ${c['body']} body${c['worn'] == true ? ' (worn cutout)' : ''}';
+    test('fit matches the reference: $name', () {
+      final s = (ref['shapes'] as Map)[c['shape']] as Map<String, dynamic>;
+      final mesh = fitGarment(
+        shape(s),
+        pts((ref['bodies'] as Map)[c['body']]),
+        lower: s['lower'] as bool,
+        wearer: c['worn'] == true ? pts(ref['wearer']) : null,
+      );
+      expect(mesh.skeleton.s, closeTo((c['s'] as num).toDouble(), 1e-6));
+      final g = pts(c['G']), t = pts(c['T']);
+      // (trousers leave the unused arm joints at zero)
+      for (var i = 0; i < jointCount; i++) {
+        expect((mesh.skeleton.g[i] - g[i]).len, lessThan(0.75), reason: 'garment joint $i: ${mesh.skeleton.g[i]} vs ${g[i]}');
+        expect((mesh.skeleton.t[i] - t[i]).len, lessThan(0.01), reason: 'body joint $i');
+      }
+      expect(mesh.src.length ~/ 2, c['n']);
+      expect(mesh.indices.length ~/ 3, c['tris']);
+      final dst = (c['dst'] as List).cast<num>();
+      var worst = 0.0;
+      for (var k = 0; k * 2 < dst.length; k++) {
+        final i = k * 7;
+        final d = V2(mesh.dst[i * 2] - dst[k * 2], mesh.dst[i * 2 + 1] - dst[k * 2 + 1]).len;
+        if (d > worst) worst = d;
+      }
+      expect(worst, lessThan(1.5), reason: 'mesh corners drift from the reference');
+    });
+  }
+
+  test('a tee lands on the shoulders and its sleeves follow the arms', () {
+    final s = (ref['shapes'] as Map)['tee'] as Map<String, dynamic>;
+    final body = pts((ref['bodies'] as Map)['straight']);
+    final mesh = fitGarment(shape(s), body, lower: false);
+    final sk = mesh.skeleton;
+    // the shoulder seams sit just outside the joints, level with them
+    expect(sk.t[jLS].x, greaterThan(body[jLS].x));
+    expect(sk.t[jRS].x, lessThan(body[jRS].x));
+    // the flat sleeve pointed sideways; on the body it hangs along the upper arm (mostly down)
+    final sleeve = Affine.limb(sk.g[jLS], sk.g[jLE], sk.t[jLS], sk.t[jLE], sk.s);
+    final tip = sleeve.apply(const V2(188, 45)), root = sleeve.apply(sk.g[jLS]);
+    expect((tip.y - root.y).abs(), greaterThan((tip.x - root.x).abs()));
+  });
+
+  test('trousers longer than the leg stop at the ankle; shorts stay short', () {
+    final body = pts((ref['bodies'] as Map)['straight']);
+    double hemY(String name) {
+      final s = (ref['shapes'] as Map)[name] as Map<String, dynamic>;
+      final mesh = fitGarment(shape(s), body, lower: true);
+      var y = 0.0;
+      for (var i = 0; i < mesh.indices.length; i++) {
+        final v = mesh.dst[mesh.indices[i] * 2 + 1];
+        if (v > y) y = v;
+      }
+      return y;
+    }
+
+    expect(hemY('trousers'), inInclusiveRange(body[jLA].y - 45, body[jLA].y + 45));
+    expect(hemY('shorts'), lessThan(body[jLK].y + 30));
+  });
+}

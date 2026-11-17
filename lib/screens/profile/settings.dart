@@ -126,6 +126,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onTap: _backingUp ? null : _backup,
             ),
             ListRow(icon: I.upload, title: 'Restore from a backup', onTap: _restore),
+            if (s.tryOnBody != null)
+              ListRow(
+                icon: Icons.accessibility_new_rounded,
+                title: 'Try-on photo',
+                subtitle: 'Kept on this phone to try outfits on',
+                trailing: Btn(
+                  'Delete',
+                  kind: BtnKind.link,
+                  color: T.danger,
+                  onTap: () async {
+                    if (!await confirm(context, 'Delete your try-on photo?', 'You can take a new one any time.')) return;
+                    await s.setTryOnBody(null);
+                  },
+                ),
+              ),
             ListRow(icon: I.user, title: 'Sizes, occasions & stores', chevron: true, onTap: () => context.go('/setup?next=back')),
           ]),
         ),

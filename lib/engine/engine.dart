@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 import 'package:image/image.dart' as im;
 
+import '../tryon/pose.dart';
 import 'colors.dart';
 import 'imageops.dart';
 import 'pipeline.dart';
@@ -22,7 +23,12 @@ class CutoutGarment {
   final List<String> notes;
   final bool patterned;
   final String? style; // skirt / shorts / trousers for lower garments, when the shape says so
-  CutoutGarment(this.label, this.png, this.src, this.w, this.h, this.colours, this.notes, {this.patterned = false, this.style});
+  final int ox, oy; // where the cutout's corner was in the (working-size) photo
+
+  /// For a garment cut from a photo of someone wearing it: where that person's joints are, in
+  /// cutout pixels (x, y pairs; see tryon/fit.dart). The try-on uses them to fit the garment.
+  List<double>? joints;
+  CutoutGarment(this.label, this.png, this.src, this.w, this.h, this.colours, this.notes, {this.patterned = false, this.style, this.ox = 0, this.oy = 0, this.joints});
 }
 
 class CutoutResult {
@@ -202,6 +208,22 @@ class CutoutEngine {
     p('Separating garments', 0.62);
     final out = await finishInBackground(img, P, F, p);
     lap('post');
+    if (out.person && out.garments.isNotEmpty) {
+      // someone is wearing these: note where their joints are, so the try-on can fit the pieces
+      try {
+        final pose = await poseFinder(img);
+        if (pose != null && pose.score >= 0.5) {
+          for (final g in out.garments) {
+            g.joints = [
+              for (final j in pose.joints) ...[j.x - g.ox, j.y - g.oy],
+            ];
+          }
+        }
+      } catch (e) {
+        debugPrint('Pose not found for this photo: $e');
+      }
+      lap('pose');
+    }
     out.timings.addAll(timings);
     p('Done', 1);
     return out;
@@ -244,6 +266,8 @@ CutoutResult _finish(RGBImage img, List<Float32List> P, Float32List F, Progress 
         g.colours,
         g.notes,
         patterned: isPatterned(g.rgb!, g.alpha!, cw, ch),
+        ox: b[0],
+        oy: b[1],
         style: partial
             ? (g.label == 'full' ? 'dress' : null)
             : switch (g.label) {

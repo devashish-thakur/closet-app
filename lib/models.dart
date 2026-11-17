@@ -55,6 +55,7 @@ class Item {
   bool arriving; // bought through the app, not yet photographed
   bool inWash; // in the laundry: left out of outfit picks
   bool patterned; // stripes, checks, prints
+  List<double>? joints; // cut from a worn photo: the wearer's joints in cutout pixels (for the try-on)
 
   Item({
     required this.id,
@@ -77,6 +78,7 @@ class Item {
     this.arriving = false,
     this.inWash = false,
     this.patterned = false,
+    this.joints,
   }) : occasions = occasions ?? [],
        seasons = seasons ?? [],
        notes = notes ?? [];
@@ -104,6 +106,7 @@ class Item {
     'arriving': arriving,
     'inWash': inWash,
     'patterned': patterned,
+    'joints': ?joints,
   };
 
   factory Item.fromJson(Map<String, dynamic> j) => Item(
@@ -127,6 +130,104 @@ class Item {
     arriving: j['arriving'] as bool? ?? false,
     inWash: j['inWash'] as bool? ?? false,
     patterned: j['patterned'] as bool? ?? false,
+    joints: _nums(j['joints']),
+  );
+}
+
+List<double>? _nums(Object? v) => v is List && v.isNotEmpty ? [for (final e in v) (e as num).toDouble()] : null;
+
+/// The full-body photo clothes are tried on, and where the person's joints are in it.
+class TryOnBody {
+  final String photo; // blob key (JPEG)
+  final int w, h;
+  final List<double> joints; // x, y pairs in photo pixels (see tryon/fit.dart)
+  TryOnBody(this.photo, this.w, this.h, this.joints);
+  Map<String, dynamic> toJson() => {'photo': photo, 'w': w, 'h': h, 'joints': joints};
+  static TryOnBody? fromJson(Object? j) {
+    if (j is! Map || j['photo'] is! String) return null;
+    final joints = _nums(j['joints']);
+    if (joints == null || joints.length != 24) return null;
+    return TryOnBody(j['photo'] as String, (j['w'] as num).toInt(), (j['h'] as num).toInt(), joints);
+  }
+}
+
+/// One garment separated from a picture of a look (not in the closet unless the user adds it).
+class LookPiece {
+  final String image; // blob key of the transparent PNG cutout
+  final String? srcCrop;
+  final int w, h;
+  Category category;
+  String name;
+  final String? style;
+  final List<ColourInfo> colours;
+  final bool patterned;
+  final List<double>? joints;
+  String? itemId; // the closet item made from it, once added
+  LookPiece({
+    required this.image,
+    this.srcCrop,
+    required this.w,
+    required this.h,
+    required this.category,
+    required this.name,
+    this.style,
+    required this.colours,
+    this.patterned = false,
+    this.joints,
+    this.itemId,
+  });
+  Map<String, dynamic> toJson() => {
+    'image': image,
+    'srcCrop': srcCrop,
+    'w': w,
+    'h': h,
+    'category': category.name,
+    'name': name,
+    'style': style,
+    'colours': colours.map((c) => c.toJson()).toList(),
+    'patterned': patterned,
+    'joints': ?joints,
+    'itemId': ?itemId,
+  };
+  factory LookPiece.fromJson(Map<String, dynamic> j) => LookPiece(
+    image: j['image'] as String,
+    srcCrop: j['srcCrop'] as String?,
+    w: (j['w'] as num).toInt(),
+    h: (j['h'] as num).toInt(),
+    category: categoryFrom(j['category'] as String),
+    name: j['name'] as String,
+    style: j['style'] as String?,
+    colours: ((j['colours'] as List?) ?? []).map((c) => ColourInfo.fromJson(Map<String, dynamic>.from(c as Map))).toList(),
+    patterned: j['patterned'] as bool? ?? false,
+    joints: _nums(j['joints']),
+    itemId: j['itemId'] as String?,
+  );
+}
+
+/// A look made from a picture or a shop link: the picture, where it came from, and its garments.
+class SavedLook {
+  final String id;
+  final int createdAt;
+  String name;
+  final String? link; // the page it came from, if it came from a link
+  final String? photo; // blob key of the picture (small JPEG)
+  final List<LookPiece> pieces;
+  SavedLook({required this.id, required this.createdAt, required this.name, this.link, this.photo, required this.pieces});
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'createdAt': createdAt,
+    'name': name,
+    'link': link,
+    'photo': photo,
+    'pieces': pieces.map((p) => p.toJson()).toList(),
+  };
+  factory SavedLook.fromJson(Map<String, dynamic> j) => SavedLook(
+    id: j['id'] as String,
+    createdAt: (j['createdAt'] as num).toInt(),
+    name: j['name'] as String? ?? 'Look',
+    link: j['link'] as String?,
+    photo: j['photo'] as String?,
+    pieces: ((j['pieces'] as List?) ?? []).map((p) => LookPiece.fromJson(Map<String, dynamic>.from(p as Map))).toList(),
   );
 }
 

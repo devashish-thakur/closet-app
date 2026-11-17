@@ -2,11 +2,15 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show Clipboard;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../engine/colors.dart';
 import '../engine/engine.dart';
+import '../logic/linkimport.dart';
 import '../logic/outfits.dart';
 import '../models.dart';
 import '../nav.dart';
@@ -18,6 +22,7 @@ part 'import/queue.dart';
 part 'import/photos.dart';
 part 'import/scan.dart';
 part 'import/widgets.dart';
+part 'import/looks.dart';
 
 /// Give an existing item (a sample, or one bought through the app) a real cutout from a photo.
 Future<void> addPhotoToItem(BuildContext context, Item item) async {

@@ -1,0 +1,461 @@
+part of '../import.dart';
+
+// Looks from a picture or a shop link: the clothes in it are separated (on the phone) and kept
+// together as a look, which can be tried on or added to the closet piece by piece.
+
+class AddLookScreen extends StatefulWidget {
+  /// A link or picture to start with (shared into the app).
+  final String? link;
+  final Uint8List? picture;
+  const AddLookScreen({super.key, this.link, this.picture});
+  @override
+  State<AddLookScreen> createState() => _AddLookScreenState();
+}
+
+class _AddLookScreenState extends State<AddLookScreen> {
+  final field = TextEditingController();
+  String? busy; // what is happening now, in words
+  double fraction = 0;
+  String? error;
+  PagePictures? page; // pictures to choose from
+  Uri? pageUrl;
+  int _ask = 0; // only the latest request may change the screen
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.link != null) field.text = widget.link!;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (widget.picture != null) {
+        _cut(widget.picture!);
+      } else if (widget.link != null) {
+        _open();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _ask++;
+    field.dispose();
+    super.dispose();
+  }
+
+  Future<void> _paste() async {
+    final t = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+    if (!mounted) return;
+    if (linkIn(t) == null) return context.toast('No link on the clipboard');
+    setState(() => field.text = linkIn(t).toString());
+    await _open();
+  }
+
+  Future<void> _open() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final url = linkIn(field.text);
+    if (url == null) return setState(() => error = 'That does not look like a link');
+    final ask = ++_ask;
+    setState(() {
+      busy = 'Opening ${siteName(url)}';
+      fraction = 0;
+      error = null;
+      page = null;
+    });
+    try {
+      final (pics, bytes) = await fetchLink(url);
+      if (!mounted || ask != _ask) return;
+      pageUrl = url;
+      if (bytes != null) return await _cut(bytes, link: url);
+      if (pics.images.length == 1) return await _usePicture(pics.images.first, pics, url);
+      setState(() {
+        page = pics;
+        busy = null;
+      });
+    } on LinkImportError catch (e) {
+      if (mounted && ask == _ask) _fail(e.message);
+    } catch (e) {
+      debugPrint('Opening the link failed: $e');
+      if (mounted && ask == _ask) _fail(kIsWeb ? 'Links cannot be opened in the web version — save the picture and choose it instead' : 'Could not open that link');
+    }
+  }
+
+  void _fail(String message) => setState(() {
+    busy = null;
+    error = message;
+  });
+
+  Future<void> _usePicture(String image, PagePictures pics, Uri url) async {
+    final ask = ++_ask;
+    setState(() {
+      busy = 'Getting the picture';
+      fraction = 0;
+      error = null;
+    });
+    try {
+      final bytes = await fetchPicture(image, page: url);
+      if (!mounted || ask != _ask) return;
+      await _cut(bytes, link: url, title: pics.title);
+    } on LinkImportError catch (e) {
+      if (mounted && ask == _ask) _fail(e.message);
+    }
+  }
+
+  Future<void> _choose() async {
+    Uint8List bytes;
+    try {
+      final f = await ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: false);
+      if (f == null) return;
+      bytes = await f.readAsBytes();
+    } catch (_) {
+      if (mounted) context.toast('Could not open your photos');
+      return;
+    }
+    if (mounted) await _cut(bytes);
+  }
+
+  /// Separate the clothes in a picture and keep them as a look.
+  Future<void> _cut(Uint8List bytes, {Uri? link, String? title}) async {
+    final ask = ++_ask;
+    final store = context.storeRead;
+    final nav = Navigator.of(context);
+    setState(() {
+      busy = 'Starting';
+      fraction = 0;
+      error = null;
+    });
+    try {
+      final r = await cutoutProcessor(
+        bytes,
+        onProgress: (stage, f) {
+          if (mounted && ask == _ask) {
+            setState(() {
+              busy = stage;
+              fraction = f;
+            });
+          }
+        },
+      );
+      if (!mounted || ask != _ask) return;
+      if (r.garments.isEmpty) return _fail('No clothes found in that picture — try one that shows the outfit clearly');
+      final look = await saveLook(store, r, link: link, title: title);
+      if (!mounted || ask != _ask) return;
+      unawaited(nav.pushReplacementNamed('/looks/${look.id}'));
+    } catch (e) {
+      debugPrint('Making the look failed: $e');
+      if (mounted && ask == _ask) _fail(cutoutErrorMessage(e, modelsReady: cutoutProcessor != CutoutEngine.instance.process || CutoutEngine.instance.ready));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pics = page;
+    return Screen(
+      children: [
+        Row(
+          children: [
+            const BackBtn(),
+            const SizedBox(width: 12),
+            Expanded(child: Text('Look from a picture', style: T.h2)),
+          ],
+        ),
+        Text(
+          'Paste a link from Myntra, Nykaa, Amazon, Flipkart or Instagram, or choose any picture. The clothes in it are separated on your phone and kept as a look you can try on.',
+          style: T.smallMuted,
+        ),
+        if (busy != null)
+          FCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('$busy…', style: T.small.copyWith(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 10),
+                ProgressBar(fraction),
+                const SizedBox(height: 10),
+                Btn(
+                  'Cancel',
+                  kind: BtnKind.link,
+                  onTap: () => setState(() {
+                    _ask++;
+                    busy = null;
+                  }),
+                ),
+              ],
+            ),
+          )
+        else ...[
+          FCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const FieldLabel('Link'),
+                TextField(
+                  controller: field,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
+                  textInputAction: TextInputAction.go,
+                  onSubmitted: (_) => _open(),
+                  decoration: const InputDecoration(hintText: 'https://…'),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Btn('Paste', kind: BtnKind.ghost, small: true, icon: Icons.content_paste_rounded, onTap: _paste),
+                    const SizedBox(width: 10),
+                    Expanded(child: Btn('Find the look', small: true, block: true, onTap: _open)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (error != null) Banner2(error!, tone: Tone.warn, icon: I.info),
+          if (pics != null) ...[
+            Text('Which picture shows the look?', style: T.h3),
+            Grid2(
+              children: [
+                for (final url in pics.images)
+                  Pressable(
+                    onTap: () => _usePicture(url, pics, pageUrl!),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: AspectRatio(
+                        aspectRatio: 3 / 4,
+                        child: Image.network(
+                          url,
+                          fit: BoxFit.cover,
+                          cacheWidth: 360,
+                          errorBuilder: (_, _, _) => Container(color: T.fill, alignment: Alignment.center, child: Icon(I.photo, color: T.muted)),
+                          loadingBuilder: (c, child, p) => p == null ? child : Container(color: T.fill),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          ListGroup([ListRow(icon: I.photo, title: 'Choose a picture', subtitle: 'A saved photo or a screenshot', chevron: true, onTap: _choose)]),
+        ],
+      ],
+    );
+  }
+}
+
+/// Keep the garments the engine found in one picture as a look.
+Future<SavedLook> saveLook(AppStore store, CutoutResult r, {Uri? link, String? title}) async {
+  final pieces = <LookPiece>[];
+  for (final g in r.garments) {
+    final cat = _labelToCat[g.label] ?? Category.top;
+    pieces.add(
+      LookPiece(
+        image: await store.putBlob(g.png, 'png'),
+        srcCrop: await store.putBlob(g.src, 'jpg'),
+        w: g.w,
+        h: g.h,
+        category: cat,
+        name: defaultName(cat, g.colours.map((c) => c.name).toList(), patterned: g.patterned, style: g.style),
+        style: g.style ?? _defaultStyle[cat],
+        colours: g.colours,
+        patterned: g.patterned,
+        joints: g.joints,
+      ),
+    );
+  }
+  var name = (title ?? '').trim();
+  if (name.length > 60) name = '${name.substring(0, 57).trimRight()}…';
+  if (name.isEmpty) name = link != null ? 'Look from ${siteName(link)}' : 'Look from a picture';
+  final look = SavedLook(
+    id: uid(),
+    createdAt: DateTime.now().millisecondsSinceEpoch,
+    name: name,
+    link: link?.toString(),
+    photo: await store.putBlob(r.thumb, 'jpg'),
+    pieces: pieces,
+  );
+  store.putLook(look);
+  return look;
+}
+
+/// One look: its picture, its pieces, try it on, add pieces to the closet.
+class LookScreen extends StatelessWidget {
+  final String id;
+  const LookScreen({super.key, required this.id});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.store;
+    final look = s.look(id);
+    if (look == null) {
+      return Screen(
+        children: [
+          const Row(children: [BackBtn()]),
+          const EmptyState(icon: I.layers, text: 'This look is no longer here.'),
+        ],
+      );
+    }
+    final link = look.link == null ? null : Uri.tryParse(look.link!);
+    final wearable = look.pieces.where((p) => p.category != Category.accessory && p.category != Category.shoes).isNotEmpty;
+    return Screen(
+      bottom: ActionBar(
+        children: [
+          Expanded(
+            child: Btn('Try it on', block: true, icon: Icons.accessibility_new_rounded, onTap: wearable ? () => context.go('/tryon?look=${look.id}') : null),
+          ),
+        ],
+      ),
+      children: [
+        Row(
+          children: [
+            const BackBtn(),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(look.name, style: T.h2, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  Text(plural(look.pieces.length, 'piece'), style: T.smallMuted),
+                ],
+              ),
+            ),
+            IconBtn(
+              I.trash,
+              label: 'Delete this look',
+              onTap: () async {
+                if (!await confirm(context, 'Delete this look?', 'Pieces you added to your closet stay there.')) return;
+                if (!context.mounted) return;
+                Navigator.of(context).pop();
+                await s.deleteLook(look.id);
+              },
+            ),
+          ],
+        ),
+        if (look.photo != null)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(T.radius),
+            child: Container(
+              color: T.fill,
+              height: 300,
+              child: BlobImage(look.photo!, fit: BoxFit.contain),
+            ),
+          ),
+        if (link != null)
+          ListGroup([
+            ListRow(
+              icon: I.external,
+              title: 'Open on ${siteName(link)}',
+              chevron: true,
+              onTap: () async {
+                final ok = await launchUrl(link, mode: LaunchMode.externalApplication).catchError((_) => false);
+                if (!ok && context.mounted) context.toast('Could not open the page');
+              },
+            ),
+          ]),
+        Text('In this look', style: T.h3),
+        Grid2(
+          children: [
+            for (final p in look.pieces)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: Container(
+                      color: T.card,
+                      height: 170,
+                      padding: const EdgeInsets.all(10),
+                      alignment: Alignment.center,
+                      child: BlobImage(p.image, decodeWidth: 400),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(p.name, style: T.b14, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(catInfo(p.category).label, style: T.tinyMuted),
+                        const SizedBox(height: 6),
+                        if (p.itemId != null && s.item(p.itemId!) != null)
+                          Btn('In your closet', small: true, kind: BtnKind.done, icon: I.check, onTap: () => context.go('/item/${p.itemId}'))
+                        else
+                          Btn(
+                            'Add to closet',
+                            small: true,
+                            kind: BtnKind.ghost,
+                            icon: I.plus,
+                            onTap: () {
+                              s.addLookPiece(look, p);
+                              context.toast('${p.name} added to your closet');
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Saved looks as a strip, with a way to add one (for the Saved outfits view).
+class LooksStrip extends StatelessWidget {
+  const LooksStrip({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final s = context.store;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text('Looks from pictures', style: T.h3)),
+            Btn('Add a look', kind: BtnKind.link, onTap: () => context.go('/looks')),
+          ],
+        ),
+        if (s.looks.isEmpty)
+          Pressable(
+            onTap: () => context.go('/looks'),
+            child: FCard(
+              child: Row(
+                children: [
+                  Icon(Icons.add_link_rounded, color: T.accent),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text('Share a shop link or any outfit picture — see the pieces, and how it looks on you.', style: T.small)),
+                ],
+              ),
+            ),
+          )
+        else
+          HScroll(
+            children: [
+              for (final l in s.looks)
+                Pressable(
+                  onTap: () => context.go('/looks/${l.id}'),
+                  child: SizedBox(
+                    width: 132,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(18),
+                          child: Container(
+                            color: T.fill,
+                            width: 132,
+                            height: 168,
+                            child: l.photo == null ? Icon(I.layers, color: T.muted) : BlobImage(l.photo!, fit: BoxFit.cover, decodeWidth: 300),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(l.name, style: T.b14, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(plural(l.pieces.length, 'piece'), style: T.tinyMuted),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}

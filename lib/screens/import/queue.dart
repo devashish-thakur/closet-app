@@ -57,6 +57,7 @@ class Found {
     'notes': g.notes,
     'patterned': g.patterned,
     'style': g.style,
+    'joints': ?g.joints,
     'include': include,
     'category': category.name,
     'name': name,
@@ -108,6 +109,7 @@ class CutoutQueue extends ChangeNotifier {
         ((m['notes'] as List?) ?? []).map((e) => '$e').toList(),
         patterned: m['patterned'] as bool? ?? false,
         style: m['style'] as String?,
+        joints: m['joints'] is List ? [for (final e in m['joints'] as List) (e as num).toDouble()] : null,
       );
       found.add(
         Found(m['key'] as String, g, categoryFrom(m['category'] as String), m['name'] as String)
@@ -250,6 +252,7 @@ class CutoutQueue extends ChangeNotifier {
           source: source,
           notes: f.g.notes,
           patterned: f.g.patterned,
+          joints: f.g.joints,
         ),
       );
     }

@@ -36,6 +36,7 @@ class _SavedViewState extends State<SavedView> {
           HScroll(
             children: [for (final c in cols) FChip(c == 'All' ? 'All · ${outfits.length}' : c, on: col == c, onTap: () => setState(() => col = c))],
           ),
+        const LooksStrip(),
         if (outfits.isEmpty)
           EmptyState(
             icon: I.heart,

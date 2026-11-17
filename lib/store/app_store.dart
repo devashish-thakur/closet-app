@@ -48,6 +48,7 @@ class AppStore extends ChangeNotifier {
   Map<String, Plan> plans = {};
   Map<String, WishEntry> wishlist = {};
   List<Click> clicks = [];
+  List<SavedLook> looks = []; // looks made from pictures and shop links
   Map<String, dynamic> settings = {};
 
   Catalog? catalog;
@@ -100,6 +101,7 @@ class AppStore extends ChangeNotifier {
     outfits.removeWhere((o) => o.itemIds.isEmpty);
     wishlist = {for (final w in list('wishlist').map(WishEntry.fromJson)) w.productId: w};
     clicks = list('clicks').map(Click.fromJson).toList();
+    looks = list('looks').map(SavedLook.fromJson).toList();
     settings = Map<String, dynamic>.from((j['settings'] as Map?) ?? {});
   }
 
@@ -112,6 +114,7 @@ class AppStore extends ChangeNotifier {
     'plans': plans.values.map((e) => e.toJson()).toList(),
     'wishlist': wishlist.values.map((e) => e.toJson()).toList(),
     'clicks': clicks.map((e) => e.toJson()).toList(),
+    'looks': looks.map((e) => e.toJson()).toList(),
     'settings': settings,
   };
 
@@ -151,6 +154,7 @@ class AppStore extends ChangeNotifier {
       final used = <String>{
         catalogCacheKey,
         for (final it in items) ...[?it.image, ?it.srcCrop],
+        ..._lookAndBodyImages,
         for (final m in (settings['pendingImports'] as List?) ?? const []) ...[
           if (m is Map) ...[?m['png'] as String?, ?m['src'] as String?],
         ],
@@ -160,6 +164,90 @@ class AppStore extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('Image clean-up skipped: $e');
+    }
+  }
+
+  /// Images kept for saved looks and the try-on photo.
+  List<String> get _lookAndBodyImages => [
+    for (final l in looks) ...[
+      ?l.photo,
+      for (final p in l.pieces) ...[p.image, ?p.srcCrop],
+    ],
+    ?tryOnBody?.photo,
+  ];
+
+  // ------------------------------------------------------------ looks from pictures
+  SavedLook? look(String id) {
+    for (final l in looks) {
+      if (l.id == id) return l;
+    }
+    return null;
+  }
+
+  void putLook(SavedLook l) {
+    looks.removeWhere((x) => x.id == l.id);
+    looks.insert(0, l);
+    _changed();
+  }
+
+  /// Forget a look; its pictures go too, except cutouts that became closet items.
+  Future<void> deleteLook(String id) async {
+    final l = look(id);
+    if (l == null) return;
+    looks.remove(l);
+    _changed();
+    final kept = {
+      for (final it in items) ...[?it.image, ?it.srcCrop],
+    };
+    for (final k in [
+      ?l.photo,
+      for (final p in l.pieces) ...[p.image, ?p.srcCrop],
+    ]) {
+      if (kept.contains(k)) continue;
+      _dropBlob(k);
+      await storage.deleteBlob(k).catchError((_) {});
+    }
+  }
+
+  void _dropBlob(String k) {
+    final c = _blobCache.remove(k);
+    if (c != null) _blobBytes -= c.length;
+  }
+
+  /// Put a look's garment in the closet (its pictures are shared with the look).
+  Item addLookPiece(SavedLook l, LookPiece p) {
+    final existing = p.itemId == null ? null : item(p.itemId!);
+    if (existing != null) return existing;
+    final it = Item(
+      id: uid(),
+      createdAt: DateTime.now().millisecondsSinceEpoch,
+      name: p.name,
+      category: p.category,
+      style: p.style,
+      colours: p.colours,
+      warmth: p.category == Category.outer ? 2 : 1,
+      image: p.image,
+      srcCrop: p.srcCrop,
+      imageW: p.w,
+      imageH: p.h,
+      source: 'look',
+      patterned: p.patterned,
+      joints: p.joints,
+    );
+    p.itemId = it.id;
+    putItems([it]);
+    return it;
+  }
+
+  // ------------------------------------------------------------ try-on photo
+  /// The full-body photo clothes are tried on: a picture and where the joints are in it.
+  TryOnBody? get tryOnBody => TryOnBody.fromJson(settings['tryOnBody']);
+  Future<void> setTryOnBody(TryOnBody? b) async {
+    final old = tryOnBody?.photo;
+    setSetting('tryOnBody', b?.toJson());
+    if (old != null && old != b?.photo) {
+      _dropBlob(old);
+      await storage.deleteBlob(old).catchError((_) {});
     }
   }
 
@@ -304,8 +392,9 @@ class AppStore extends ChangeNotifier {
     for (final it in gone) {
       _refsUndo.remove(it.id); // Undo is no longer on offer
       if (item(it.id) != null) continue; // restored
+      final shared = _lookAndBodyImages.toSet(); // an item made from a look shares the look's pictures
       for (final k in [it.image, it.srcCrop]) {
-        if (k == null) continue;
+        if (k == null || shared.contains(k)) continue;
         final c = _blobCache.remove(k);
         if (c != null) _blobBytes -= c.length;
         await storage.deleteBlob(k);
@@ -643,12 +732,12 @@ class AppStore extends ChangeNotifier {
   Future<Uint8List> exportAll() async {
     final j = toJson();
     final blobs = <String, String>{};
-    for (final it in items) {
-      for (final k in [it.image, it.srcCrop]) {
-        if (k == null) continue;
-        final b = await blob(k);
-        if (b != null) blobs[k] = base64Encode(b);
-      }
+    for (final k in <String>{
+      for (final it in items) ...[?it.image, ?it.srcCrop],
+      ..._lookAndBodyImages,
+    }) {
+      final b = await blob(k);
+      if (b != null) blobs[k] = base64Encode(b);
     }
     j['exportedAt'] = DateTime.now().toIso8601String();
     j['blobs'] = blobs;
@@ -658,9 +747,10 @@ class AppStore extends ChangeNotifier {
   /// A backup file the user can keep: a .zip on the phone (streamed), one JSON file elsewhere.
   /// Returns (path, null) or (null, bytes).
   Future<(String?, Uint8List?)> exportBackup() async {
-    final keys = [
+    final keys = <String>{
       for (final it in items) ...[?it.image, ?it.srcCrop],
-    ];
+      ..._lookAndBodyImages,
+    }.toList();
     final path = await storage.exportZip('fitted-closet-${todayISO()}.zip', jsonEncode({...toJson(), 'exportedAt': DateTime.now().toIso8601String()}), keys);
     if (path != null) return (path, null);
     return (null, await exportAll());
@@ -724,6 +814,7 @@ class AppStore extends ChangeNotifier {
     plans = {};
     wishlist = {};
     clicks = [];
+    looks = [];
     settings = {};
     _blobCache.clear();
     _blobBytes = 0;
