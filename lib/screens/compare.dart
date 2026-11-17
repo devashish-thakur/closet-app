@@ -23,16 +23,14 @@ class _CompareScreenState extends State<CompareScreen> {
   TryOnScene? sa, sb;
   bool failed = false;
   String? _builtFor;
-  final _prepared = <String, PreparedPiece>{};
+  final _prepared = PieceCache();
   final shareKey = GlobalKey();
 
   @override
   void dispose() {
     sa?.dispose();
     sb?.dispose();
-    for (final p in _prepared.values) {
-      p.dispose();
-    }
+    _prepared.dispose();
     super.dispose();
   }
 

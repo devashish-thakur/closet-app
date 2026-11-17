@@ -55,6 +55,28 @@ void main() {
     expect(at(out2, 45, 200)[0], greaterThan(150));
   });
 
+  test('a thin sliver along a slanted garment edge is covered too (not taken for a stray streak)', () {
+    for (final slope in [0.5, 1.0, 1.5]) {
+      final photo = canvas(120, 120, 120), clothes = canvas(0, 0, 0), top = canvas(0, 0, 0, 0);
+      for (var y = 150; y < 290; y++) {
+        // the new top's left edge leans out as it goes down; the old red top shows 3 px beyond it
+        final edge = (140 - math.max(0, y - 200) * slope).round();
+        rect(top, edge, y, 200, y + 1, navy);
+        rect(photo, edge - 3, y, 200, y + 1, red);
+        rect(clothes, edge - 3, y, 200, y + 1, [255, 0, 255, 255]);
+      }
+      final out = composeTryOn(ComposeJob(w, h, photo, clothes, joints, [ComposeLayer(top, kindTop, sleeve: [60, 60])]));
+      var stillRed = 0;
+      for (var y = 200; y < 280; y++) {
+        for (var x = 60; x < 200; x++) {
+          final c = at(out, x, y);
+          if (c[0] > 150 && c[1] < 80) stillRed++;
+        }
+      }
+      expect(stillRed, lessThan(20), reason: 'slope $slope');
+    }
+  });
+
   test('the space between trouser legs stays open', () {
     final photo = canvas(120, 120, 120);
     final clothes = canvas(0, 0, 0);

@@ -285,6 +285,7 @@ Uint8List composeTryOn(ComposeJob job) {
     }
 
     final filled = Uint8List(n);
+    final allBefore = Float32List.fromList(allAlpha), topBefore = Float32List.fromList(topAlpha);
     for (var y = math.max(0, shY.floor()); y < h; y++) {
       final row = y * w;
       var x = 0;
@@ -326,24 +327,18 @@ Uint8List composeTryOn(ComposeJob job) {
         }
       }
     }
-    // a fill only a row or two tall is a stray streak (one row happened to qualify): undo it
-    for (var y = 0; y < h; y++) {
-      for (var x = 0; x < w; x++) {
-        final i = y * w + x;
-        if (filled[i] == 0) continue;
-        var tall = 0;
-        for (var dy = -3; dy <= 3; dy++) {
-          final yy = y + dy;
-          if (yy >= 0 && yy < h && filled[yy * w + x] != 0) tall++;
-        }
-        if (tall >= 4) continue;
-        out[i * 4] = src[i * 4];
-        out[i * 4 + 1] = src[i * 4 + 1];
-        out[i * 4 + 2] = src[i * 4 + 2];
-        owner[i] = 0;
-        allAlpha[i] = 0;
-        topAlpha[i] = 0;
-      }
+    // a fill only a row or three tall is a stray streak (a row or two happened to qualify): undo
+    // it. (Measured on each filled piece as a whole: a thin sliver along a slanted edge is tall.)
+    final pieces = components(filled, w, h);
+    for (var i = 0; i < n; i++) {
+      final l = pieces.labels[i];
+      if (l == 0 || pieces.y1[l] - pieces.y0[l] + 1 >= 4) continue;
+      out[i * 4] = src[i * 4];
+      out[i * 4 + 1] = src[i * 4 + 1];
+      out[i * 4 + 2] = src[i * 4 + 2];
+      owner[i] = 0;
+      allAlpha[i] = allBefore[i];
+      topAlpha[i] = topBefore[i];
     }
   }
   // 3. hands, and arms below a sleeve, in front of the clothes (each garment's own sleeve)

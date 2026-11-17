@@ -188,7 +188,32 @@ class PreparedPiece {
   bool get lower => piece.category == Category.bottom;
   FitMesh fit(List<V2> body, {double widen = 1, double lengthen = 1}) =>
       fitGarment(mask, body, lower: lower, wearer: wearer, widen: widen, lengthen: lengthen);
-  void dispose() => image.dispose();
+  bool _disposed = false;
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    image.dispose();
+  }
+}
+
+/// Garments prepared for one screen, by image key, shared by every picture it builds (two
+/// pictures being built at once share one preparation). After [dispose], nothing is kept: a
+/// picture still being built prepares its own and lets them go.
+class PieceCache {
+  final _pieces = <String, Future<PreparedPiece?>>{};
+  bool _closed = false;
+  bool get closed => _closed;
+
+  Future<PreparedPiece?> get(TryPiece p, Future<Uint8List?> Function(String key) blob) =>
+      _closed ? preparePiece(p, blob) : _pieces.putIfAbsent(p.image, () => preparePiece(p, blob));
+
+  void dispose() {
+    _closed = true;
+    for (final f in _pieces.values) {
+      f.then((p) => p?.dispose(), onError: (Object _) {});
+    }
+    _pieces.clear();
+  }
 }
 
 /// Read and prepare one garment; null when it cannot be placed on a body (shoes, accessories,
@@ -237,14 +262,14 @@ Paint garmentPaint(ui.Image img, {double opacity = 1}) => Paint()
 /// Build the picture. [blob] reads a stored image by key.
 ///
 /// [plain]: the person on a plain studio background (once the photo's clothes pass is done).
-/// [cache]: garments prepared by an earlier picture, by image key (kept there for the next one;
-/// whoever owns the cache disposes them).
+/// [cache]: garments prepared by an earlier picture (kept there for the next one; whoever owns
+/// the cache disposes them).
 Future<TryOnScene> buildTryOn(
   TryOnBody body,
   List<TryPiece> pieces,
   Future<Uint8List?> Function(String key) blob, {
   bool plain = false,
-  Map<String, PreparedPiece>? cache,
+  PieceCache? cache,
 }) async {
   final photoBytes = await blob(body.photo);
   if (photoBytes == null) throw StateError('The try-on photo is missing');
@@ -284,8 +309,7 @@ Future<TryOnScene> buildTryOn(
     ui.Vertices? vertices;
     ui.Image? layerImg;
     try {
-      prepared = cache?[p.image] ?? await preparePiece(p, blob);
-      if (prepared != null && cache != null) cache[p.image] = prepared;
+      prepared = cache == null ? await preparePiece(p, blob) : await cache.get(p, blob);
       if (prepared == null) {
         left.add(p);
         continue;
@@ -328,7 +352,8 @@ Future<TryOnScene> buildTryOn(
     } finally {
       layerImg?.dispose();
       vertices?.dispose();
-      if (cache == null) prepared?.dispose();
+      // (a cache closed meanwhile has let its own go; disposing twice is harmless)
+      if (cache == null || cache.closed) prepared?.dispose();
     }
   }
   final job = ComposeJob(w, h, photoPx, clothes, jointsToList(joints), layers, plain: plain);

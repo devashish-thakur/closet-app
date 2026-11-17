@@ -281,6 +281,33 @@ void main() {
     });
   });
 
+  testWidgets('two pictures built at once share one preparation of each garment', (t) async {
+    final s = AppStore(storage: MemStorage());
+    await t.runAsync(() async {
+      await s.load();
+      final body = TryOnBody(await s.putBlob(_jpg(300, 600), 'jpg'), 300, 600, _joints);
+      final tee = TryPiece(name: 'Tee', image: await s.putBlob(_png(80, 90, 250, 250, 250), 'png'), category: Category.top);
+      var reads = 0;
+      Future<Uint8List?> blob(String k) {
+        if (k == tee.image) reads++;
+        return s.blob(k);
+      }
+
+      final cache = PieceCache();
+      final both = await Future.wait([buildTryOn(body, [tee], blob, cache: cache), buildTryOn(body, [tee], blob, cache: cache)]);
+      expect(reads, 1);
+      for (final sc in both) {
+        expect(sc.shown.single.name, 'Tee');
+        sc.dispose();
+      }
+      cache.dispose();
+      // closed: a later picture still works, preparing its own
+      final late = await buildTryOn(body, [tee], blob, cache: cache);
+      expect(late.shown.single.name, 'Tee');
+      late.dispose();
+    });
+  });
+
   test('the clothes pass for an old photo never overwrites a newer photo; the newer one is done next', () async {
     final s = AppStore(storage: MemStorage());
     await s.load();

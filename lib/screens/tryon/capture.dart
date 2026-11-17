@@ -46,8 +46,10 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
   (double, double, double)? _track; // where the person was in the last frame
   final _smooth = JointSmoother();
   DateTime? _steadySince;
+  DateTime? _holdUntil; // after "Wait": no countdown before this
   List<int> _rotations = const [0];
   int _rotation = 0, _misses = 0;
+  bool _rotationFound = false;
 
   static const firstCount = 5, retryCount = 4, liveCount = 3;
   static const steady = Duration(milliseconds: 800);
@@ -91,7 +93,7 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
         setState(() {
           cam = null;
           _fits = const [];
-          if (step != _Step.ready) step = _Step.live;
+          if (step != _Step.ready) step = _liveFailed ? _Step.ready : _Step.live;
         });
         _stopFollowing(c).whenComplete(c.dispose);
       }
@@ -265,7 +267,7 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
       _track = null;
       _smooth.reset();
       // a phone that turns its frames another way than it says: try the next way
-      if (!kIsWeb && ++_misses >= 8 && _rotations.length > 1) {
+      if (!kIsWeb && !_rotationFound && ++_misses >= 8 && _rotations.length > 1) {
         _misses = 0;
         _rotation++;
       }
@@ -279,6 +281,7 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
       return;
     }
     _misses = 0;
+    _rotationFound = true; // this way round is right: keep it
     _track = pose.next;
     final fw = img.w.toDouble(), fh = img.h.toDouble();
     final joints = jointsFromList(_smooth.add(jointsToList(pose.joints), jump: 0.12 * math.max(fw, fh)));
@@ -302,8 +305,13 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
         _steadySince = null;
         if (step == _Step.counting) _cancelCount();
       } else {
-        _steadySince ??= now;
-        if (step == _Step.live && now.difference(_steadySince!) >= steady) _countDown(liveCount);
+        final held = _holdUntil != null && now.isBefore(_holdUntil!);
+        if (held) {
+          _steadySince = null;
+        } else {
+          _steadySince ??= now;
+          if (step == _Step.live && now.difference(_steadySince!) >= steady) _countDown(liveCount);
+        }
       }
     });
   }
@@ -311,6 +319,14 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
   void _cancelCount() {
     _timer?.cancel();
     step = _Step.live;
+    // a fresh steady spell is needed before it counts again
+    _steadySince = null;
+  }
+
+  /// "Wait": no countdown for a few seconds, however still the person stands.
+  void _wait() {
+    setState(_cancelCount);
+    _holdUntil = DateTime.now().add(const Duration(seconds: 4));
   }
 
   // ------------------------------------------------------------------ counting down, taking it
@@ -327,6 +343,7 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
     camIndex = (camIndex + 1) % cams.length;
     _rotations = const [0];
     _rotation = 0;
+    _rotationFound = false;
     await _initCamera();
   }
 
@@ -563,7 +580,7 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
                       step == _Step.counting ? 'Wait' : 'Take it now',
                       block: true,
                       kind: BtnKind.ghost,
-                      onTap: step == _Step.counting ? () => setState(_cancelCount) : _shoot,
+                      onTap: step == _Step.counting ? _wait : _shoot,
                     )
                   else if (running)
                     Btn('Stop', block: true, kind: BtnKind.ghost, onTap: _stop)

@@ -158,15 +158,13 @@ class _TryOnScreenState extends State<TryOnScreen> {
   final off = <String>{}; // pieces taken off (by image key)
   final added = <String>[]; // closet items put on as well (ids)
   bool _prepareSoon = false; // the clothes pass is about to start
-  final _prepared = <String, PreparedPiece>{}; // garments ready to fit, kept while the screen is open
+  final _prepared = PieceCache(); // garments ready to fit, kept while the screen is open
   final shareKey = GlobalKey();
 
   @override
   void dispose() {
     scene?.dispose();
-    for (final p in _prepared.values) {
-      p.dispose();
-    }
+    _prepared.dispose();
     super.dispose();
   }
 
