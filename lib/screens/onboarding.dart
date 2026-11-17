@@ -197,24 +197,24 @@ class _SetupState extends State<Setup> {
         Row(
           children: [
             const BackBtn(),
-            const Spacer(),
-            SizedBox(
-              width: 150,
-              child: Row(
-                children: [
-                  for (var i = 0; i < 3; i++) ...[
-                    if (i > 0) const SizedBox(width: 6),
-                    Expanded(
-                      child: Container(
-                        height: 5,
-                        decoration: BoxDecoration(color: i < 2 ? T.accent : T.line, borderRadius: BorderRadius.circular(3)),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 28),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < 3; i++) ...[
+                      if (i > 0) const SizedBox(width: 6),
+                      Expanded(
+                        child: Container(
+                          height: 5,
+                          decoration: BoxDecoration(color: i < 2 ? T.accent : T.line, borderRadius: BorderRadius.circular(3)),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-            const Spacer(),
             Btn('Skip', kind: BtnKind.link, color: T.muted, onTap: _finish),
           ],
         ),
