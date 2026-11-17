@@ -438,4 +438,13 @@ void main() {
     s.logWear(['t', 'b']);
     expect(why(), contains('today'));
   });
+
+  test('plural names read as plural', () {
+    for (final n in ['Charcoal tailored trousers', 'White leather sneakers', 'Denim straight jeans', 'Brown suede loafers']) {
+      expect(isPluralName(n), isTrue, reason: n);
+    }
+    for (final n in ['Navy shirt dress', 'Tan leather tote', 'Navy piqué polo', 'Grey hoodie', 'Wool blouse', 'Linen bus']) {
+      expect(isPluralName(n), isFalse, reason: n);
+    }
+  });
 }

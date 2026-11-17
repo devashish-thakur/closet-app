@@ -363,7 +363,7 @@ class _TodayViewState extends State<TodayView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${suggestion.$1.title} fits ${suggestion.$2} of your pieces',
+                          '${suggestion.$1.title} ${isPluralName(suggestion.$1.title) ? 'fit' : 'fits'} ${suggestion.$2} of your pieces',
                           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: T.accentInk),
                         ),
                         Text('From ${money(bestOffer(suggestion.$1).price)} · compare stores', style: TextStyle(fontSize: 12, color: T.accentText)),

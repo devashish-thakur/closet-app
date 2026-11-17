@@ -137,6 +137,14 @@ double _hue(Colour c) => math.atan2(c.lab[2], c.lab[1]) * 180 / math.pi;
 double _chroma(Colour c) => math.sqrt(c.lab[1] * c.lab[1] + c.lab[2] * c.lab[2]);
 String _lower(String s) => s.toLowerCase();
 
+/// "trousers", "white sneakers", "jeans" read as plural ("they are", "their"); "dress" does not.
+bool isPluralName(String name) {
+  final w = name.trim().toLowerCase().split(RegExp(r'\s+')).last;
+  return w.length > 3 && w.endsWith('s') && !w.endsWith('ss') && !w.endsWith('us') && !w.endsWith('is');
+}
+
+String _is(String name) => isPluralName(name) ? 'are' : 'is';
+
 class Relate {
   final Relation relation;
   final double score, contrast;
@@ -310,7 +318,7 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
   final t = ctx.temp.round();
   String wtext;
   if (outer != null) {
-    wtext = '$t°: the ${_lower(outer.name)} goes over this';
+    wtext = '$t°: the ${_lower(outer.name)} ${isPluralName(outer.name) ? 'go' : 'goes'} over this';
   } else if (need == 1) {
     wtext = '$t° today: one breathable layer is enough';
   } else {
@@ -322,7 +330,7 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
     wtext += '; rain likely — take an umbrella';
   }
   final off = offSeason(pieces, ctx);
-  if (off.isNotEmpty) wtext += '; the ${_lower(off.first.name)} is more of a ${_lower(off.first.seasons.first)} piece';
+  if (off.isNotEmpty) wtext += '; the ${_lower(off.first.name)} ${_is(off.first.name)} more of a ${_lower(off.first.seasons.first)} piece';
   reasons.add(Reason('weather', 'Layers & weather', wtext));
   // ---- occasion
   final fit = pieces
@@ -338,7 +346,7 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
       occScore > 0.8
           ? 'Every piece works for ${_lower(ctx.occasion)}'
           : offPiece != null
-          ? 'The ${_lower(offPiece.name)} is less suited to ${_lower(ctx.occasion)}'
+          ? 'The ${_lower(offPiece.name)} ${_is(offPiece.name)} less suited to ${_lower(ctx.occasion)}'
           : 'Fine for ${_lower(ctx.occasion)}',
     ),
   );
@@ -354,9 +362,10 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
     if (recent.isNotEmpty) {
       rtext = 'You wore the ${_lower(recent.first.name)} ${recent.first.lastWorn == 0 ? 'today' : 'yesterday'}';
     } else if (firstWear != null) {
-      rtext = 'Gives the ${_lower(firstWear.name)} its first outing';
+      rtext = 'Gives the ${_lower(firstWear.name)} ${isPluralName(firstWear.name) ? 'their' : 'its'} first outing';
     } else if ((fresh.lastWorn ?? 0) >= 10) {
-      rtext = 'The ${_lower(fresh.name)} hasn\'t been worn for ${fresh.lastWorn! >= 60 ? 'a couple of months' : '${fresh.lastWorn} days'}';
+      rtext =
+          'The ${_lower(fresh.name)} ${isPluralName(fresh.name) ? 'haven\'t' : 'hasn\'t'} been worn for ${fresh.lastWorn! >= 60 ? 'a couple of months' : '${fresh.lastWorn} days'}';
     } else {
       rtext = 'Keeps your wear spread evenly';
     }
