@@ -66,6 +66,7 @@ flutter:
   assets:
     - assets/catalog.json
     - assets/icon.png
+    - assets/splash_mark.png
     - assets/models/
   fonts:
     - family: Inter

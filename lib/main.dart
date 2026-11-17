@@ -291,8 +291,9 @@ class _Splash extends StatelessWidget {
   const _Splash();
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: T.accent,
-    body: Center(child: Image.asset('assets/icon.png', width: 96, height: 96)),
+    // same colour and mark as the phone's own launch screen, so nothing jumps when the app takes over
+    backgroundColor: const Color(0xFF4F3BF0),
+    body: Center(child: Image.asset('assets/splash_mark.png', width: 64, height: 64)),
   );
 }
 
