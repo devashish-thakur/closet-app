@@ -66,6 +66,46 @@ void main() {
     expect((tip.y - root.y).abs(), greaterThan((tip.x - root.x).abs()));
   });
 
+  test('odd cutouts do not break the fit: a top with nothing in its lower middle, bottoms with an empty waist row', () {
+    final body = pts((ref['bodies'] as Map)['straight']);
+    // a top whose lower rows are empty in the middle, with a detached speck far below
+    const w = 120, h = 200;
+    final a = Uint8List(w * h);
+    for (var y = 10; y < 100; y++) {
+      a.fillRange(y * w + 20, y * w + 100, 1);
+    }
+    for (var y = 190; y < 195; y++) {
+      a.fillRange(y * w + 2, y * w + 6, 1);
+    }
+    final top = fitGarment(GarmentMask(w, h, a), body, lower: false);
+    expect(top.dst.every((v) => v.isFinite), isTrue);
+    // bottoms whose top rows are empty at 4% down (a waistband cut off at the sides only)
+    final b = Uint8List(w * h);
+    for (var y = 20; y < 200; y++) {
+      b.fillRange(y * w + 10, y * w + 50, 1);
+      b.fillRange(y * w + 70, y * w + 110, 1);
+    }
+    final bottom = fitGarment(GarmentMask(w, h, b), body, lower: true);
+    expect(bottom.dst.every((v) => v.isFinite), isTrue);
+  });
+
+  test('a wearer seen side-on (shoulders on top of each other) does not blow the garment up', () {
+    final s = (ref['shapes'] as Map)['tee'] as Map<String, dynamic>;
+    final body = pts((ref['bodies'] as Map)['straight']);
+    final side = pts(ref['wearer']);
+    side[jLS] = side[jRS] + const V2(0.5, 0.2);
+    side[jLH] = side[jRH] + const V2(0.4, 0.1);
+    final mesh = fitGarment(shape(s), body, lower: false, wearer: side);
+    var minX = double.infinity, maxX = -double.infinity;
+    for (var i = 0; i < mesh.indices.length; i++) {
+      final x = mesh.dst[mesh.indices[i] * 2];
+      minX = x < minX ? x : minX;
+      maxX = x > maxX ? x : maxX;
+    }
+    final shoulders = (body[jLS] - body[jRS]).len;
+    expect(maxX - minX, lessThan(6 * shoulders));
+  });
+
   test('trousers longer than the leg stop at the ankle; shorts stay short', () {
     final body = pts((ref['bodies'] as Map)['straight']);
     double hemY(String name) {

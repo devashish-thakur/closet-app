@@ -6,6 +6,10 @@ part of '../tryon.dart';
 // by itself. Where the camera cannot be followed live, it counts down, takes a photo, checks it,
 // and tries again until the pose is right.
 
+/// A camera frame, upright and small, made in a background isolate. (Top-level, so the isolate is
+/// sent only the frame — a closure inside the screen would try to send the whole screen.)
+Future<RGBImage> _uprightFrame(CameraFrame frame, int rotation) => Isolate.run(() => frameToRgb(frame, rotation, 320));
+
 class BodyCaptureScreen extends StatefulWidget {
   /// The clothes to show on the person while they get into position.
   final List<TryPiece> pieces;
@@ -32,6 +36,8 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
   bool _webLoop = false; // the browser's picture loop should run
   Future<void>? _loopDone; // finishes when it has stopped (no picture is being taken)
   bool _busy = false; // a frame is being read
+  int _frameFailures = 0;
+  bool _initing = false; // the camera is being opened
   bool _liveFailed = false; // following live did not work here: count down and check instead
   List<PreparedPiece> _pieces = const [];
   List<(PreparedPiece, FitMesh)> _fits = const [];
@@ -80,11 +86,14 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final c = cam;
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
-      _stop();
-      _stopFollowing();
+      _timer?.cancel();
       if (c != null) {
-        setState(() => cam = null);
-        c.dispose();
+        setState(() {
+          cam = null;
+          _fits = const [];
+          if (step != _Step.ready) step = _Step.live;
+        });
+        _stopFollowing(c).whenComplete(c.dispose);
       }
     } else if (state == AppLifecycleState.resumed && cam == null && camOk != false) {
       _initCamera();
@@ -92,6 +101,10 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
   }
 
   Future<void> _initCamera() async {
+    // the permission prompt sends the app to the background and back while the camera opens:
+    // never open it twice
+    if (_initing) return;
+    _initing = true;
     try {
       if (cams.isEmpty) {
         cams = await availableCameras();
@@ -118,6 +131,8 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
       _startFollowing();
     } catch (_) {
       if (mounted) setState(() => camOk = false);
+    } finally {
+      _initing = false;
     }
   }
 
@@ -137,6 +152,7 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
       if (!_webLoop) _loopDone = _runWebLoop();
       return;
     }
+    if (_streaming) return;
     if (!c.supportsImageStreaming()) {
       setState(() {
         _liveFailed = true;
@@ -156,14 +172,16 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
     }
   }
 
-  Future<void> _stopFollowing() async {
+  /// [controller]: the camera to stop (when it has already been let go of as [cam]).
+  Future<void> _stopFollowing([CameraController? controller]) async {
     _webLoop = false;
+    final c = controller ?? cam;
+    final streaming = _streaming;
+    _streaming = false;
     // a picture taken for the preview must finish before the real one is taken
     await _loopDone?.catchError((Object _) {});
     _loopDone = null;
-    final c = cam;
-    if (_streaming && c != null) {
-      _streaming = false;
+    if (streaming && c != null) {
       try {
         await c.stopImageStream();
       } catch (_) {}
@@ -219,16 +237,23 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
       [for (final p in image.planes) p.bytesPerPixel ?? 1],
     );
     final rot = _rotations[_rotation % _rotations.length];
-    () async {
-      try {
-        final img = await Isolate.run(() => frameToRgb(frame, rot, 320));
-        await _read(img);
-      } catch (e) {
-        debugPrint('Live frame failed: $e');
-      } finally {
-        _busy = false;
-      }
-    }();
+    _uprightFrame(frame, rot)
+        .then(_read)
+        .then(
+          (_) => _frameFailures = 0,
+          onError: (Object e) {
+            debugPrint('Live frame failed: $e');
+            // frames that keep failing: count down and check the photo instead
+            if (++_frameFailures > 10 && mounted) {
+              _stopFollowing();
+              setState(() {
+                _liveFailed = true;
+                step = _Step.ready;
+              });
+            }
+          },
+        )
+        .whenComplete(() => _busy = false);
   }
 
   /// One frame: find the person, fit the clothes, and see if the pose is right.
@@ -290,7 +315,7 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
 
   // ------------------------------------------------------------------ counting down, taking it
   Future<void> _flip() async {
-    if (cams.length < 2) return;
+    if (cams.length < 2 || _initing) return;
     _stop();
     await _stopFollowing();
     final old = cam;
@@ -308,11 +333,14 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
   void _stop() {
     _timer?.cancel();
     if (mounted) {
+      final followAgain = !_liveFailed && cam != null;
       setState(() {
-        step = _liveFailed || cam == null ? _Step.ready : _Step.live;
+        step = followAgain ? _Step.live : _Step.ready;
         problem = null;
         _steadySince = null;
       });
+      // (a photo being checked stopped the live view: start it again)
+      if (followAgain) _startFollowing();
     }
   }
 
@@ -439,9 +467,9 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
                     frameH: _frame!.height,
                     viewW: viewW,
                     viewH: viewH,
-                    // a phone's front-camera preview is a mirror image; its frames are not
-                    // (the browser mirrors both)
-                    mirror: !kIsWeb && _front,
+                    // Android's front-camera preview is a mirror image but its frames are not;
+                    // the browser and iPhone mirror both
+                    mirror: !kIsWeb && _front && defaultTargetPlatform == TargetPlatform.android,
                     version: _version,
                   ),
                 ),

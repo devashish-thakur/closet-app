@@ -233,16 +233,17 @@ class Affine {
       by2 += q[i].y;
     }
     final m = [sxx, sxy, sx, sxy, syy, sy, sx, sy, n];
-    final rx = _solve3(m, [bx0, bx1, bx2]), ry = _solve3(m, [by0, by1, by2]);
+    final rx = _solve3(m, [bx0, bx1, bx2], const [1, 0, 0]), ry = _solve3(m, [by0, by1, by2], const [0, 1, 0]);
     return Affine(rx[0], rx[1], ry[0], ry[1], rx[2], ry[2]);
   }
 }
 
-List<double> _solve3(List<double> m, List<double> b) {
+/// Solves m·x = b (3x3); [fallback] when m cannot be inverted.
+List<double> _solve3(List<double> m, List<double> b, List<double> fallback) {
   double det(List<double> a) =>
       a[0] * (a[4] * a[8] - a[5] * a[7]) - a[1] * (a[3] * a[8] - a[5] * a[6]) + a[2] * (a[3] * a[7] - a[4] * a[6]);
   final d = det(m);
-  if (d.abs() < 1e-9) return [1, 0, 0];
+  if (d.abs() < 1e-9) return fallback;
   List<double> col(int k) => [
     for (var i = 0; i < 9; i++) i % 3 == k ? b[i ~/ 3] : m[i],
   ];
@@ -268,9 +269,13 @@ Skeleton topSkeleton(GarmentMask m, List<V2> body, [List<V2>? wearer]) {
   if (wearer != null) {
     // cut from a worn photo: its wearer's joints are the skeleton
     final g = [...wearer];
-    var s = (body[jLS] - body[jRS]).len / math.max(1.0, (g[jLS] - g[jRS]).len);
+    // the scale from the shoulders; a wearer turned sideways shows narrow shoulders (seen fully
+    // side-on, none at all), so it stays within reach of the scale from the torso's length
+    final gSpan = (g[jLS] - g[jRS]).len;
     final gTorso = ((g[jLH] + g[jRH]) / 2 - (g[jLS] + g[jRS]) / 2).len;
-    s = math.max(s, 0.6 * f.torso / math.max(1.0, gTorso)); // a wearer turned sideways shows narrow shoulders
+    final byTorso = f.torso / math.max(1.0, gTorso);
+    final bySpan = gSpan >= 0.35 * gTorso ? (body[jLS] - body[jRS]).len / math.max(1.0, gSpan) : byTorso;
+    final s = bySpan.clamp(0.6 * byTorso, 1.8 * byTorso);
     return Skeleton(g, t, s);
   }
   final (top, bot, xl, xr, sleeveDirs, armpit) = m._keep('flatTop', () => _flatTop(m));
@@ -321,7 +326,8 @@ Skeleton topSkeleton(GarmentMask m, List<V2> body, [List<V2>? wearer]) {
       rs.add(r.$2);
     }
   }
-  final xl = _median(ls), xr = _median(rs);
+  // (a cutout whose lower rows hold nothing in the middle: its outermost columns stand in)
+  final xl = ls.isEmpty ? cols.first.toDouble() : _median(ls), xr = rs.isEmpty ? cols.last.toDouble() : _median(rs);
   final shY = top + 0.09 * hh;
   final area = m.area;
   final margin = (0.03 * m.w).toInt();
@@ -389,7 +395,8 @@ Skeleton bottomSkeleton(GarmentMask m, List<V2> body) {
   final rows = m.rowRange!;
   final top = rows.$1, bot = rows.$2, hh = (bot - top).toDouble();
   final (wl, wr, hem) = m._keep('bottom', () {
-    final xs = m.rowXs(top + 0.04 * hh);
+    var xs = m.rowXs(top + 0.04 * hh);
+    if (xs.isEmpty) xs = m.columns;
     return (xs.first.toDouble(), xs.last.toDouble(), legRuns(m, bot - 0.03 * hh, 0.02 * m.w));
   });
   final c = (wl + wr) / 2;
@@ -534,6 +541,12 @@ FitMesh fitGarment(GarmentMask m, List<V2> body, {required bool lower, List<V2>?
     } else {
       const idx = [jLS, jRS, jLH, jRH];
       torso = Affine.fit([for (final i in idx) g[i]], [for (final i in idx) t[i]]);
+      // a wearer seen side-on (shoulders almost on top of each other) makes that fit blow up:
+      // then the torso just follows the line from shoulders to hips
+      final ax = V2(torso.a, torso.c).len, dy = V2(torso.b, torso.d).len;
+      if (!(ax > 0.25 * s && ax < 4 * s && dy > 0.25 * s && dy < 4 * s)) {
+        torso = Affine.limb((g[jLS] + g[jRS]) / 2, (g[jLH] + g[jRH]) / 2, (t[jLS] + t[jRS]) / 2, (t[jLH] + t[jRH]) / 2, s);
+      }
     }
     if (widen != 1 || lengthen != 1) {
       final f = BodyFrame(body);

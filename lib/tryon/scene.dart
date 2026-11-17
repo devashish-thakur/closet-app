@@ -5,7 +5,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/rendering.dart';
 
 import '../engine/colors.dart' show ColourInfo;
@@ -270,45 +270,55 @@ Future<TryOnScene> buildTryOn(TryOnBody body, List<TryPiece> pieces, Future<Uint
   Uint8List? innerTops;
   final shown = <TryPiece>[], left = <TryPiece>[];
   for (final p in ordered) {
-    final prepared = await preparePiece(p, blob);
-    if (prepared == null) {
-      left.add(p);
-      continue;
-    }
-    final kind = prepared.kind, mask = prepared.mask, img = prepared.image;
-    final lower = prepared.lower;
-    var mesh = prepared.fit(joints);
-    Uint8List? target = lower ? oldBottom : oldTop;
-    if (kind == kindOuter && innerTops != null) {
-      target = Uint8List.fromList(innerTops);
-      if (oldTop != null) {
-        for (var i = 0; i < w * h; i++) {
-          target[i] |= oldTop[i];
+    PreparedPiece? prepared;
+    ui.Vertices? vertices;
+    ui.Image? layerImg;
+    try {
+      prepared = await preparePiece(p, blob);
+      if (prepared == null) {
+        left.add(p);
+        continue;
+      }
+      final kind = prepared.kind, mask = prepared.mask;
+      final lower = prepared.lower;
+      var mesh = prepared.fit(joints);
+      Uint8List? target = lower ? oldBottom : oldTop;
+      if (kind == kindOuter && innerTops != null) {
+        target = Uint8List.fromList(innerTops);
+        if (oldTop != null) {
+          for (var i = 0; i < w * h; i++) {
+            target[i] |= oldTop[i];
+          }
         }
       }
-    }
-    if (target != null) {
-      final (widen, lengthen) = coverFactors(mesh, mask, joints, target, w, h, lower: lower, maxWiden: kind == kindOuter ? 1.3 : 1.2);
-      if (widen > 1.01 || lengthen > 1.01) mesh = prepared.fit(joints, widen: widen, lengthen: lengthen);
-    }
-    // draw the fitted garment on its own
-    final rec = ui.PictureRecorder();
-    final canvas = Canvas(rec);
-    final vertices = meshVertices(mesh);
-    canvas.drawVertices(vertices, BlendMode.srcOver, garmentPaint(img));
-    final layerImg = await rec.endRecording().toImage(w, h);
-    final layerPx = await _pixels(layerImg);
-    layers.add(ComposeLayer(layerPx, kind, sleeve: mesh.sleeve));
-    if (kind == kindTop) {
-      final t = innerTops ??= Uint8List(w * h);
-      for (var i = 0; i < w * h; i++) {
-        if (layerPx[i * 4 + 3] > 127) t[i] = 1;
+      if (target != null) {
+        final (widen, lengthen) = coverFactors(mesh, mask, joints, target, w, h, lower: lower, maxWiden: kind == kindOuter ? 1.3 : 1.2);
+        if (widen > 1.01 || lengthen > 1.01) mesh = prepared.fit(joints, widen: widen, lengthen: lengthen);
       }
+      // draw the fitted garment on its own
+      final rec = ui.PictureRecorder();
+      final canvas = Canvas(rec);
+      vertices = meshVertices(mesh);
+      canvas.drawVertices(vertices, BlendMode.srcOver, garmentPaint(prepared.image));
+      layerImg = await rec.endRecording().toImage(w, h);
+      final layerPx = await _pixels(layerImg);
+      layers.add(ComposeLayer(layerPx, kind, sleeve: mesh.sleeve));
+      if (kind == kindTop) {
+        final t = innerTops ??= Uint8List(w * h);
+        for (var i = 0; i < w * h; i++) {
+          if (layerPx[i * 4 + 3] > 127) t[i] = 1;
+        }
+      }
+      shown.add(p);
+    } catch (e) {
+      // one garment that cannot be placed does not spoil the picture
+      debugPrint('Could not place ${p.name}: $e');
+      left.add(p);
+    } finally {
+      layerImg?.dispose();
+      vertices?.dispose();
+      prepared?.dispose();
     }
-    layerImg.dispose();
-    vertices.dispose();
-    prepared.dispose();
-    shown.add(p);
   }
   final job = ComposeJob(w, h, photoPx, clothes, jointsToList(joints), layers);
   final out = await _bg(() => composeTryOn(job));

@@ -202,7 +202,10 @@ class AppStore extends ChangeNotifier {
     };
     for (final k in [
       ?l.photo,
-      for (final p in l.pieces) ...[p.image, ?p.srcCrop],
+      // a piece that became a closet item: its pictures are the item's (even one deleted a moment
+      // ago, which Undo may bring back; once it is gone for good they are cleaned up)
+      for (final p in l.pieces)
+        if (p.itemId == null) ...[p.image, ?p.srcCrop],
     ]) {
       if (kept.contains(k)) continue;
       _dropBlob(k);

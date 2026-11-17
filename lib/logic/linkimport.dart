@@ -38,8 +38,9 @@ Uri? linkIn(String text) {
 }
 
 String _unescape(String s) => s
-    .replaceAll(r'/', '/')
-    .replaceAll(r'&', '&')
+    // JSON escapes inside pages (spelled with an escaped backslash, so tools leave them alone)
+    .replaceAll('\\u002F', '/')
+    .replaceAll('\\u0026', '&')
     .replaceAll(r'\/', '/')
     .replaceAll('&amp;', '&')
     .replaceAll('&quot;', '"')

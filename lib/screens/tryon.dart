@@ -51,23 +51,31 @@ Future<void> keepBody(AppStore s, BodyRead r) async {
   final jpg = kIsWeb ? _jpg(w, h, rgb) : await Isolate.run(() => _jpg(w, h, rgb));
   final key = await s.putBlob(jpg, 'jpg');
   await s.setTryOnBody(TryOnBody(key, w, h, jointsToList([for (final p in joints) V2(p.x - x0, p.y - y0)])));
-  unawaited(prepareBody(s, crop));
+  // phones do this in the background straight away; a browser has one thread, so the try-on
+  // screen starts it once the first picture is up
+  if (!kIsWeb) unawaited(prepareBody(s, crop));
 }
 
 /// Where the person's own clothes are in a try-on photo (tests swap in a fake).
 Future<Uint8List> Function(RGBImage img) clothesMapper = CutoutEngine.instance.clothesMap;
 
-/// True while the clothes in the try-on photo are being worked out.
+/// True while the clothes in a try-on photo are being worked out.
 final bodyPreparing = ValueNotifier<bool>(false);
+final _preparing = <String>{}; // photo keys being worked on
+
+/// Is the clothes pass running for this photo?
+bool preparingBody(String photo) => _preparing.contains(photo);
 
 Uint8List _png(int w, int h, Uint8List rgba) => im.encodePng(im.Image.fromBytes(width: w, height: h, bytes: rgba.buffer, numChannels: 4), level: 1);
 
 /// Work out the clothes the person wears in the try-on photo, so new clothes can cover them.
-/// [img] is the stored photo (read from storage when not given). Nothing changes if the photo
-/// is replaced meanwhile or the work fails (the try-on then simply does without it).
+/// [img] is the stored photo (read from storage when not given). If the photo is replaced
+/// meanwhile, the result is dropped and the new photo is worked on instead; if it fails, the
+/// try-on simply does without it.
 Future<void> prepareBody(AppStore s, [RGBImage? img]) async {
   final body = s.tryOnBody;
-  if (body == null || body.clothes != null || bodyPreparing.value) return;
+  if (body == null || body.clothes != null || _preparing.contains(body.photo)) return;
+  _preparing.add(body.photo);
   bodyPreparing.value = true;
   try {
     var photo = img;
@@ -80,14 +88,22 @@ Future<void> prepareBody(AppStore s, [RGBImage? img]) async {
     final map = await clothesMapper(photo);
     final w = photo.w, h = photo.h;
     final png = kIsWeb ? _png(w, h, map) : await Isolate.run(() => _png(w, h, map));
-    final now = s.tryOnBody;
-    if (now == null || now.photo != body.photo) return; // a new photo came in meanwhile
+    if (s.tryOnBody?.photo != body.photo) return; // a new photo came in meanwhile
     final key = await s.putBlob(png, 'png');
+    final now = s.tryOnBody; // (checked again: saving took a moment)
+    if (now == null || now.photo != body.photo || now.clothes != null) {
+      await s.storage.deleteBlob(key).catchError((Object _) {});
+      return;
+    }
     await s.setTryOnBody(now.withClothes(key));
   } catch (e) {
     debugPrint('Could not find the clothes in the try-on photo: $e');
   } finally {
-    bodyPreparing.value = false;
+    _preparing.remove(body.photo);
+    bodyPreparing.value = _preparing.isNotEmpty;
+    // a newer photo that came in while this one was being worked on
+    final latest = s.tryOnBody;
+    if (latest != null && latest.photo != body.photo && latest.clothes == null) unawaited(prepareBody(s));
   }
 }
 
@@ -353,8 +369,9 @@ class _TryOnScreenState extends State<TryOnScreen> {
         if (mounted && tag != _builtFor) _build(s, body, on, tag);
       });
     }
-    // a photo kept before the clothes in it were worked out (or while that failed): do it now
-    if (body.clothes == null && !bodyPreparing.value) {
+    // a photo kept before the clothes in it were worked out (or while that failed): do it now,
+    // once the first picture is showing
+    if (body.clothes == null && !preparingBody(body.photo) && scene != null && !busy) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(prepareBody(s));
       });

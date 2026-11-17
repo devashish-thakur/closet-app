@@ -1,4 +1,5 @@
 // Looks from links and the try-on, end to end, with fake networks (the real ones need the phone).
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:fitted/engine/colors.dart';
@@ -262,6 +263,50 @@ void main() {
       expect((wall.r - 200).abs(), lessThan(12));
       scene.dispose();
     });
+  });
+
+  testWidgets('a garment whose picture cannot be read is listed as not shown; the rest still is', (t) async {
+    final s = AppStore(storage: MemStorage());
+    await t.runAsync(() async {
+      await s.load();
+      final body = TryOnBody(await s.putBlob(_jpg(300, 600), 'jpg'), 300, 600, _joints);
+      final pieces = [
+        TryPiece(name: 'Tee', image: await s.putBlob(_png(80, 90, 250, 250, 250), 'png'), category: Category.top),
+        TryPiece(name: 'Broken', image: await s.putBlob(Uint8List.fromList(List.filled(64, 7)), 'png'), category: Category.bottom),
+      ];
+      final scene = await buildTryOn(body, pieces, s.blob);
+      expect(scene.shown.map((p) => p.name), ['Tee']);
+      expect(scene.left.map((p) => p.name), ['Broken']);
+      scene.dispose();
+    });
+  });
+
+  test('the clothes pass for an old photo never overwrites a newer photo; the newer one is done next', () async {
+    final s = AppStore(storage: MemStorage());
+    await s.load();
+    final first = await s.putBlob(_jpg(30, 60), 'jpg');
+    await s.setTryOnBody(TryOnBody(first, 30, 60, _joints));
+    final release = Completer<void>();
+    final seen = <int>[];
+    clothesMapper = (img) async {
+      seen.add(img.w);
+      if (seen.length == 1) await release.future; // the first photo's pass is slow
+      return Uint8List(img.w * img.h * 4);
+    };
+    final old = prepareBody(s);
+    // meanwhile a new photo is kept
+    final second = await s.putBlob(_jpg(20, 40), 'jpg');
+    await s.setTryOnBody(TryOnBody(second, 20, 40, _joints));
+    release.complete();
+    await old;
+    // wait for the follow-up pass on the new photo
+    for (var i = 0; i < 50 && s.tryOnBody!.clothes == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(s.tryOnBody!.photo, second);
+    expect(s.tryOnBody!.clothes, isNotNull);
+    expect(seen, [30, 20]);
+    expect(await s.blob(second), isNotNull);
   });
 
   test('looks and the try-on photo are kept through clean-up and come back from a backup', () async {

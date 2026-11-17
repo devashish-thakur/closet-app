@@ -360,6 +360,22 @@ class _TodayViewState extends State<TodayView> {
                         ),
                       ),
                     ),
+                    // see it on you (pieces with a real cutout)
+                    if (o.pieces.any((p) => p.item?.image != null)) ...[
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        width: 64,
+                        child: Semantics(
+                          label: 'Try it on',
+                          child: Btn(
+                            '',
+                            kind: BtnKind.ghost,
+                            icon: Icons.accessibility_new_rounded,
+                            onTap: () => context.go('/tryon?ids=${o.pieces.where((p) => p.item?.image != null).map((p) => p.key).join(',')}'),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
                 if (wornNow && !s.plans.containsKey(addDays(todayISO(), 1)))
