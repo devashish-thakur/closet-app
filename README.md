@@ -119,6 +119,8 @@ Known weak spots: an open jacket over a top comes out as one piece; a white hem 
 3. **Fit** (`fit.dart`) — each garment gets a skeleton: where the wearer's joints sit inside it (from the photo it was cut from, or read from a flat-lay's outline). Each part follows one body segment (torso, upper arm, forearm, thigh, shin), blended at the joints, as a triangle mesh. A garment grows a little (at most 20–30%) to cover the clothes the person has on.
 4. **Finish** (`compose.dart`) — layers in order (bottoms, tops and dresses, outer layers); the photo's light and shade on the body carried over; slivers of the old clothes at a garment's edge covered with its own fabric; hands, and arms below a sleeve, kept in front; soft shadows where garments end; under a jacket a top shows only in the open front and below the hem. Arms and hands that came with a garment cut from a worn photo are taken out first.
 
+**Adjust fit** nudges a piece that sits a little off (higher or lower, bigger or smaller, longer or shorter); it is kept for that piece, in every try-on and in the live camera.
+
 **Plain background** puts the person on a studio backdrop with a soft floor shadow (a lookbook picture): the person is taken within their body's outline from the joints, so the room and anyone beside them go.
 
 It is a preview: clothes are placed and bent to the body, not simulated — they do not fold or drape. `tool/render/tryon_render_test.dart` renders try-on pictures from real photos for checking by eye.

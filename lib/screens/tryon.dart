@@ -172,10 +172,77 @@ class _TryOnScreenState extends State<TryOnScreen> {
     final look = widget.lookId == null ? null : s.look(widget.lookId!);
     final ids = [...widget.ids, ...added];
     return [
-      if (look != null) for (final p in look.pieces) TryPiece.look(p),
+      if (look != null)
+        for (final p in look.pieces) TryPiece.look(p, adjust: FitAdjust.of(s.settings, p.image)),
       for (final id in ids)
-        if (s.item(id) case final it? when it.image != null) TryPiece.item(it),
+        if (s.item(id) case final it? when it.image != null) TryPiece.item(it, adjust: FitAdjust.of(s.settings, it.image!)),
     ];
+  }
+
+  /// Nudge how each garment sits: up or down, bigger or smaller, longer or shorter.
+  Future<void> _adjust(List<TryPiece> pieces) async {
+    final s = context.storeRead;
+    await showFSheet<void>(
+      context,
+      (c) => StatefulBuilder(
+        builder: (c, set) {
+          void change(TryPiece p, FitAdjust a) {
+            final all = Map<String, dynamic>.from((s.settings['tryOnAdjust'] as Map?) ?? {});
+            a.isNone ? all.remove(p.image) : all[p.image] = a.toJson();
+            s.setSetting('tryOnAdjust', all);
+            set(() {});
+          }
+
+          Widget stepper(String label, String less, String more, int v, void Function(int) on) => Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              children: [
+                Expanded(child: Text(label, style: T.small)),
+                IconBtn(Icons.remove_rounded, label: less, size: 36, onTap: v <= -FitAdjust.limit ? null : () => on(v - 1)),
+                SizedBox(
+                  width: 34,
+                  child: Text(v == 0 ? '0' : (v > 0 ? '+$v' : '$v'), textAlign: TextAlign.center, style: T.b14),
+                ),
+                IconBtn(Icons.add_rounded, label: more, size: 36, onTap: v >= FitAdjust.limit ? null : () => on(v + 1)),
+              ],
+            ),
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Adjust the fit', style: T.h2),
+              const SizedBox(height: 4),
+              Text('If a piece sits a little off, nudge it. It is kept for that piece.', style: T.smallMuted),
+              const SizedBox(height: 12),
+              for (final p in pieces.where((p) => tryOnLayer(p.category) >= 0))
+                Builder(
+                  builder: (_) {
+                    final a = FitAdjust.of(s.settings, p.image);
+                    return FCard(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 10, 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: Text(p.name, style: T.b14, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                              if (!a.isNone) Btn('Reset', kind: BtnKind.link, small: true, onTap: () => change(p, FitAdjust.none)),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          stepper('Higher or lower', 'Lower ${p.name}', 'Raise ${p.name}', a.up, (v) => change(p, a.copyWith(up: v))),
+                          stepper('Size', 'Smaller ${p.name}', 'Bigger ${p.name}', a.size, (v) => change(p, a.copyWith(size: v))),
+                          stepper('Length', 'Shorter ${p.name}', 'Longer ${p.name}', a.length, (v) => change(p, a.copyWith(length: v))),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   /// Put on something from the closet too (a shop jacket over your own tee).
@@ -366,7 +433,7 @@ class _TryOnScreenState extends State<TryOnScreen> {
     }
     final on = all.where((p) => !off.contains(p.image)).toList();
     final plain = s.setting<bool>('tryOnPlain', false);
-    final tag = '${body.photo}|${body.clothes}|$plain|${on.map((p) => p.image).join(',')}';
+    final tag = '${body.photo}|${body.clothes}|$plain|${on.map((p) => '${p.image}:${p.adjust}').join(',')}';
     if (tag != _builtFor) {
       // (after this frame: building changes state)
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -464,6 +531,8 @@ class _TryOnScreenState extends State<TryOnScreen> {
                     onTap: () => setState(() => off.contains(p.image) ? off.remove(p.image) : off.add(p.image)),
                   ),
               FChip('Add from closet', leading: Icon(I.plus, size: 16, color: T.ink), onTap: _addFromCloset),
+              if (on.any((p) => tryOnLayer(p.category) >= 0))
+                FChip('Adjust fit', leading: Icon(Icons.tune_rounded, size: 16, color: T.ink), onTap: () => _adjust(on)),
               // a lookbook picture: the person on a plain background (once the photo's clothes are known)
               if (body.clothes != null)
                 FChip(

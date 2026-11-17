@@ -234,6 +234,24 @@ void main() {
     final kept = s.tryOnBody!;
     expect(kept.clothes, isNotNull);
     expect(await t.runAsync(() => s.blob(kept.clothes!)), isNotNull);
+    // nudge the polo up a little: kept for the polo, and the picture is made again
+    await t.drag(find.byType(ListView).last, const Offset(0, -500));
+    await t.pump();
+    await t.tap(find.text('Adjust fit'));
+    await _until(t, find.text('Adjust the fit'));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.bySemanticsLabel('Raise Navy polo'));
+    await t.pump();
+    await t.tap(find.bySemanticsLabel('Raise Navy polo'));
+    await t.pump();
+    expect(FitAdjust.of(s.settings, top.image!).up, 2);
+    expect(find.text('+2'), findsOneWidget);
+    await t.tap(find.text('Reset'));
+    await t.pump();
+    expect(FitAdjust.of(s.settings, top.image!).isNone, isTrue);
+    await t.tap(find.bySemanticsLabel('Bigger Navy polo'));
+    await t.pump();
+    expect(FitAdjust.of(s.settings, top.image!).size, 1);
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await t.pump();
     await t.runAsync(s.flush);

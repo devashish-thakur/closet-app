@@ -11,7 +11,13 @@ import 'scene.dart';
 /// The clothes fitted to one frame's joints, in drawing order.
 List<(PreparedPiece, FitMesh)> fitAll(List<PreparedPiece> pieces, List<V2> joints) {
   final ordered = [...pieces]..sort((a, b) => a.kind.compareTo(b.kind));
-  return [for (final p in ordered) (p, p.fit(joints))];
+  final out = <(PreparedPiece, FitMesh)>[];
+  for (final p in ordered) {
+    final mesh = p.fit(joints);
+    p.piece.adjust.apply(mesh, joints, lower: p.lower); // the person's own nudges
+    out.add((p, mesh));
+  }
+  return out;
 }
 
 /// Draws fitted clothes over a camera preview. The preview shows the camera's picture

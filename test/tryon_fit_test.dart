@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:fitted/tryon/fit.dart';
+import 'package:fitted/tryon/scene.dart' show FitAdjust;
 import 'package:flutter_test/flutter_test.dart';
 
 /// The fit must match the reference implementation (the one whose results were checked by eye
@@ -104,6 +105,46 @@ void main() {
     }
     final shoulders = (body[jLS] - body[jRS]).len;
     expect(maxX - minX, lessThan(6 * shoulders));
+  });
+
+  test('fit adjustments: raise moves the garment up, size grows it about the shoulders, length only below', () {
+    final s = (ref['shapes'] as Map)['tee'] as Map<String, dynamic>;
+    final body = pts((ref['bodies'] as Map)['straight']);
+    (double, double, double) span(FitMesh m) {
+      var top = double.infinity, bot = -double.infinity, wide = 0.0;
+      var minX = double.infinity, maxX = -double.infinity;
+      for (var i = 0; i < m.indices.length; i++) {
+        final x = m.dst[m.indices[i] * 2], y = m.dst[m.indices[i] * 2 + 1];
+        if (y < top) top = y;
+        if (y > bot) bot = y;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+      }
+      wide = maxX - minX;
+      return (top, bot, wide);
+    }
+
+    FitMesh fit(FitAdjust a) {
+      final m = fitGarment(shape(s), body, lower: false);
+      a.apply(m, body, lower: false);
+      return m;
+    }
+
+    final (t0, b0, w0) = span(fit(FitAdjust.none));
+    final (t1, b1, _) = span(fit(const FitAdjust(up: 3)));
+    final torso = ((body[jLH] + body[jRH]) / 2 - (body[jLS] + body[jRS]) / 2).len;
+    expect(t1, closeTo(t0 - 0.06 * torso, 0.5));
+    expect(b1, closeTo(b0 - 0.06 * torso, 0.5));
+    final (_, _, w2) = span(fit(const FitAdjust(size: 2)));
+    expect(w2 / w0, closeTo(1.08, 0.01));
+    final (t3, b3, w3) = span(fit(const FitAdjust(length: 5)));
+    expect(w3, closeTo(w0, 0.5)); // not wider
+    expect(b3, greaterThan(b0 + 5)); // longer below the shoulders
+    expect(t3, closeTo(t0, 0.5)); // the neckline stays
+    // kept as three numbers; anything else reads as no adjustment
+    expect(FitAdjust.fromJson(const FitAdjust(up: 1, size: -2, length: 3).toJson()).toString(), '1/-2/3');
+    expect(FitAdjust.fromJson('nonsense').isNone, isTrue);
+    expect(const FitAdjust().copyWith(size: 99).size, FitAdjust.limit);
   });
 
   test('trousers longer than the leg stop at the ankle; shorts stay short', () {

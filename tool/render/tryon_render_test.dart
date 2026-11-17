@@ -98,7 +98,9 @@ void main() {
     final jacket = garment('Jensen.jpeg', 0, Category.outer, 'Jacket');
     final mesh = garment('01008_00.jpg', 0, Category.top, 'Mesh top');
     final skirt = garment('01008_00.jpg', 1, Category.bottom, 'Skirt');
+    final raised = TryPiece(name: 'Polo', image: polo.image, category: Category.top, joints: polo.joints, w: polo.w, h: polo.h, adjust: const FitAdjust(up: 3, size: 2, length: -3));
     final looks = {
+      'polo_adjusted': [raised],
       'tee': [tee],
       'blouse': [blouse],
       'polo': [polo],

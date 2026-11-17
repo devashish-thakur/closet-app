@@ -21,12 +21,67 @@ class TryPiece {
   final List<double>? joints; // the wearer's joints in cutout pixels, when cut from a worn photo
   final int? w, h; // the cutout's size when the joints were noted
   final List<ColourInfo> colours;
-  TryPiece({required this.name, required this.image, required this.category, this.joints, this.w, this.h, this.colours = const []});
+  final FitAdjust adjust; // the person's own nudges to the automatic fit
+  TryPiece({
+    required this.name,
+    required this.image,
+    required this.category,
+    this.joints,
+    this.w,
+    this.h,
+    this.colours = const [],
+    this.adjust = FitAdjust.none,
+  });
 
-  factory TryPiece.item(Item it) =>
-      TryPiece(name: it.name, image: it.image!, category: it.category, joints: it.joints, w: it.imageW, h: it.imageH, colours: it.colours);
-  factory TryPiece.look(LookPiece p) =>
-      TryPiece(name: p.name, image: p.image, category: p.category, joints: p.joints, w: p.w, h: p.h, colours: p.colours);
+  factory TryPiece.item(Item it, {FitAdjust adjust = FitAdjust.none}) =>
+      TryPiece(name: it.name, image: it.image!, category: it.category, joints: it.joints, w: it.imageW, h: it.imageH, colours: it.colours, adjust: adjust);
+  factory TryPiece.look(LookPiece p, {FitAdjust adjust = FitAdjust.none}) =>
+      TryPiece(name: p.name, image: p.image, category: p.category, joints: p.joints, w: p.w, h: p.h, colours: p.colours, adjust: adjust);
+}
+
+/// Nudges to a garment's automatic fit: up or down (in steps of 2% of the torso), bigger or
+/// smaller, longer or shorter (in steps of 4%). Kept per garment, so it stays as set.
+class FitAdjust {
+  final int up, size, length;
+  const FitAdjust({this.up = 0, this.size = 0, this.length = 0});
+  static const none = FitAdjust();
+  static const limit = 6; // steps either way
+
+  bool get isNone => up == 0 && size == 0 && length == 0;
+  FitAdjust copyWith({int? up, int? size, int? length}) => FitAdjust(
+    up: (up ?? this.up).clamp(-limit, limit),
+    size: (size ?? this.size).clamp(-limit, limit),
+    length: (length ?? this.length).clamp(-limit, limit),
+  );
+  List<int> toJson() => [up, size, length];
+  static FitAdjust fromJson(Object? j) =>
+      j is List && j.length == 3 ? FitAdjust(up: (j[0] as num).toInt(), size: (j[1] as num).toInt(), length: (j[2] as num).toInt()) : none;
+  @override
+  String toString() => '$up/$size/$length';
+
+  /// The adjustments kept in the app's settings, by garment picture.
+  static FitAdjust of(Map<String, dynamic> settings, String image) => fromJson((settings['tryOnAdjust'] as Map?)?[image]);
+
+  /// Move the fitted garment's corners: scaled about its anchor (the shoulders for a top, the
+  /// waist for bottoms), stretched below it, shifted up or down.
+  void apply(FitMesh mesh, List<V2> body, {required bool lower}) {
+    if (isNone) return;
+    final f = BodyFrame(body);
+    final anchor = lower ? (body[jLH] + body[jRH]) / 2 - f.dn * (0.12 * f.torso) : f.ms;
+    final k = 1 + 0.04 * size, kl = 1 + 0.04 * length;
+    final shift = f.dn * (-0.02 * up * f.torso);
+    final ax = f.across, dn = f.dn;
+    final d = mesh.dst;
+    for (var i = 0; i + 1 < d.length; i += 2) {
+      final p = V2(d[i], d[i + 1]) - anchor;
+      final a = p.dot(ax) * k;
+      var b = p.dot(dn) * k;
+      if (b > 0) b *= kl;
+      final q = anchor + ax * a + dn * b + shift;
+      d[i] = q.x;
+      d[i + 1] = q.y;
+    }
+  }
 }
 
 /// Bottoms first, then tops and dresses, then outer layers: each is drawn over the ones before.
@@ -330,6 +385,7 @@ Future<TryOnScene> buildTryOn(
         final (widen, lengthen) = coverFactors(mesh, mask, joints, target, w, h, lower: lower, maxWiden: kind == kindOuter ? 1.3 : 1.2);
         if (widen > 1.01 || lengthen > 1.01) mesh = prepared.fit(joints, widen: widen, lengthen: lengthen);
       }
+      p.adjust.apply(mesh, joints, lower: lower);
       // draw the fitted garment on its own
       final rec = ui.PictureRecorder();
       final canvas = Canvas(rec);
@@ -337,7 +393,8 @@ Future<TryOnScene> buildTryOn(
       canvas.drawVertices(vertices, BlendMode.srcOver, garmentPaint(prepared.image));
       layerImg = await rec.endRecording().toImage(w, h);
       final layerPx = await _pixels(layerImg);
-      layers.add(ComposeLayer(layerPx, kind, sleeve: mesh.sleeve));
+      final grow = (1 + 0.04 * p.adjust.size) * (1 + 0.04 * p.adjust.length);
+      layers.add(ComposeLayer(layerPx, kind, sleeve: [for (final r in mesh.sleeve) r * grow]));
       if (kind == kindTop) {
         final t = innerTops ??= Uint8List(w * h);
         for (var i = 0; i < w * h; i++) {

@@ -36,7 +36,7 @@ class _CompareScreenState extends State<CompareScreen> {
 
   List<TryPiece> _pieces(AppStore s, List<String> ids) => [
     for (final id in ids)
-      if (s.item(id) case final it? when it.image != null) TryPiece.item(it),
+      if (s.item(id) case final it? when it.image != null) TryPiece.item(it, adjust: FitAdjust.of(s.settings, it.image!)),
   ];
 
   Future<void> _build(AppStore s, TryOnBody body, String tag) async {
@@ -135,7 +135,7 @@ class _CompareScreenState extends State<CompareScreen> {
       );
     }
     final plain = s.setting<bool>('tryOnPlain', false);
-    final tag = '${body.photo}|${body.clothes}|$plain|${widget.a.join(',')}|${widget.b.join(',')}';
+    final tag = '${body.photo}|${body.clothes}|$plain|${widget.a.join(',')}|${widget.b.join(',')}|${s.settings['tryOnAdjust']}';
     if (tag != _builtFor) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && tag != _builtFor) _build(s, body, tag);
