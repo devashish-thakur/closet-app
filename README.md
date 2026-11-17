@@ -111,8 +111,8 @@ Known weak spots: an open jacket over a top comes out as one piece; a white hem 
 
 Every top × bottom (and each dress) is scored, the best shoes added, a layer added when it is cold:
 
-- **Colour (45%)** — neutral pairs, one accent against neutrals, tonal, neighbouring hues, opposites, clashes; plus contrast. Two patterned pieces are marked down (the cutout engine detects stripes, checks and prints).
-- **Weather (25%)** — warmth of the layers vs. the temperature (Open-Meteo, free, no key); rain notes.
+- **Colour (45%)** — neutral pairs, one accent against neutrals, tonal, neighbouring hues, opposites, clashes; plus contrast. Two patterned pieces are marked down (the cutout engine detects stripes, checks and prints), and so is denim on denim in two different washes.
+- **Weather (25%)** — warmth of the layers vs. the temperature (Open-Meteo, free, no key); shorts on a cool day and suede or canvas shoes in the rain are marked down; out-of-season pieces too.
 - **Occasion (15%)** — the occasion tags on each piece.
 - **Rotation (15%)** — days since each piece was worn.
 
