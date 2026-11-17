@@ -274,6 +274,32 @@ class _ClosetTabState extends State<ClosetTab> {
                 ],
               ),
             ),
+          if (items.any((i) => i.inWash))
+            Banner2(
+              '${plural(items.where((i) => i.inWash).length, 'piece')} in the wash — left out of outfit picks',
+              tone: Tone.accent,
+              icon: Icons.local_laundry_service_outlined,
+              trailing: Btn(
+                'All clean',
+                kind: BtnKind.link,
+                small: true,
+                onTap: () {
+                  final st = context.storeRead;
+                  final washed = st.items.where((i) => i.inWash).map((i) => i.id).toList();
+                  for (final id in washed) {
+                    st.setInWash(id, false);
+                  }
+                  context.toast(
+                    '${plural(washed.length, 'piece')} back in rotation',
+                    undo: () {
+                      for (final id in washed) {
+                        st.setInWash(id, true);
+                      }
+                    },
+                  );
+                },
+              ),
+            ),
           if (items.isNotEmpty)
             FCard(
               color: T.inverse,

@@ -482,4 +482,21 @@ void main() {
     expect(field.autofocus, isTrue);
     await t.runAsync(s.flush);
   });
+
+  testWidgets('closet: "All clean" brings every washed piece back, undo puts them back in the wash', (t) async {
+    final s = await _app(t);
+    final a = s.items[0].id, b = s.items[1].id;
+    s.setInWash(a, true);
+    s.setInWash(b, true);
+    shellTab.value = 0;
+    await settle(t);
+    expect(find.textContaining('2 pieces in the wash'), findsOneWidget);
+    await t.tap(find.text('All clean'));
+    await settle(t);
+    expect(s.items.where((i) => i.inWash), isEmpty);
+    await t.tap(find.text('Undo'));
+    await settle(t);
+    expect(s.item(a)!.inWash && s.item(b)!.inWash, isTrue);
+    await t.runAsync(s.flush);
+  });
 }
