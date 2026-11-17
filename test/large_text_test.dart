@@ -11,6 +11,7 @@ import 'package:fitted/nav.dart';
 import 'package:fitted/screens/onboarding.dart';
 import 'package:fitted/store/app_store.dart';
 import 'package:flutter/services.dart' show FontLoader;
+import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -95,6 +96,27 @@ void main() {
       ]) {
         navigatorKey.currentState!.pushNamed(r);
         await settle(t);
+        navigatorKey.currentState!.pop();
+        await settle(t);
+      }
+      // bottom sheets: tomorrow's outfit picker, and a day in "What you wore"
+      shellTab.value = 1;
+      outfitsView.value = 1;
+      await settle(t);
+      planDayRequest.value = addDays(todayISO(), 1);
+      await settle(t);
+      expect(find.textContaining('Tomorrow ·'), findsWidgets);
+      navigatorKey.currentState!.pop();
+      await settle(t);
+      shellTab.value = 3;
+      await settle(t);
+      final day = find.bySemanticsLabel(RegExp('What you wore on'));
+      if (day.evaluate().isNotEmpty) {
+        Scrollable.ensureVisible(t.element(day.first), alignment: 0.4);
+        await settle(t);
+        await t.tap(day.first);
+        await settle(t);
+        expect(find.text('Why it worked'), findsOneWidget);
         navigatorKey.currentState!.pop();
         await settle(t);
       }
