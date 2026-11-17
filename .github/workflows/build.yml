@@ -20,6 +20,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: 3.50.0 # the version the app is built and tested with
           cache: true
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
@@ -44,6 +45,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: 3.50.0 # the version the app is built and tested with
           cache: true
       - run: flutter pub get
       # one APK per CPU type keeps each download small (the two cutout models are ~130 MB of it)
@@ -68,6 +70,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: 3.50.0 # the version the app is built and tested with
           cache: true
       - run: flutter pub get
       - run: flutter build ios --release --no-codesign
