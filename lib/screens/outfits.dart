@@ -1354,7 +1354,25 @@ class _BuilderScreenState extends State<BuilderScreen> {
             ),
           ],
         ),
-        Collage(pieces: chosen, height: 260, bg: T.fill),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          child: chosen.isEmpty
+              ? Container(
+                  key: const ValueKey('empty'),
+                  height: 260,
+                  decoration: BoxDecoration(color: T.fill, borderRadius: BorderRadius.circular(20)),
+                  alignment: Alignment.center,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(I.layers, size: 34, color: T.muted),
+                      const SizedBox(height: 10),
+                      Text('Your outfit comes together here', style: T.smallMuted),
+                    ],
+                  ),
+                )
+              : Collage(key: const ValueKey('outfit'), pieces: chosen, height: 260, bg: T.fill),
+        ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(color: T.bg, borderRadius: BorderRadius.circular(14)),
