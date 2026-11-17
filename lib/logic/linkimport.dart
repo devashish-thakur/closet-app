@@ -51,6 +51,18 @@ String _unescape(String s) => s
 
 final _notPictures = RegExp(r'(sprite|logo|icon|favicon|placeholder|loader|spinner|pixel|blank|avatar|badge|flag|banner-ad)|\.(svg|gif)(\?|$)', caseSensitive: false);
 
+/// Does the address ask for a small rendition (under 300 pixels)?
+bool _small(Uri u) {
+  final p = u.toString();
+  for (final m in RegExp(r'(?:^|[^0-9])(\d{2,4})x(\d{2,4})(?:[^0-9]|$)').allMatches(p)) {
+    if (int.parse(m.group(1)!) < 300 && int.parse(m.group(2)!) < 300) return true;
+  }
+  for (final m in RegExp(r'(?:[/_,?&]|^)(?:w|h|width|height)[_=](\d{2,4})(?:[^0-9]|$)').allMatches(p)) {
+    if (int.parse(m.group(1)!) < 300) return true;
+  }
+  return false;
+}
+
 /// Pictures a page offers, best first.
 PagePictures picturesIn(String html, Uri page) {
   final found = <String>[];
@@ -121,6 +133,7 @@ PagePictures picturesIn(String html, Uri page) {
     RegExp(r'"imageURL"\s*:\s*"(https?:[^"]+)"'), // Myntra
     RegExp(r'"(?:zoomImage|largeImage|image_url|imageUrl|display_url|originalImageUrl)"\s*:\s*"(https?:[^"]+)"'),
     RegExp(r'"url"\s*:\s*"(https?:[^"]*rukminim[^"]+)"'), // Flipkart
+    RegExp(r'"url"\s*:\s*"(https?:[^"]*assets\.ajio\.com[^"]+)"'), // Ajio
   ]) {
     for (final m in re.allMatches(html).take(8)) {
       add(m.group(1));
@@ -147,6 +160,26 @@ PagePictures picturesIn(String html, Uri page) {
       if (w != null && w < 200) continue;
       add(attr(tag, 'data-src') ?? attr(tag, 'src'));
       if (found.length >= 8) break;
+    }
+  }
+  // 5. a page that builds itself with scripts (no pictures in its markup): picture addresses in its
+  // data, from the host that serves most of them (the store's picture server, not ads or icons)
+  if (found.isEmpty) {
+    final byHost = <String, List<String>>{};
+    final address = RegExp(r'''https?:(?:\\?/){2}[^"'\s<>()]+?\.(?:jpe?g|webp|png)(?:\?[^"'\s<>()]*)?''', caseSensitive: false);
+    for (final m in address.allMatches(html).take(400)) {
+      final u = Uri.tryParse(_unescape(m.group(0)!));
+      if (u == null || _notPictures.hasMatch(u.path)) continue;
+      // tiny renditions (thumbnails) say so in the address: 100x100, w_150, /150/
+      if (_small(u)) continue;
+      (byHost[u.host] ??= []).add(u.toString());
+    }
+    if (byHost.isNotEmpty) {
+      final best = byHost.entries.reduce((a, b) => b.value.length > a.value.length ? b : a);
+      for (final u in best.value) {
+        add(u);
+        if (found.length >= 8) break;
+      }
     }
   }
   title ??= RegExp(r'<title[^>]*>(.*?)</title>', caseSensitive: false, dotAll: true).firstMatch(html)?.group(1);

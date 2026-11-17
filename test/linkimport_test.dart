@@ -55,6 +55,16 @@ void main() {
     expect(flipkart.images, ['https://rukminim2.flixcart.com/image/832/832/xif0q/shirt/a/b/c.jpeg?q=90']);
   });
 
+  test('a page that builds itself with scripts: picture addresses in its data, from the main picture server', () {
+    final p = picturesIn(r'''<html><head><title>Kurta | Store</title></head><body><div id="root"></div>
+      <script>window.__STATE__={"product":{"media":[
+        {"src":"https:\/\/img.store.in\/p\/kurta-1.jpg"},{"src":"https://img.store.in/p/kurta-2.jpg?w=1080"},
+        {"thumb":"https://img.store.in/p/kurta-1_100x100.jpg"},{"src":"https://img.store.in/p/kurta-3.webp"}],
+        "ad":"https://ads.example.net/banner.jpg","icon":"https://img.store.in/icons/cart.png"}}</script></body></html>''', Uri.parse('https://www.store.in/kurta/1'));
+    expect(p.images, ['https://img.store.in/p/kurta-1.jpg', 'https://img.store.in/p/kurta-2.jpg?w=1080', 'https://img.store.in/p/kurta-3.webp']);
+    expect(p.title, 'Kurta | Store');
+  });
+
   test('with nothing declared, takes the page\'s own pictures (not icons or tiny ones)', () {
     final p = picturesIn('''
       <img src="/img/logo.svg"><img src="/i/icon-cart.png"><img width="40" src="/i/thumb.jpg">
