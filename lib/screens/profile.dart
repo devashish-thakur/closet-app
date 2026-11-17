@@ -584,6 +584,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
+            if (s.hiddenOutfits.isNotEmpty)
+              ListRow(
+                title: 'Hidden outfits',
+                subtitle: '${plural(s.hiddenOutfits.length, 'outfit')} you asked not to see',
+                trailing: Btn(
+                  'Show again',
+                  kind: BtnKind.link,
+                  small: true,
+                  onTap: () {
+                    final before = s.hiddenOutfits.toList();
+                    s.setSetting('hiddenOutfits', <String>[]);
+                    context.toast('${plural(before.length, 'outfit')} back in your picks', undo: () => s.setSetting('hiddenOutfits', before));
+                  },
+                ),
+              ),
+            if (s.setting<Map<String, int>>('votes', {}).values.any((v) => v != 0))
+              ListRow(
+                title: 'Your taste',
+                subtitle: 'Learned from “More like this” and “Not my style”',
+                trailing: Btn(
+                  'Reset',
+                  kind: BtnKind.link,
+                  small: true,
+                  onTap: () {
+                    final before = s.setting<Map<String, int>>('votes', {});
+                    s.setSetting('votes', <String, int>{});
+                    context.toast('Taste reset', undo: () => s.setSetting('votes', before));
+                  },
+                ),
+              ),
           ]),
         ),
         section(

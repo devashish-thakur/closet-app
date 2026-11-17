@@ -536,4 +536,26 @@ void main() {
     expect(s.wearOn(y)!.itemIds.toSet(), before.toSet());
     await t.runAsync(s.flush);
   });
+
+  testWidgets('settings: hidden outfits can be shown again, taste can be reset (with undo)', (t) async {
+    final s = await _app(t);
+    s.hideOutfit([s.items[0].id, s.items[3].id], true);
+    s.setSetting('votes', {'neutral': 2});
+    navigatorKey.currentState!.pushNamed('/settings');
+    await settle(t);
+    final show = find.text('Show again', skipOffstage: false);
+    await t.ensureVisible(show);
+    await t.tap(show);
+    await settle(t);
+    expect(s.hiddenOutfits, isEmpty);
+    await t.tap(find.text('Undo'));
+    await settle(t);
+    expect(s.hiddenOutfits.length, 1);
+    final reset = find.text('Reset', skipOffstage: false);
+    await t.ensureVisible(reset);
+    await t.tap(reset);
+    await settle(t);
+    expect(s.setting<Map<String, int>>('votes', {}), isEmpty);
+    await t.runAsync(s.flush);
+  });
 }
