@@ -71,7 +71,7 @@ void main() {
         // alpha agreement on the same crop
         final ta = _f32('${d.path}/alpha$i.bin');
         final ow = g.bbox![2] - g.bbox![0], tw = wb[2] - wb[0];
-        var inter = 0, uni = 0;
+        var inter = 0, uni = 0, added = 0;
         for (var y = wb[1]; y < wb[3]; y++) {
           for (var x = wb[0]; x < wb[2]; x++) {
             final a = ta[(y - wb[1]) * tw + (x - wb[0])] > 0.5;
@@ -79,12 +79,19 @@ void main() {
             final b = bx >= 0 && by >= 0 && bx < ow && by < g.bbox![3] - g.bbox![1] && g.alpha![by * ow + bx] > 0.5;
             if (a && b) inter++;
             if (a || b) uni++;
+            if (b && !a) added++;
           }
         }
         final iou = inter / uni;
         // ignore: avoid_print
         print('  garment $i IoU ${iou.toStringAsFixed(4)}');
-        expect(iou, greaterThan(0.99));
+        if (g.notes.contains('opened the gap between the legs')) {
+          // newer than the reference: the backdrop between trouser legs is taken out, nothing added
+          expect(iou, greaterThan(0.85));
+          expect(added, lessThan(0.002 * uni));
+        } else {
+          expect(iou, greaterThan(0.99));
+        }
         expect(g.colours.first.name, (want[i]['colours'] as List).first);
       }
     }, timeout: const Timeout(Duration(minutes: 5)));

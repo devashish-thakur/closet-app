@@ -551,8 +551,78 @@ List<Garment> _productGarments(RGBImage img, List<Float32List> P, Float32List F,
       label = 'lower';
       notes.add('labelled as bottoms from its shape');
     }
+    // trousers photographed flat: the backdrop between the legs, shut in by the outline, is opened
+    if (label == 'lower' && B.ok) {
+      final opened = openLegGap(full, B.sure, w, h);
+      if (!identical(opened, full)) {
+        never = never == null ? andNot(full, opened) : or(never, andNot(full, opened));
+        full = opened;
+        notes.add('opened the gap between the legs');
+      }
+    }
     out.add(Garment(label: label, mask: full, score: (cls[0] + cls[1] + cls[2]) / fn, subject: l, person: false, notes: notes, never: never));
   }
+  return out;
+}
+
+/// Trousers on a plain backdrop: the backdrop seen between the legs is often taken into the
+/// outline (it is shut in above the hem). Starting from the gap between the legs at the hem, the
+/// backdrop-coloured pixels ([sure]) in a band above it are taken out again. Returns [full]
+/// itself when there is nothing to open, or when it would take away too much (white trousers on
+/// white).
+Mask openLegGap(Mask full, Mask sure, int w, int h) {
+  final b = maskBox(full, w, h);
+  if (b == null) return full;
+  final x0 = b[0], y0 = b[1], x1 = b[2], y1 = b[3];
+  final gw = x1 - x0 + 1, gh = y1 - y0 + 1;
+  // the gap between the legs at the hem: the widest gap between two wide runs
+  final int hy = y1 - math.max(1, (0.03 * gh).round());
+  final runs = <List<int>>[];
+  var start = -1;
+  for (var x = x0; x <= x1 + 1; x++) {
+    final on = x <= x1 && full[hy * w + x] != 0;
+    if (on && start < 0) start = x;
+    if (!on && start >= 0) {
+      if (x - start >= math.max(2, 0.1 * gw)) runs.add([start, x]);
+      start = -1;
+    }
+  }
+  if (runs.length != 2) return full;
+  final gapL = runs[0][1], gapR = runs[1][0];
+  if (gapR - gapL < math.max(2, 0.01 * gw)) return full;
+  // the band above it, where the gap runs up toward the crotch
+  final margin = (0.08 * gw).round();
+  final bl = math.max(x0, gapL - margin), br = math.min(x1, gapR + margin);
+  final top = y0 + (0.18 * gh).round();
+  bool open(int x, int y) => x >= bl && x <= br && y >= top && y <= y1 && (full[y * w + x] == 0 || sure[y * w + x] != 0);
+  final seen = Uint8List(w * h);
+  final stack = <int>[];
+  for (var x = gapL; x < gapR; x++) {
+    if (open(x, hy)) {
+      seen[hy * w + x] = 1;
+      stack.add(hy * w + x);
+    }
+  }
+  var removed = 0;
+  final out = copyMask(full);
+  while (stack.isNotEmpty) {
+    final i = stack.removeLast();
+    if (out[i] != 0) {
+      out[i] = 0;
+      removed++;
+    }
+    final x = i % w, y = i ~/ w;
+    for (final (dx, dy) in const [(1, 0), (-1, 0), (0, 1), (0, -1)]) {
+      final xx = x + dx, yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+      final k = yy * w + xx;
+      if (seen[k] != 0 || !open(xx, yy)) continue;
+      seen[k] = 1;
+      stack.add(k);
+    }
+  }
+  final area = count(full);
+  if (removed < 0.002 * area || removed > 0.2 * area) return full;
   return out;
 }
 

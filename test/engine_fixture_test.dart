@@ -29,6 +29,21 @@ void main() {
         }
         expect(r.garments[i].colours.first.name, (meta['colour'] as List)[i]);
       }
+      if (name == '051517_1') {
+        // flat trousers: the backdrop between the legs is open from the hem up toward the crotch
+        final g = r.garments.single;
+        expect(g.notes, contains('opened the gap between the legs'));
+        final b = g.bbox!, bw = b[2] - b[0], bh = b[3] - b[1];
+        var clear = 0;
+        for (var y = (bh * 0.55).round(); y < (bh * 0.75).round(); y++) {
+          var best = 0;
+          for (var x = (bw * 0.4).round(); x < (bw * 0.6).round(); x++) {
+            if (g.alpha![y * bw + x] < 0.5) best++;
+          }
+          if (best > 0) clear++;
+        }
+        expect(clear, greaterThan((bh * 0.2 * 0.9).round()));
+      }
     });
   }
 }
