@@ -2,6 +2,8 @@
 import 'dart:ui' show Size;
 
 import 'package:fitted/main.dart';
+import 'package:fitted/models.dart';
+import 'package:fitted/ui/theme.dart';
 import 'package:fitted/nav.dart';
 import 'package:fitted/screens/onboarding.dart';
 import 'package:fitted/store/app_store.dart';
@@ -12,7 +14,11 @@ import 'helpers.dart';
 import 'logic_test.dart' show MemStorage;
 
 void main() {
-  for (final (name, size, scale) in [('small phone, 135% text', const Size(360, 690), 1.35), ('large phone, 100% text', const Size(430, 932), 1.0)]) {
+  for (final (name, size, scale, dark) in [
+    ('small phone, 135% text', const Size(360, 690), 1.35, false),
+    ('large phone, 100% text', const Size(430, 932), 1.0, false),
+    ('small phone, 135% text, dark', const Size(360, 690), 1.35, true),
+  ]) {
     testWidgets('all screens: $name', (t) async {
       t.view.physicalSize = size * 2;
       t.view.devicePixelRatio = 2;
@@ -20,12 +26,16 @@ void main() {
       addTearDown(() {
         t.view.reset();
         t.platformDispatcher.clearTextScaleFactorTestValue();
+        T.dark = false;
       });
       final store = AppStore(storage: MemStorage());
       await t.runAsync(() async {
         await store.load();
         await seedSample(store);
       });
+      if (dark) store.setSetting('appearance', 'dark');
+      // a plan beyond this week, so the planner's 'Later' list is drawn too
+      store.setPlan(Plan(addDays(todayISO(), 15), [store.itemsNewestFirst.firstWhere((i) => i.category.name == 'dress').id], 'Travel'));
       await t.pumpWidget(FittedApp(store: store));
       await settle(t);
       expect(find.text('Your whole closet, from photos you already have'), findsOneWidget);
@@ -53,6 +63,7 @@ void main() {
         '/item/${it.id}/edit',
         '/why?ids=$look',
         '/builder?with=${it.id}',
+        '/builder',
         '/look?ids=$look',
         '/product/${p.id}',
         '/leaving/${p.id}/0?size=M',
