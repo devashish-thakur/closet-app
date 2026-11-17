@@ -43,6 +43,8 @@ class _FittedAppState extends State<FittedApp> with WidgetsBindingObserver {
     widget.store.addListener(_themeCheck);
   }
 
+  String _day = todayISO();
+
   /// Light, dark or the phone's choice (Settings → Appearance).
   void _themeCheck() {
     final mode = widget.store.setting<String>('appearance', 'light');
@@ -95,7 +97,14 @@ class _FittedAppState extends State<FittedApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) widget.store.flush();
     // Back from a store after tapping Buy: ask whether they bought it.
-    if (state == AppLifecycleState.resumed) _askIfBought();
+    if (state == AppLifecycleState.resumed) {
+      _askIfBought();
+      // a new day since the app was last open: fresh picks, wear counts and forecast
+      if (todayISO() != _day) {
+        _day = todayISO();
+        widget.store.refreshWeather(force: true);
+      }
+    }
   }
 
   @override
