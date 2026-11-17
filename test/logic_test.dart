@@ -494,4 +494,17 @@ void main() {
     expect(ownedTwin(p, [navyShirt, whiteTee]), isNull);
     expect(ownedTwin(p, [navyShirt, navyTee])?.id, 'a');
   });
+
+  test('denim on denim in two washes is marked down and named; quick score agrees', () {
+    Piece named(Item it, String name) => itemPiece(it..name = name);
+    final tee = named(item('t', Category.top, 'White'), 'White tee');
+    final jeans = named(item('j', Category.bottom, 'Light blue'), 'Light blue jeans');
+    final jacket = named(item('k', Category.outer, 'Denim', warmth: 2), 'Denim jacket');
+    final cold = ctx.copyWith(temp: 12);
+    final o = scoreOutfit([tee, jeans, jacket], cold);
+    expect(o.reasons.firstWhere((r) => r.key == 'colour').text, contains('two denim washes'));
+    expect(quickScore([tee, jeans, jacket], cold), closeTo(o.score, 1e-9));
+    final darkJeans = named(item('d', Category.bottom, 'Denim'), 'Dark jeans');
+    expect(scoreOutfit([tee, darkJeans, jacket], cold).reasons.firstWhere((r) => r.key == 'colour').text, isNot(contains('denim washes')));
+  });
 }

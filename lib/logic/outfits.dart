@@ -198,6 +198,7 @@ double quickScore(List<Piece> pieces, OutfitContext ctx) {
     if (p.patterned && p.category != Category.shoes) prints++;
   }
   if (prints >= 2) colourScore -= patternClash;
+  if (mixedDenim(pieces) != null) colourScore -= denimClash;
   colourScore = (colourScore + 0.04 * (ctx.votes[rel.name] ?? 0).clamp(-3, 3)).clamp(0.0, 1.0);
   final need = neededWarmth(ctx.temp);
   final have = math.max(b.warmth, bottom != null ? 1 : 0) + (outer?.warmth ?? 0);
@@ -245,6 +246,17 @@ Relate relate(Colour a, Colour b) {
 
 /// Colour-score penalty when two patterned pieces are worn together.
 const patternClash = 0.15;
+
+/// Colour-score penalty for denim on denim in two different washes.
+const denimClash = 0.1;
+
+bool _isDenim(Piece p) => p.category != Category.shoes && RegExp(r'denim|jean').hasMatch('${p.name} ${p.style ?? ''}'.toLowerCase());
+
+/// The denim pieces when two or more come in different washes (colours), else null.
+List<Piece>? mixedDenim(List<Piece> pieces) {
+  final d = pieces.where(_isDenim).toList();
+  return d.length >= 2 && d.map((p) => p.colour.name).toSet().length > 1 ? d : null;
+}
 
 /// Season from the weather: rain → monsoon, warm → summer, cool → winter (in between: any).
 String? seasonFor(OutfitContext ctx) => ctx.rain > 0.5 ? 'Monsoon' : (ctx.temp >= 24 ? 'Summer' : (ctx.temp < 16 ? 'Winter' : null));
@@ -307,6 +319,10 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
     colourText += '; two patterns compete — let one lead';
   } else if (prints.length == 1 && pieces.where((p) => p != prints.first && p.category != Category.shoes).every((p) => p.colour.neutral)) {
     colourText += '; plain pieces let the ${prints.first.name.toLowerCase()} stand out';
+  }
+  if (mixedDenim(pieces) != null) {
+    colourScore -= denimClash;
+    colourText += '; two denim washes — one wash looks more deliberate';
   }
   final vote = ctx.votes[main.relation.name] ?? 0;
   colourScore = (colourScore + 0.04 * vote.clamp(-3, 3)).clamp(0.0, 1.0);
