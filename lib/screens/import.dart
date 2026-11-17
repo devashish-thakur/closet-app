@@ -403,32 +403,49 @@ class FoundCard extends StatelessWidget {
 class _Thumb extends StatelessWidget {
   final PhotoJob job;
   const _Thumb(this.job);
+  bool get empty => job.status == 'done' && job.pieces == 0;
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 84,
-      height: 108,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: job.status == 'error' ? T.danger : T.accent, width: 2),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (job.thumb != null || job.bytes != null) Image.memory(job.thumb ?? job.bytes!, fit: BoxFit.cover, cacheWidth: 200, gaplessPlayback: true),
-          if (job.status != 'done')
-            Container(
-              color: const Color(0x73111114),
-              alignment: Alignment.center,
-              padding: const EdgeInsets.all(6),
-              child: Text(
-                job.status == 'error' ? 'Failed' : (job.status == 'waiting' ? 'Waiting' : '${(job.fraction * 100).round()}%'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+    return Semantics(
+      label: job.status == 'done' ? (empty ? 'Photo: no clothes found' : 'Photo: ${plural(job.pieces, 'piece')} found') : 'Photo: ${job.status}',
+      child: Container(
+        width: 84,
+        height: 108,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: job.status == 'error' ? T.danger : (empty ? T.borderStrong : T.accent), width: 2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (job.thumb != null || job.bytes != null) Image.memory(job.thumb ?? job.bytes!, fit: BoxFit.cover, cacheWidth: 200, gaplessPlayback: true),
+            if (job.status != 'done' || empty)
+              Container(
+                color: Color(empty ? 0xA6111114 : 0x73111114),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.all(6),
+                child: Text(
+                  empty ? 'No clothes found' : (job.status == 'error' ? 'Failed' : (job.status == 'waiting' ? 'Waiting' : '${(job.fraction * 100).round()}%')),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              )
+            else
+              Positioned(
+                right: 5,
+                top: 5,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(color: T.accent, borderRadius: BorderRadius.circular(99)),
+                  child: Text(
+                    '${job.pieces}',
+                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -575,6 +592,12 @@ class _ImportPhotosState extends State<ImportPhotos> {
             error.message ?? 'Failed',
             tone: Tone.warn,
             trailing: q.busy ? null : Btn('Try again', kind: BtnKind.link, onTap: q.retryFailed),
+          ),
+        if (!q.busy && q.jobs.any((j) => j.status == 'done' && j.pieces == 0))
+          Banner2(
+            'No clothes found in ${plural(q.jobs.where((j) => j.status == 'done' && j.pieces == 0).length, 'photo')} — '
+            'it works best with one person and the whole outfit in frame.',
+            tone: Tone.warn,
           ),
         if (q.jobs.isEmpty) ...[
           FCard(

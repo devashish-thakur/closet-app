@@ -356,4 +356,18 @@ void main() {
     expect(s.outfits.last.itemIds.length, 2);
     await t.runAsync(s.flush);
   });
+
+  testWidgets('import: a photo with no clothes says so', (t) async {
+    cutoutProcessor = (bytes, {onProgress}) async => CutoutResult('worn', true, [], [], _png(1, 2, 3), {});
+    final s = await _app(t);
+    importQueue.clear();
+    navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => ImportPhotos(initial: [Uint8List(8)])));
+    await settle(t);
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await settle(t);
+    expect(find.bySemanticsLabel(RegExp('no clothes found')), findsOneWidget);
+    expect(find.textContaining('No clothes found in 1 photo'), findsOneWidget);
+    importQueue.clear();
+    await t.runAsync(s.flush);
+  });
 }
