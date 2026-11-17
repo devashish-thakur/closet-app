@@ -460,6 +460,7 @@ void bareArms(Uint8List out, ComposeJob job, Uint8List owner, List<V2> j, BodyFr
   final skin = skinColour(w, h, photo, clothes, j);
   if (skin == null) return;
   final arm = Float32List(w * h); // where the bare arm goes
+  final round = Float32List(w * h); // 1 down the middle of the arm, 0 at its edge (an arm is round)
   final armLum = [0.0, 0.0]; // the old sleeves' average light, per arm
   for (final (side, sh, el, wr) in const [(0, jLS, jLE, jLW), (1, jRS, jRE, jRW)]) {
     // the longest new sleeve on this arm: the arm is bare beyond it
@@ -481,6 +482,8 @@ void bareArms(Uint8List out, ComposeJob job, Uint8List owner, List<V2> j, BodyFr
         final upperPart = d1 <= d2;
         final along = upperPart ? t1 * upper : upper + t2 * fore;
         if ((upperPart ? d1 > ru : d2 > rf) || along <= reach + 0.03 * upper) continue;
+        final q = (upperPart ? d1 / ru : d2 / rf).clamp(0.0, 1.0);
+        round[i] = math.sqrt(1 - q * q);
         pts.add(i);
         lum += _luma(photo, i);
       }
@@ -499,7 +502,7 @@ void bareArms(Uint8List out, ComposeJob job, Uint8List owner, List<V2> j, BodyFr
     final a = arm[i] > 0 ? 1.0 : soft[i];
     if (a < 0.02 || owner[i] != 0 || clothes[i * 4] <= 127) continue;
     // the sleeve's light and shade, gently, on the skin colour
-    final shade = math.pow((_luma(photo, i) / math.max(8, lumAll)).clamp(0.6, 1.35), 0.6);
+    final shade = math.pow((_luma(photo, i) / math.max(8, lumAll)).clamp(0.6, 1.35), 0.6) * (0.72 + 0.34 * round[i]);
     for (var c = 0; c < 3; c++) {
       out[i * 4 + c] = (out[i * 4 + c] * (1 - a) + skin[c] * shade * a).round().clamp(0, 255);
     }

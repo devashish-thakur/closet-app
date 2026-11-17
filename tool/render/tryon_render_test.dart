@@ -27,14 +27,30 @@ void main() {
   Future<Uint8List?> blob(String k) async => blobs[k];
   final wearers = jsonDecode(File('$dir/parity/wearers.json').readAsStringSync()) as Map<String, dynamic>;
 
-  /// A garment cut out earlier (parity data): PNG + the wearer's joints in cutout pixels.
+  final engineCuts = <String, ExtractResult>{};
+
+  /// A garment cut out of a photo whose model outputs are saved (parity data): PNG + the
+  /// wearer's joints in cutout pixels. Cut by today's engine (as the app does), or with
+  /// OLD_CUTS=1 the cutouts saved with the data.
   TryPiece garment(String photo, int gi, Category cat, String name, {bool worn = true}) {
     final d = '$dir/parity/$photo';
     final meta = jsonDecode(File('$d/meta.json').readAsStringSync()) as Map<String, dynamic>;
-    final w = meta['w'] as int;
-    final bbox = ((meta['garments'] as List)[gi]['bbox'] as List).cast<int>();
+    final w = meta['w'] as int, h = meta['h'] as int;
+    var bbox = ((meta['garments'] as List)[gi]['bbox'] as List).cast<int>();
+    final rgb = File('$d/rgb.bin').readAsBytesSync();
+    Float32List a;
+    if (Platform.environment['OLD_CUTS'] == '1') {
+      a = _f32('$d/alpha$gi.bin');
+    } else {
+      final r = engineCuts.putIfAbsent(photo, () {
+        final P = List.generate(4, (k) => Float32List.fromList(_f32('$d/P$k.bin')));
+        return postProcess(RGBImage(w, h, rgb), P, Float32List.fromList(_f32('$d/F.bin')));
+      });
+      final g = r.garments[gi];
+      bbox = g.bbox!;
+      a = g.alpha!;
+    }
     final bw = bbox[2] - bbox[0], bh = bbox[3] - bbox[1];
-    final rgb = File('$d/rgb.bin').readAsBytesSync(), a = _f32('$d/alpha$gi.bin');
     final out = im.Image(width: bw, height: bh, numChannels: 4);
     for (var y = 0; y < bh; y++) {
       for (var x = 0; x < bw; x++) {
