@@ -76,12 +76,20 @@ class _TodayViewState extends State<TodayView> {
   String? shownKey;
   List<String> _shownKeys = const []; // the shown outfit's pieces in their original order
   List<ScoredOutfit> _list = const []; // what the pager shows now (callbacks must not use an old list)
+  String _day = todayISO();
 
   @override
   Widget build(BuildContext context) {
     final s = context.store;
     final ctx = s.outfitContext;
-    final key = '${s.version}|${ctx.temp}|${ctx.rain}|${ctx.occasion}';
+    if (_day != todayISO()) {
+      // a new day: start from the top of today's picks
+      _day = todayISO();
+      shownKey = null;
+      _shownKeys = const [];
+      i = 0;
+    }
+    final key = '${s.version}|${ctx.temp}|${ctx.rain}|${ctx.occasion}|$_day';
     if (key != cacheKey) {
       final hidden = s.hiddenOutfits;
       outfits = generate(s.available, ctx).where((o) => !hidden.contains(AppStore.outfitKey(o.pieces.map((p) => p.key)))).toList();
