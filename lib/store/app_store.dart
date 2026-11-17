@@ -190,23 +190,43 @@ class AppStore extends ChangeNotifier {
   bool get onboarded => setting<bool>('onboarded', false);
 
   // ------------------------------------------------------------ blobs (images)
+  /// Recently used images in memory, least recently used first, kept under a byte budget.
   final Map<String, Uint8List> _blobCache = {};
+  int _blobBytes = 0;
+  static const _blobBudget = 48 * 1024 * 1024;
+
+  void _cacheBlob(String key, Uint8List b) {
+    final old = _blobCache.remove(key);
+    if (old != null) _blobBytes -= old.length;
+    _blobCache[key] = b;
+    _blobBytes += b.length;
+    while (_blobBytes > _blobBudget && _blobCache.length > 1) {
+      final k = _blobCache.keys.first;
+      _blobBytes -= _blobCache.remove(k)!.length;
+    }
+  }
+
   Future<String> putBlob(Uint8List bytes, String ext) async {
     final key = '${uid()}.$ext';
-    _blobCache[key] = bytes;
+    _cacheBlob(key, bytes);
     await storage.writeBlob(key, bytes);
     return key;
   }
 
-  Uint8List? cachedBlob(String key) => _blobCache[key];
-  Future<Uint8List?> blob(String key) async {
+  @visibleForTesting
+  int get blobCacheBytes => _blobBytes;
+
+  Uint8List? cachedBlob(String key) {
     final c = _blobCache[key];
+    if (c != null) _cacheBlob(key, c); // now the most recently used
+    return c;
+  }
+
+  Future<Uint8List?> blob(String key) async {
+    final c = cachedBlob(key);
     if (c != null) return c;
     final b = await storage.readBlob(key);
-    if (b != null) {
-      if (_blobCache.length > 120) _blobCache.remove(_blobCache.keys.first);
-      _blobCache[key] = b;
-    }
+    if (b != null) _cacheBlob(key, b);
     return b;
   }
 
@@ -283,7 +303,10 @@ class AppStore extends ChangeNotifier {
       _refsUndo.remove(it.id); // Undo is no longer on offer
       if (item(it.id) != null) continue; // restored
       for (final k in [it.image, it.srcCrop]) {
-        if (k != null) await storage.deleteBlob(k);
+        if (k == null) continue;
+        final c = _blobCache.remove(k);
+        if (c != null) _blobBytes -= c.length;
+        await storage.deleteBlob(k);
       }
     }
   }
@@ -663,7 +686,7 @@ class AppStore extends ChangeNotifier {
     for (final e in blobs.entries) {
       final b = base64Decode(e.value as String);
       await storage.writeBlob(e.key as String, b);
-      _blobCache[e.key as String] = b;
+      _cacheBlob(e.key as String, b);
     }
     // web-version backups: settings as a list of {key, value}; images as data URLs
     if (j['settings'] is List) {
@@ -677,7 +700,7 @@ class AppStore extends ChangeNotifier {
           final data = base64Decode(v.substring(v.indexOf(',') + 1));
           final key = '${uid()}.${v.startsWith('data:image/png') ? 'png' : 'jpg'}';
           await storage.writeBlob(key, data);
-          _blobCache[key] = data;
+          _cacheBlob(key, data);
           m[k] = key;
         } else if (v is! String) {
           m.remove(k);
@@ -701,6 +724,7 @@ class AppStore extends ChangeNotifier {
     clicks = [];
     settings = {};
     _blobCache.clear();
+    _blobBytes = 0;
     _changed();
     await flush();
   }

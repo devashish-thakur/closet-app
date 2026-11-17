@@ -582,4 +582,17 @@ void main() {
       ..productId = 'x';
     expect(ownedTwin(p, [old, bought])?.id, 'new');
   });
+
+  test('images kept in memory stay under the budget, most recently used kept', () async {
+    final s = AppStore(storage: MemStorage());
+    await s.load();
+    final keys = <String>[];
+    for (var i = 0; i < 30; i++) {
+      keys.add(await s.putBlob(Uint8List(4 * 1024 * 1024), 'png')); // 120 MB in all
+    }
+    expect(s.blobCacheBytes, lessThanOrEqualTo(48 * 1024 * 1024));
+    expect(s.cachedBlob(keys.last), isNotNull);
+    expect(s.cachedBlob(keys.first), isNull);
+    expect(await s.blob(keys.first), isNotNull); // still on disk
+  });
 }
