@@ -5,10 +5,11 @@ Your closet, from photos you already have. Android and iOS app (Flutter) that:
 - **cuts every garment out of your photos on the phone** — two small neural networks run with ONNX Runtime on the device; no server, no per-photo cost, photos never leave the phone;
 - builds **outfits with the reasons behind them** (colour rules, layers vs. today's weather, occasion, rotation) — rules, not an AI model;
 - plans the week (one tap fills it from each day's forecast and occasion, no repeats), saves outfits, has a manual outfit builder, and a wear log with cost per wear and closet-value insights;
-- **packs for a trip**: the fewest pieces that give a different outfit every day, straight into the planner;
+- **packs for a trip**: pick the day you leave and how long; the fewest pieces that give a different outfit every day go straight into the planner;
 - keeps cutting out photos **in the background** while you use the rest of the app;
 - detects **patterns** (stripes, checks, prints), sleeve length, and the type of bottoms (trousers, shorts, skirt) from each cutout, keeps pieces that are **in the wash** out of suggestions, warns about **duplicates** on import, and shares any outfit as an image;
 - has a **dark theme** (Settings → Appearance: Light, Dark or Match phone);
+- finds pieces by plain words: colour families ("blue" finds navy and denim), everyday names ("pants" finds jeans and chinos), occasions and seasons;
 - lets people **shop a look**: complete outfits built on what they own, with only the missing pieces linked to stores through **affiliate links**, plus price comparison, a wishlist whose price drops show in the in-app notifications, and a "did you buy it?" step that adds the purchase to the closet.
 
 ![Screens](docs/screens.jpg)
