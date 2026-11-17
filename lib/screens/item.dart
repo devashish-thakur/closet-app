@@ -259,6 +259,11 @@ class ItemDetail extends StatelessWidget {
                       ],
                     ),
                   ),
+                  // a nudge: how far two more wears bring the cost of each wear down
+                  if (item.price != null && item.price! >= 200) ...[
+                    const SizedBox(height: 10),
+                    Text('Two more wears bring it to ${money(item.price! / ((worn < 1 ? 0 : worn) + 2))} a wear.', style: T.tinyMuted),
+                  ],
                   if (history.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     Wrap(
