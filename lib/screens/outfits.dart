@@ -88,6 +88,7 @@ class _TodayViewState extends State<TodayView> {
       shownKey = null;
       _shownKeys = const [];
       i = 0;
+      if (pager.hasClients) pager.jumpToPage(0);
     }
     final key = '${s.version}|${ctx.temp}|${ctx.rain}|${ctx.occasion}|$_day';
     if (key != cacheKey) {
