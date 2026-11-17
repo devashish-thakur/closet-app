@@ -78,10 +78,43 @@ class CutoutEngine {
   /// Working resolution: the longest side of the photo is brought to this many pixels.
   int maxSide = 1024;
 
-  Future<void> warmUp() => _loading ??= _load().catchError((Object e) {
+  Future<void> warmUp() {
+    _idle?.cancel();
+    final f = _loading ??= _load().catchError((Object e) {
+      _loading = null;
+      throw e;
+    });
+    f.then((_) => _releaseLater(), onError: (_) {});
+    return f;
+  }
+
+  // The models take a lot of memory: let them go a while after the last photo, and load them
+  // again (a few seconds) the next time one comes in.
+  Timer? _idle;
+  int _busy = 0;
+  static const idleRelease = Duration(seconds: 90);
+
+  void _releaseLater() {
+    _idle?.cancel();
+    _idle = Timer(idleRelease, release);
+  }
+
+  /// Free the models now (unless a photo is being cut out).
+  Future<void> release() async {
+    _idle?.cancel();
+    if (_busy > 0) return; // busy: released after the last photo instead
+    if (!ready) {
+      if (_loading != null) _releaseLater(); // still loading: try again later
+      return;
+    }
+    // detach first (no await before this), so a photo arriving now loads fresh models
+    final c = _cloth!, p = _person!;
+    _cloth = null;
+    _person = null;
     _loading = null;
-    throw e;
-  });
+    await c.close();
+    await p.close();
+  }
 
   Future<void> _load() async {
     final ort = OnnxRuntime();
@@ -115,6 +148,17 @@ class CutoutEngine {
 
   /// Cut every garment out of one photo (JPEG/PNG/HEIC bytes as the picker returns them).
   Future<CutoutResult> process(Uint8List bytes, {EngineProgress? onProgress}) async {
+    _busy++;
+    _idle?.cancel();
+    try {
+      return await _process(bytes, onProgress: onProgress);
+    } finally {
+      _busy--;
+      if (_busy == 0) _releaseLater();
+    }
+  }
+
+  Future<CutoutResult> _process(Uint8List bytes, {EngineProgress? onProgress}) async {
     final p = onProgress ?? (_, _) {};
     if (!ready) p('Preparing the models (first time takes a few seconds)', 0.02);
     await warmUp();
