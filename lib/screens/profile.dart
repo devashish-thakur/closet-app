@@ -316,6 +316,9 @@ class NotificationsScreen extends StatelessWidget {
                 onTap: () {
                   s.setSetting('notifSeen', {...seen, n.id}.toList());
                   if (n.route == 'tab:planner') {
+                    // straight to tomorrow's picker, if tomorrow isn't planned yet
+                    final tomorrow = addDays(todayISO(), 1);
+                    if (!s.plans.containsKey(tomorrow)) planDayRequest.value = tomorrow;
                     openTab(context, 1, view: 1);
                   } else {
                     context.go(n.route);
