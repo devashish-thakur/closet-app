@@ -151,7 +151,7 @@ class ProfileTab extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(name.isEmpty ? 'Your profile' : name, style: T.d(24)),
-                  Text('${plural(items.length, 'item')} · ${plural(s.outfits.length, 'outfit')}', style: T.smallMuted),
+                  Text('${plural(items.length, 'item')} · ${plural(s.outfits.length, 'saved outfit')}', style: T.smallMuted),
                 ],
               ),
             ),
