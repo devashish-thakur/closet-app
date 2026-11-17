@@ -381,7 +381,7 @@ class _SearchScreenState extends State<SearchScreen> {
       final text =
           '${it.name} ${it.style ?? ''} ${it.category.name} ${it.colours.map((c) => c.name).join(' ')} ${it.occasions.join(' ')} ${it.seasons.join(' ')}${it.patterned ? ' patterned print' : ''}'
               .toLowerCase();
-      if (!words.every(text.contains)) return false;
+      if (!words.every((w) => searchTerms(w).any(text.contains))) return false;
       if (cats.isNotEmpty && !cats.contains(it.category)) return false;
       if (cols.isNotEmpty && !it.colours.any((c) => cols.contains(c.name))) return false;
       if (idle && (last[it.id] ?? 999) < 30) return false;
@@ -398,7 +398,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 autofocus: true,
                 onChanged: (v) => setState(() => q = v),
                 decoration: InputDecoration(
-                  hintText: 'Try “navy” or “jeans”',
+                  hintText: 'Try “blue”, “jeans” or “office”',
                   prefixIcon: Icon(I.search, color: T.muted),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
@@ -475,4 +475,38 @@ class _SearchScreenState extends State<SearchScreen> {
       ],
     );
   }
+}
+
+/// A search word and what it should also find: colour families ("blue" finds navy and denim),
+/// everyday names for kinds of clothes ("pants" finds jeans and chinos), and singular forms.
+List<String> searchTerms(String w) {
+  const families = {
+    'blue': ['blue', 'navy', 'denim', 'teal'],
+    'green': ['green', 'olive', 'mint', 'teal'],
+    'red': ['red', 'burgundy', 'rust'],
+    'brown': ['brown', 'camel', 'rust'],
+    'tan': ['camel', 'beige', 'tan'],
+    'grey': ['grey', 'charcoal'],
+    'gray': ['grey', 'charcoal'],
+    'white': ['white', 'cream'],
+    'neutral': ['black', 'charcoal', 'grey', 'white', 'cream', 'beige', 'camel', 'navy'],
+    'pink': ['pink', 'blush'],
+    'purple': ['purple', 'lavender'],
+    'yellow': ['yellow', 'mustard'],
+    'pants': ['trousers', 'jeans', 'chinos', 'pants'],
+    'trousers': ['trousers', 'jeans', 'chinos', 'pants'],
+    't-shirt': ['tee', 't-shirt'],
+    'tshirt': ['tee', 't-shirt'],
+    'top': ['top', 'tee', 'shirt', 'polo', 'blouse', 'sweater'],
+    'shoe': ['shoes', 'sneaker', 'loafer', 'boot', 'sandal', 'heel'],
+    'jacket': ['jacket', 'outer', 'coat', 'blazer'],
+    'coat': ['coat', 'jacket', 'outer'],
+    'bag': ['bag', 'tote', 'accessory'],
+    'work': ['office'],
+    'party': ['evenings out'],
+    'summer': ['summer'],
+    'winter': ['winter'],
+  };
+  final singular = w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.substring(0, w.length - 1) : w;
+  return {w, singular, ...?families[w], ...?families[singular]}.toList();
 }

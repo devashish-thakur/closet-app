@@ -370,4 +370,21 @@ void main() {
     importQueue.clear();
     await t.runAsync(s.flush);
   });
+
+  testWidgets('search: colour families and everyday names', (t) async {
+    final s = await _app(t);
+    navigatorKey.currentState!.pushNamed('/search');
+    await settle(t);
+    await t.enterText(find.byType(TextField).first, 'blue');
+    await settle(t);
+    expect(find.text('Navy piqué polo'), findsOneWidget);
+    expect(find.text('Denim straight jeans'), findsOneWidget);
+    expect(find.text('Black crew-neck tee'), findsNothing);
+    await t.enterText(find.byType(TextField).first, 'pants');
+    await settle(t);
+    expect(find.text('Beige slim chinos'), findsOneWidget);
+    expect(find.text('Denim straight jeans'), findsOneWidget);
+    expect(find.text('Navy piqué polo'), findsNothing);
+    await t.runAsync(s.flush);
+  });
 }
