@@ -145,14 +145,24 @@ class TryOnBody {
   /// Blob key of a PNG the size of the photo: where the person's own clothes are (R top or
   /// dress, G bottoms or dress, B the person). Null until worked out.
   final String? clothes;
-  TryOnBody(this.photo, this.w, this.h, this.joints, {this.clothes});
-  TryOnBody withClothes(String? key) => TryOnBody(photo, w, h, joints, clothes: key);
-  Map<String, dynamic> toJson() => {'photo': photo, 'w': w, 'h': h, 'joints': joints, 'clothes': ?clothes};
+
+  /// The clothes in the photo are loose (they may show around new ones).
+  final bool loose;
+  TryOnBody(this.photo, this.w, this.h, this.joints, {this.clothes, this.loose = false});
+  TryOnBody withClothes(String? key, {bool loose = false}) => TryOnBody(photo, w, h, joints, clothes: key, loose: loose);
+  Map<String, dynamic> toJson() => {'photo': photo, 'w': w, 'h': h, 'joints': joints, 'clothes': ?clothes, if (loose) 'loose': true};
   static TryOnBody? fromJson(Object? j) {
     if (j is! Map || j['photo'] is! String) return null;
     final joints = _nums(j['joints']);
     if (joints == null || joints.length != 24) return null;
-    return TryOnBody(j['photo'] as String, (j['w'] as num).toInt(), (j['h'] as num).toInt(), joints, clothes: j['clothes'] as String?);
+    return TryOnBody(
+      j['photo'] as String,
+      (j['w'] as num).toInt(),
+      (j['h'] as num).toInt(),
+      joints,
+      clothes: j['clothes'] as String?,
+      loose: j['loose'] as bool? ?? false,
+    );
   }
 }
 

@@ -279,6 +279,20 @@ void main() {
     expect(at(unknown, 20, 100), [90, 120, 60]);
   });
 
+  test('how loose the photo\'s top is: a fitted tee about 1.2 shoulders wide, a big hoodie much more', () {
+    final f = BodyFrame(jointsFromList(joints));
+    double? measure(double widthInShoulders) {
+      final clothes = canvas(0, 0, 0);
+      final half = (widthInShoulders * f.shW / 2).round();
+      rect(clothes, 150 - half, 150, 150 + half, 290, [255, 0, 255, 255]);
+      return topLooseness(w, h, clothes, jointsFromList(joints));
+    }
+
+    expect(measure(1.2), closeTo(1.2, 0.05));
+    expect(measure(1.9)! > 1.6, isTrue);
+    expect(topLooseness(w, h, canvas(0, 0, 0), jointsFromList(joints)), isNull); // no top
+  });
+
   test('light and shade on the body: darker where the old clothes were in shadow', () {
     final photo = canvas(120, 120, 120);
     final clothes = canvas(0, 0, 0);

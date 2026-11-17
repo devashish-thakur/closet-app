@@ -177,6 +177,34 @@ Float32List bodyShading(int w, int h, Uint8List photo, Uint8List clothes) {
   return out;
 }
 
+/// How loose the top in a try-on photo is: its width across the middle of the torso against the
+/// shoulders' (a fitted tee is about 1.2; a big hoodie or an open coat well over 1.6). Null when
+/// there is no top to measure. [clothes] is the photo's clothes map (see [ComposeJob.clothes]).
+double? topLooseness(int w, int h, Uint8List clothes, List<V2> j) {
+  final f = BodyFrame(j);
+  final widths = <double>[];
+  final cx = f.ms.x;
+  for (final t in const [0.4, 0.5, 0.6, 0.7, 0.8]) {
+    final y = (f.ms.y + (f.mh.y - f.ms.y) * t).round();
+    if (y < 0 || y >= h) continue;
+    // the outermost top pixels on this row within reach of the body (crossed arms in front of
+    // the middle do not split it; a bag or another person further out is not counted)
+    final lo = math.max(0, (cx - 1.3 * f.shW).floor()), hi = math.min(w - 1, (cx + 1.3 * f.shW).ceil());
+    int? x0, x1;
+    for (var x = lo; x <= hi; x++) {
+      if (clothes[(y * w + x) * 4] > 127) {
+        x0 ??= x;
+        x1 = x;
+      }
+    }
+    if (x0 == null || x1! - x0 < 0.5 * f.shW) continue;
+    widths.add((x1 - x0 + 1) / f.shW);
+  }
+  if (widths.length < 3) return null;
+  widths.sort();
+  return widths[widths.length ~/ 2];
+}
+
 /// Distance from [p] to the segment a-b, and how far along it (0..1) the nearest point is.
 (double, double) _seg(double px, double py, V2 a, V2 b) {
   final abx = b.x - a.x, aby = b.y - a.y;

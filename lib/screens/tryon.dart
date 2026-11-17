@@ -15,6 +15,7 @@ import '../engine/imageops.dart';
 import '../engine/pipeline.dart' show cropImage;
 import '../models.dart';
 import '../store/app_store.dart';
+import '../tryon/compose.dart' show topLooseness;
 import '../tryon/fit.dart';
 import '../tryon/frames.dart';
 import '../tryon/live.dart';
@@ -95,7 +96,8 @@ Future<void> prepareBody(AppStore s, [RGBImage? img]) async {
       await s.storage.deleteBlob(key).catchError((Object _) {});
       return;
     }
-    await s.setTryOnBody(now.withClothes(key));
+    final loose = (topLooseness(w, h, map, jointsFromList(body.joints)) ?? 0) > 1.6;
+    await s.setTryOnBody(now.withClothes(key, loose: loose));
   } catch (e) {
     debugPrint('Could not find the clothes in the try-on photo: $e');
   } finally {
@@ -550,6 +552,13 @@ class _TryOnScreenState extends State<TryOnScreen> {
             ],
           ),
           if (notShown.isNotEmpty) Text('Not shown: ${notShown.map((p) => p.name).join(', ')} (shoes and accessories are not placed yet)', style: T.tinyMuted),
+          if (body.loose)
+            Banner2(
+              'The top in your photo is loose, so it can show around the new clothes. A photo in a close-fitting top gives a cleaner picture.',
+              tone: Tone.warn,
+              icon: I.info,
+              trailing: Btn('New photo', kind: BtnKind.link, small: true, onTap: _newPhoto),
+            ),
           Text('A preview: your clothes are placed on your photo. They do not drape or fold the way fabric does on you.', style: T.tinyMuted),
         ],
       ],

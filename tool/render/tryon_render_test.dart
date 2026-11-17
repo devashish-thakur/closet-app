@@ -11,6 +11,8 @@ import 'package:fitted/engine/engine.dart' show clothesMapOf;
 import 'package:fitted/engine/imageops.dart';
 import 'package:fitted/engine/pipeline.dart';
 import 'package:fitted/models.dart';
+import 'package:fitted/tryon/compose.dart' show topLooseness;
+import 'package:fitted/tryon/fit.dart' show jointsFromList;
 import 'package:fitted/tryon/scene.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as im;
@@ -83,6 +85,10 @@ void main() {
       final F = Float32List.fromList(_f32('$d/F.bin'));
       final r = postProcess(img, P, F);
       final map = clothesMapOf(r, F);
+      // ignore: avoid_print
+      print('$name: garments ${r.garments.map((g) => '${g.label} ${g.bbox}').toList()}');
+      // ignore: avoid_print
+      print('$name: top looseness ${topLooseness(w, h, map, jointsFromList((meta['joints'] as List).map((e) => (e as num).toDouble()).toList()))}');
       key = '$name-clothes.png';
       blobs[key] = im.encodePng(im.Image.fromBytes(width: w, height: h, bytes: map.buffer, numChannels: 4));
     }
