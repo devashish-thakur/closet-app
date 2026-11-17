@@ -8,6 +8,7 @@ import 'package:fitted/logic/outfits.dart';
 import 'package:fitted/logic/shop.dart';
 import 'package:fitted/models.dart';
 import 'package:fitted/screens/import.dart' show similarItem, cutoutErrorMessage, defaultName;
+import 'package:fitted/screens/item.dart' show lookAlikes;
 import 'package:fitted/screens/onboarding.dart' show seedSample;
 import 'package:fitted/store/app_store.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -602,5 +603,17 @@ void main() {
     final big = Uint8List(3 * 1024 * 1024);
     await s.putBlob(Uint8List.sublistView(big, 0, 1024 * 1024), 'jpg');
     expect(s.blobCacheBytes, 1024 * 1024);
+  });
+
+  test('item look-alikes: same kind and colour, and how this one compares', () async {
+    final s = AppStore(storage: MemStorage());
+    await s.load();
+    final a = item('a', Category.top, 'Navy'), b = item('b', Category.top, 'Navy'), c = item('c', Category.top, 'Navy');
+    final w = item('w', Category.top, 'White'), sh1 = item('s1', Category.shoes, 'White'), sh2 = item('s2', Category.shoes, 'White');
+    s.putItems([a, b, c, w, sh1, sh2]);
+    s.logWear(['b', 'c']);
+    expect(lookAlikes(s, a), 'You have 2 other navy tops — this one is worn the least.');
+    expect(lookAlikes(s, w), isNull);
+    expect(lookAlikes(s, sh1), 'You have one other white pair of shoes.');
   });
 }

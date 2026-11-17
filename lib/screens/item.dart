@@ -264,6 +264,7 @@ class ItemDetail extends StatelessWidget {
                     const SizedBox(height: 10),
                     Text('Two more wears bring it to ${money(item.price! / ((worn < 1 ? 0 : worn) + 2))} a wear.', style: T.tinyMuted),
                   ],
+                  if (_lookAlikes(s, item) case final note?) ...[const SizedBox(height: 6), Text(note, style: T.tinyMuted)],
                   if (history.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     Wrap(
@@ -474,4 +475,29 @@ void _planWith(BuildContext context, AppStore s, Item item) {
       },
     ),
   );
+}
+
+/// "You have 2 other navy tops — this one is worn the least." (same kind, same main colour)
+@visibleForTesting
+String? lookAlikes(AppStore s, Item item) => _lookAlikes(s, item);
+
+String? _lookAlikes(AppStore s, Item item) {
+  if (item.colours.isEmpty) return null;
+  final colour = item.colours.first.name;
+  final others = s.items.where((i) => i.id != item.id && i.category == item.category && i.colours.isNotEmpty && i.colours.first.name == colour).toList();
+  if (others.isEmpty) return null;
+  final counts = s.wearCounts;
+  final mine = counts[item.id] ?? 0;
+  final theirs = others.map((i) => counts[i.id] ?? 0).toList();
+  final kind = catInfo(item.category).plural.toLowerCase();
+  final noun = item.category == Category.shoes
+      ? (others.length == 1 ? 'pair of shoes' : 'pairs of shoes')
+      : (others.length == 1 ? catInfo(item.category).label.toLowerCase() : kind);
+  final what = '${others.length == 1 ? 'one other' : '${others.length} other'} ${colour.toLowerCase()} $noun';
+  final rank = theirs.every((n) => mine < n)
+      ? ' — this one is worn the least'
+      : theirs.every((n) => mine > n)
+      ? ' — this one is your favourite'
+      : '';
+  return 'You have $what$rank.';
 }
