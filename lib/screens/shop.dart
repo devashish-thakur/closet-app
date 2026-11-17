@@ -105,7 +105,16 @@ class _DiscoverTabState extends State<DiscoverTab> {
           children: [for (final o in chips) FChip(o, on: occ == o, onTap: () => setState(() => occ = o))],
         ),
         if (s.catalogError.isNotEmpty) Banner2(s.catalogError, tone: Tone.warn),
-        if (c == null && s.catalogError.isEmpty) Text('Loading the shop…', style: T.smallMuted),
+        if (c == null && s.catalogError.isEmpty) ...[
+          Semantics(label: 'Loading the shop', child: const Shimmer(height: 300, radius: 22)),
+          const Row(
+            children: [
+              Expanded(child: Shimmer(height: 190, radius: 18)),
+              SizedBox(width: 12),
+              Expanded(child: Shimmer(height: 190, radius: 18)),
+            ],
+          ),
+        ],
         if (loadingLooks) const Shimmer(height: 300, radius: 22),
         if (feature != null)
           FCard(
