@@ -2,6 +2,7 @@
 // piece you own that comes closest — same kind, nearest colour, matching pattern and style.
 import 'dart:math' as math;
 
+import '../engine/colors.dart' show hexToLab;
 import '../models.dart';
 
 class LookMatch {
@@ -68,4 +69,24 @@ List<LookMatch> recreateLook(SavedLook look, List<Item> items, {double maxDistan
   return [
     for (var k = 0; k < look.pieces.length; k++) LookMatch(look.pieces[k], chosen[k]?.$1, chosen[k]?.$2 ?? double.infinity),
   ];
+}
+
+/// The shop's closest product to a look's piece you do not have: same kind, nearest colour
+/// (only within [maxDistance]).
+Product? closestProduct(LookPiece p, List<Product> products, {double maxDistance = 30}) {
+  if (p.colours.isEmpty) return null;
+  Product? best;
+  var bestD = maxDistance;
+  for (final pr in products) {
+    final sameKind = pr.category == p.category || (p.category == Category.outer && pr.category == Category.top && pr.style == 'shirt');
+    if (!sameKind) continue;
+    if (p.category == Category.bottom && _shape(pr.style) != _shape(p.style)) continue;
+    var d = _labDistance(p.colours.first.lab, hexToLab(pr.colourHex));
+    if (p.style != null && pr.style != p.style) d += 6;
+    if (d < bestD) {
+      bestD = d;
+      best = pr;
+    }
+  }
+  return best;
 }

@@ -12,6 +12,7 @@ LookPiece piece(Category cat, String hex, {String? style, bool patterned = false
     LookPiece(image: 'p$hex', w: 10, h: 10, category: cat, name: 'piece', style: style, colours: [c('x', hex)], patterned: patterned, itemId: itemId);
 
 void main() {
+  shopTests();
   test('each piece of a look gets your closest piece of the same kind', () {
     final look = SavedLook(id: 'l', createdAt: 1, name: 'Look', pieces: [piece(Category.top, '#23304f', style: 'polo'), piece(Category.bottom, '#e8e0d0', style: 'chinos')]);
     final items = [
@@ -50,5 +51,22 @@ void main() {
     final m = recreateLook(look, [item('from-look', Category.top, '#ffffff'), item('white-tee', Category.top, '#fbfbfb')]);
     final matched = m.map((x) => x.item?.id).whereType<String>().toList();
     expect(matched, ['white-tee']);
+  });
+}
+
+Product product(String id, Category cat, String hex, {String style = ''}) =>
+    Product(id: id, title: id, style: style, category: cat, colourName: 'x', colourHex: hex, warmth: 1, occasions: [], offers: [Offer('Shop', 999, 'https://example.com/$id', '')]);
+
+void shopTests() {
+  test('a piece you do not have: the shop\'s closest product of the same kind', () {
+    final p = piece(Category.bottom, '#e8e0d0', style: 'chinos');
+    final products = [
+      product('navy-chinos', Category.bottom, '#1c2541', style: 'chinos'),
+      product('beige-chinos', Category.bottom, '#ddd3c0', style: 'chinos'),
+      product('beige-skirt', Category.bottom, '#e8e0d0', style: 'skirt'),
+      product('beige-tee', Category.top, '#e8e0d0', style: 'tee'),
+    ];
+    expect(closestProduct(p, products)!.id, 'beige-chinos');
+    expect(closestProduct(piece(Category.dress, '#ff0000'), products), isNull);
   });
 }
