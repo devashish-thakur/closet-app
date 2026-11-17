@@ -1,4 +1,7 @@
-// Every screen at a large accessibility text size (and a small phone): no layout overflow.
+// Every screen at large accessibility text sizes (up to 200%), on small and large phones, light and dark,
+// measured with the app's real fonts: no layout overflow.
+import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' show Size;
 
 import 'package:fitted/main.dart';
@@ -7,18 +10,35 @@ import 'package:fitted/ui/theme.dart';
 import 'package:fitted/nav.dart';
 import 'package:fitted/screens/onboarding.dart';
 import 'package:fitted/store/app_store.dart';
+import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
 
 import 'logic_test.dart' show MemStorage;
 
+/// The app's own fonts, so text is measured as on a phone (the default test font is much wider).
+Future<void> loadAppFonts() async {
+  for (final (family, files) in [
+    ('Inter', ['Inter-400', 'Inter-500', 'Inter-600', 'Inter-700']),
+    ('SpaceGrotesk', ['SpaceGrotesk-500', 'SpaceGrotesk-700']),
+  ]) {
+    final loader = FontLoader(family);
+    for (final f in files) {
+      loader.addFont(Future.value(ByteData.sublistView(File('assets/fonts/$f.ttf').readAsBytesSync())));
+    }
+    await loader.load();
+  }
+}
+
 void main() {
+  setUpAll(loadAppFonts);
   for (final (name, size, scale, dark) in [
     ('small phone, 135% text', const Size(360, 690), 1.35, false),
     ('large phone, 100% text', const Size(430, 932), 1.0, false),
     ('small phone, 135% text, dark', const Size(360, 690), 1.35, true),
-    ('tiny phone (320 wide), 115% text', const Size(320, 640), 1.15, false),
+    ('tiny phone (320 wide), 135% text', const Size(320, 640), 1.35, false),
+    ('phone at the largest text size (200%)', const Size(390, 844), 2.0, false),
   ]) {
     testWidgets('all screens: $name', (t) async {
       t.view.physicalSize = size * 2;

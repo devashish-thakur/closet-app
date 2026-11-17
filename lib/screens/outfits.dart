@@ -785,12 +785,19 @@ class _ScoreCard extends StatelessWidget {
                         strokeCap: StrokeCap.round,
                       ),
                     ),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('$pct', style: T.d(26, color: Colors.white)),
-                        const Text('match', style: TextStyle(fontSize: 11, color: Color(0xFFC9C9D1))),
-                      ],
+                    // shrinks with very large text instead of spilling out of the ring
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('$pct', style: T.d(26, color: Colors.white)),
+                            const Text('match', style: TextStyle(fontSize: 11, color: Color(0xFFC9C9D1))),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),
