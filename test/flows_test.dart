@@ -1,5 +1,6 @@
 // End-to-end user flows with a fake cutout engine (the real one needs the phone's ONNX Runtime).
 import 'dart:typed_data';
+import 'dart:ui' show SemanticsAction;
 
 import 'package:fitted/engine/colors.dart';
 import 'package:fitted/engine/engine.dart';
@@ -556,6 +557,20 @@ void main() {
     await t.tap(reset);
     await settle(t);
     expect(s.setting<Map<String, int>>('votes', {}), isEmpty);
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('closet: each tile is one screen-reader stop with tap and long-press', (t) async {
+    final s = await _app(t);
+    final handle = t.ensureSemantics();
+    final tile = find.bySemanticsLabel(RegExp('^Navy piqué polo'));
+    expect(tile, findsOneWidget);
+    final node = t.getSemantics(tile);
+    final data = node.getSemanticsData();
+    expect(data.hasAction(SemanticsAction.tap), isTrue);
+    expect(data.hasAction(SemanticsAction.longPress), isTrue);
+    expect(data.label, contains('Worn'));
+    handle.dispose();
     await t.runAsync(s.flush);
   });
 }

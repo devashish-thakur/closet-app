@@ -96,24 +96,29 @@ class CutoutEngine {
 
   void _releaseLater() {
     _idle?.cancel();
-    _idle = Timer(idleRelease, release);
+    _idle = Timer(idleRelease, () => release().catchError((Object e) => debugPrint('Releasing the models failed: $e')));
   }
 
   /// Free the models now (unless a photo is being cut out).
   Future<void> release() async {
     _idle?.cancel();
     if (_busy > 0) return; // busy: released after the last photo instead
-    if (!ready) {
-      if (_loading != null) _releaseLater(); // still loading: try again later
+    if (!ready && _loading != null) {
+      // still loading (or a load that went wrong is settling): try again later
+      _releaseLater();
       return;
     }
-    // detach first (no await before this), so a photo arriving now loads fresh models
-    final c = _cloth!, p = _person!;
+    // detach first (no await before this), so a photo arriving now loads fresh models;
+    // a half-loaded pair (one model failed) is let go too
+    final c = _cloth, p = _person;
     _cloth = null;
     _person = null;
     _loading = null;
-    await c.close();
-    await p.close();
+    try {
+      await c?.close();
+    } finally {
+      await p?.close();
+    }
   }
 
   Future<void> _load() async {

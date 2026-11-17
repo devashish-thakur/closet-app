@@ -595,4 +595,12 @@ void main() {
     expect(s.cachedBlob(keys.first), isNull);
     expect(await s.blob(keys.first), isNotNull); // still on disk
   });
+
+  test('a view over a bigger buffer is counted (and kept) at its real size', () async {
+    final s = AppStore(storage: MemStorage());
+    await s.load();
+    final big = Uint8List(3 * 1024 * 1024);
+    await s.putBlob(Uint8List.sublistView(big, 0, 1024 * 1024), 'jpg');
+    expect(s.blobCacheBytes, 1024 * 1024);
+  });
 }

@@ -58,7 +58,9 @@ class Screen extends StatelessWidget {
   static const maxContentWidth = 640.0;
 
   static EdgeInsets _centred(BuildContext context, EdgeInsets p) {
-    final extra = (MediaQuery.sizeOf(context).width - maxContentWidth - p.horizontal) / 2;
+    // (the width inside the safe area: notches in landscape take some)
+    final mq = MediaQuery.of(context);
+    final extra = (mq.size.width - mq.padding.horizontal - maxContentWidth - p.horizontal) / 2;
     return extra <= 0 ? p : p.copyWith(left: p.left + extra, right: p.right + extra);
   }
 

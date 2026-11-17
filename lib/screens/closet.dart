@@ -29,13 +29,19 @@ class ItemTile extends StatelessWidget {
   const ItemTile({super.key, required this.item, this.meta, this.tag, this.selected, this.onSelect});
   @override
   Widget build(BuildContext context) {
+    final tap = selected != null ? onSelect : () => context.go('/item/${item.id}');
+    // one node for screen readers: what it is, its actions, and (only while selecting) whether it's picked
     return Semantics(
+      container: true,
+      excludeSemantics: true,
       button: true,
       label: [item.name, ?meta, ?tag?.$1].join(', '),
-      selected: selected ?? false,
+      selected: selected,
+      onTap: tap,
+      onLongPress: onSelect,
       onLongPressHint: onSelect == null || selected != null ? null : 'select several',
       child: Pressable(
-        onTap: selected != null ? onSelect : () => context.go('/item/${item.id}'),
+        onTap: tap,
         onLongPress: onSelect,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

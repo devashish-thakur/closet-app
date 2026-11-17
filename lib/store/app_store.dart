@@ -196,6 +196,8 @@ class AppStore extends ChangeNotifier {
   static const _blobBudget = 48 * 1024 * 1024;
 
   void _cacheBlob(String key, Uint8List b) {
+    // a view over a bigger buffer (encoders over-allocate) would keep all of it alive
+    if (b.lengthInBytes != b.buffer.lengthInBytes) b = Uint8List.fromList(b);
     final old = _blobCache.remove(key);
     if (old != null) _blobBytes -= old.length;
     _blobCache[key] = b;
