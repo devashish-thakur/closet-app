@@ -64,6 +64,15 @@ class _BuilderScreenState extends State<BuilderScreen> {
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
               ),
             ),
+            // see the outfit on you, as it comes together
+            if (chosen.any((p) => p.item?.image != null)) ...[
+              IconBtn(
+                Icons.accessibility_new_rounded,
+                label: 'Try it on',
+                onTap: () => context.go('/tryon?ids=${chosen.where((p) => p.item?.image != null).map((p) => p.key).join(',')}'),
+              ),
+              const SizedBox(width: 8),
+            ],
             Btn(
               'Save',
               small: true,

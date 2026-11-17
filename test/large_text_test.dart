@@ -9,9 +9,11 @@ import 'package:fitted/models.dart';
 import 'package:fitted/ui/theme.dart';
 import 'package:fitted/nav.dart';
 import 'package:fitted/screens/onboarding.dart';
+import 'package:fitted/screens/tryon.dart' show BodyCaptureScreen;
 import 'package:fitted/store/app_store.dart';
 import 'package:flutter/services.dart' show FontLoader;
-import 'package:material_ui/material_ui.dart' show Scrollable, BottomSheet;
+import 'package:image/image.dart' as im;
+import 'package:material_ui/material_ui.dart' show Scrollable, BottomSheet, MaterialPageRoute;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -31,6 +33,8 @@ Future<void> loadAppFonts() async {
     await loader.load();
   }
 }
+
+Uint8List _png() => im.encodePng(im.Image(width: 40, height: 48, numChannels: 4)..clear(im.ColorRgba8(30, 40, 80, 255)));
 
 void main() {
   setUpAll(loadAppFonts);
@@ -74,6 +78,17 @@ void main() {
           }
         }
       }
+      // a look from a picture (one piece), for the look and try-on screens
+      final png = await t.runAsync(() => store.putBlob(_png(), 'png'));
+      store.putLook(
+        SavedLook(
+          id: 'look1',
+          createdAt: 1,
+          name: 'Navy polo with chinos, from a very long product title that has to wrap',
+          link: 'https://www.myntra.com/polo/123',
+          pieces: [LookPiece(image: png!, w: 40, h: 48, category: Category.top, name: 'Navy polo', colours: [])],
+        ),
+      );
       final it = store.itemsNewestFirst.first;
       final p = store.catalog!.products.first;
       final ids = store.pieces.where((x) => x.category.name == 'top').first.key;
@@ -94,12 +109,20 @@ void main() {
         '/notifications',
         '/settings',
         '/trip',
+        '/looks',
+        '/looks/look1',
+        '/tryon?look=look1',
       ]) {
         navigatorKey.currentState!.pushNamed(r);
         await settle(t);
         navigatorKey.currentState!.pop();
         await settle(t);
       }
+      // the hands-free camera (no camera in tests: its fallback state)
+      navigatorKey.currentState!.push(MaterialPageRoute<bool>(builder: (_) => const BodyCaptureScreen()));
+      await settle(t);
+      navigatorKey.currentState!.pop();
+      await settle(t);
       // bottom sheets: tomorrow's outfit picker, and a day in "What you wore"
       shellTab.value = 1;
       outfitsView.value = 1;

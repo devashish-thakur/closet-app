@@ -237,7 +237,15 @@ Paint garmentPaint(ui.Image img, {double opacity = 1}) => Paint()
 /// Build the picture. [blob] reads a stored image by key.
 ///
 /// [plain]: the person on a plain studio background (once the photo's clothes pass is done).
-Future<TryOnScene> buildTryOn(TryOnBody body, List<TryPiece> pieces, Future<Uint8List?> Function(String key) blob, {bool plain = false}) async {
+/// [cache]: garments prepared by an earlier picture, by image key (kept there for the next one;
+/// whoever owns the cache disposes them).
+Future<TryOnScene> buildTryOn(
+  TryOnBody body,
+  List<TryPiece> pieces,
+  Future<Uint8List?> Function(String key) blob, {
+  bool plain = false,
+  Map<String, PreparedPiece>? cache,
+}) async {
   final photoBytes = await blob(body.photo);
   if (photoBytes == null) throw StateError('The try-on photo is missing');
   final photo = await _decode(photoBytes);
@@ -276,7 +284,8 @@ Future<TryOnScene> buildTryOn(TryOnBody body, List<TryPiece> pieces, Future<Uint
     ui.Vertices? vertices;
     ui.Image? layerImg;
     try {
-      prepared = await preparePiece(p, blob);
+      prepared = cache?[p.image] ?? await preparePiece(p, blob);
+      if (prepared != null && cache != null) cache[p.image] = prepared;
       if (prepared == null) {
         left.add(p);
         continue;
@@ -319,7 +328,7 @@ Future<TryOnScene> buildTryOn(TryOnBody body, List<TryPiece> pieces, Future<Uint
     } finally {
       layerImg?.dispose();
       vertices?.dispose();
-      prepared?.dispose();
+      if (cache == null) prepared?.dispose();
     }
   }
   final job = ComposeJob(w, h, photoPx, clothes, jointsToList(joints), layers, plain: plain);
