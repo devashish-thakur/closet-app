@@ -13,6 +13,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../engine/imageops.dart' show closeMask, components, dilate, erode, gaussBlur, isSkin, rgbToLab;
+import 'accessories.dart' show floorOf;
 import 'fit.dart';
 
 /// Layer kinds, in the order they are drawn: shoes (under trouser hems), bottoms, tops and
@@ -184,6 +185,98 @@ Float32List bodyShading(int w, int h, Uint8List photo, Uint8List clothes) {
   return out;
 }
 
+/// Under new shoes, the person's own feet and shoes (below the ankles, not under new clothes or
+/// their own trousers) are replaced by the floor beside them: each row is filled across from the
+/// nearest floor on its left to the nearest on its right.
+void hideOldFeet(Uint8List out, int w, int h, Uint8List clothes, List<V2> j, Uint8List owner) {
+  final shin = ((j[jRA] - j[jRK]).len + (j[jLA] - j[jLK]).len) / 2;
+  if (shin < 4) return;
+  final floor = floorOf(w, h, clothes, j) ?? math.max(j[jRA].y, j[jLA].y) + 0.27 * shin;
+  final top = (math.min(j[jRA].y, j[jLA].y) + 0.08 * shin).floor();
+  final bottom = math.min(h - 1, (floor + 0.06 * shin).ceil());
+  final x0 = math.max(0, (math.min(j[jRA].x, j[jLA].x) - 0.6 * shin).floor());
+  final x1 = math.min(w - 1, (math.max(j[jRA].x, j[jLA].x) + 0.6 * shin).ceil());
+  bool foot(int i) => clothes[i * 4 + 2] > 127 && clothes[i * 4 + 1] <= 127 && clothes[i * 4] <= 127 && owner[i] == 0;
+  bool ground(int i) => clothes[i * 4 + 2] <= 127 && owner[i] == 0;
+  // only on a plain floor (a studio floor, carpet): on paving or a patterned rug, filling in would
+  // smear, and the old shoes are better left
+  final lum = <double>[];
+  for (var y = math.max(0, top); y <= bottom; y += 2) {
+    for (var x = x0; x <= x1; x += 2) {
+      final i = y * w + x;
+      if (ground(i)) lum.add(_luma(out, i));
+    }
+  }
+  if (lum.length < 40) return;
+  final mean = lum.reduce((a, b) => a + b) / lum.length;
+  final sd = math.sqrt(lum.map((v) => (v - mean) * (v - mean)).reduce((a, b) => a + b) / lum.length);
+  if (sd > 14) return;
+  final src = Uint8List.fromList(out);
+  final filled = Float32List(w * h);
+  var rows = 0, rowsFilled = 0;
+  for (var y = math.max(0, top); y <= bottom; y++) {
+    var x = x0;
+    while (x <= x1) {
+      if (!foot(y * w + x)) {
+        x++;
+        continue;
+      }
+      final a = x;
+      while (x <= x1 && (foot(y * w + x) || (clothes[(y * w + x) * 4 + 2] > 127 && owner[y * w + x] != 0))) {
+        x++;
+      }
+      final b = x - 1; // a..b: feet (and new pieces) on this row
+      // the floor on each side, a little way out (the edge of the matte is mixed)
+      int? left, right;
+      for (var k = a - 2; k >= math.max(0, a - (0.8 * shin).round()); k--) {
+        if (ground(y * w + k)) {
+          left = k;
+          break;
+        }
+      }
+      for (var k = b + 2; k <= math.min(w - 1, b + (0.8 * shin).round()); k++) {
+        if (ground(y * w + k)) {
+          right = k;
+          break;
+        }
+      }
+      rows++;
+      if (left == null && right == null) continue;
+      rowsFilled++;
+      for (var xx = a; xx <= b; xx++) {
+        final i = y * w + xx;
+        if (!foot(i)) continue;
+        final t = left == null || right == null ? 0.0 : (xx - left) / (right - left);
+        for (var c = 0; c < 3; c++) {
+          final l = left == null ? src[(y * w + right!) * 4 + c] : src[(y * w + left) * 4 + c];
+          final r = right == null ? l : src[(y * w + right) * 4 + c];
+          out[i * 4 + c] = (l * (1 - t) + r * t).round();
+        }
+        filled[i] = 1;
+      }
+    }
+  }
+  // most rows found floor on a side, or nothing is changed (feet on a step, a board, a box)
+  if (rows == 0 || rowsFilled < 0.7 * rows) {
+    out.setAll(0, src);
+    return;
+  }
+  // each row was filled on its own: soften across rows, so no streaks show (filled pixels only,
+  // averaged over their filled neighbours)
+  final sigma = math.max(1.0, 0.05 * shin);
+  final weight = gaussBlur(filled, w, h, sigma);
+  for (var c = 0; c < 3; c++) {
+    final ch = Float32List(w * h);
+    for (var i = 0; i < w * h; i++) {
+      if (filled[i] != 0) ch[i] = out[i * 4 + c].toDouble();
+    }
+    final blur = gaussBlur(ch, w, h, sigma);
+    for (var i = 0; i < w * h; i++) {
+      if (filled[i] != 0 && weight[i] > 0.05) out[i * 4 + c] = (blur[i] / weight[i]).round().clamp(0, 255);
+    }
+  }
+}
+
 /// How loose the top in a try-on photo is: its width across the middle of the torso against the
 /// shoulders' (a fitted tee is about 1.2; a big hoodie or an open coat well over 1.6). Null when
 /// there is no top to measure. [clothes] is the photo's clothes map (see [ComposeJob.clothes]).
@@ -302,6 +395,8 @@ Uint8List composeTryOn(ComposeJob job) {
     if (job.plain && clothes != null) plainBackground(out, w, h, clothes, j, allAlpha);
     return out;
   }
+  // the person's own shoes, where new ones are put on: the floor instead
+  if (clothes != null && job.layers.any((l) => l.kind == kindShoes)) hideOldFeet(out, w, h, clothes, j, owner);
   // where a bare arm will be drawn (2b): nothing else covers it
   final armZone = clothes == null ? null : bareArmZone(job, owner, j, f);
   // 2. the clothes in the photo still showing next to a new garment: continue that garment over them

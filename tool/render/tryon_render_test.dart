@@ -91,6 +91,7 @@ void main() {
       print('$name: top looseness ${topLooseness(w, h, map, jointsFromList((meta['joints'] as List).map((e) => (e as num).toDouble()).toList()))}');
       key = '$name-clothes.png';
       blobs[key] = im.encodePng(im.Image.fromBytes(width: w, height: h, bytes: map.buffer, numChannels: 4));
+      File('$dir/render/$name-clothes.png').writeAsBytesSync(blobs[key]!);
     }
     return TryOnBody('$name.jpg', w, h, (meta['joints'] as List).map((e) => (e as num).toDouble()).toList(), clothes: key);
   }

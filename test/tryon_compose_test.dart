@@ -161,6 +161,29 @@ void main() {
     });
   });
 
+  test('under new shoes the old feet go, on a plain floor; on a patterned floor they stay', () {
+    for (final patterned in [false, true]) {
+      final photo = canvas(150, 140, 130), clothes = canvas(0, 0, 0);
+      if (patterned) {
+        for (var y = 0; y < h; y++) {
+          for (var x = 0; x < w; x++) {
+            if ((x ~/ 6 + y ~/ 6).isEven) rect(photo, x, y, x + 1, y + 1, [60, 60, 60, 255]);
+          }
+        }
+      }
+      // the person down to the floor (row 560): red old shoes from row 510
+      rect(clothes, 110, 100, 190, 560, [0, 0, 255, 255]);
+      rect(photo, 110, 510, 190, 560, red);
+      final shoes = canvas(0, 0, 0, 0);
+      rect(shoes, 95, 525, 150, 560, navy);
+      rect(shoes, 150, 525, 205, 560, navy);
+      final out = composeTryOn(ComposeJob(w, h, photo, clothes, joints, [ComposeLayer(shoes, kindShoes)]));
+      final above = at(out, 130, 518); // old shoe above the new one
+      expect(above[0] > 140 && above[1] < 80, patterned, reason: 'patterned $patterned: $above');
+      expect(at(out, 120, 540)[2], greaterThan(60)); // the new shoe
+    }
+  });
+
   test('the space between trouser legs stays open', () {
     final photo = canvas(120, 120, 120);
     final clothes = canvas(0, 0, 0);
