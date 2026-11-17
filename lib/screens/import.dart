@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
@@ -13,6 +14,7 @@ import '../engine/engine.dart';
 import '../logic/linkimport.dart';
 import '../logic/outfits.dart';
 import '../logic/recreate.dart';
+import '../logic/shop.dart' show money;
 import '../models.dart';
 import '../nav.dart';
 import '../store/app_store.dart';

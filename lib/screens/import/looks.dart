@@ -425,7 +425,9 @@ class _Recreate extends StatelessWidget {
     final s = context.store;
     final matches = recreateLook(look, s.items);
     final yours = matches.map((m) => m.item).whereType<Item>().toList();
-    if (yours.isEmpty) return const SizedBox.shrink();
+    final products = s.catalog?.products ?? const <Product>[];
+    final shop = {for (final m in matches) if (m.item == null) m.piece: closestProduct(m.piece, products)};
+    if (yours.isEmpty && shop.values.every((p) => p == null)) return const SizedBox.shrink();
     final wearable = yours.where((it) => it.image != null && it.category != Category.shoes && it.category != Category.accessory).toList();
     Widget thumb(Widget child) => Container(
       width: 64,
@@ -442,7 +444,9 @@ class _Recreate extends StatelessWidget {
         Text('Recreate it with your closet', style: T.h3),
         const SizedBox(height: 4),
         Text(
-          yours.length == matches.length ? 'You have something close to every piece.' : 'You have ${yours.length} of ${matches.length} — the rest is what you would need.',
+          yours.isEmpty
+              ? 'Nothing in your closet is close yet — here is what would do it.'
+              : (yours.length == matches.length ? 'You have something close to every piece.' : 'You have ${yours.length} of ${matches.length} — the rest is what you would need.'),
           style: T.smallMuted,
         ),
         const SizedBox(height: 10),
@@ -468,6 +472,13 @@ class _Recreate extends StatelessWidget {
                           children: [
                             Text(m.item?.name ?? m.piece.name, style: T.b14, maxLines: 2, overflow: TextOverflow.ellipsis),
                             Text(m.how, style: T.tinyMuted),
+                            if (shop[m.piece] case final p?)
+                              Btn(
+                                'Shop similar · ${money(p.offers.map((o) => o.price).reduce(math.min))}',
+                                kind: BtnKind.link,
+                                small: true,
+                                onTap: () => context.go('/product/${p.id}'),
+                              ),
                           ],
                         ),
                       ),

@@ -36,7 +36,21 @@ void main() {
     ColourInfo c(String hex) => ColourInfo(hex: hex, name: 'Navy', share: 1, lab: hexToLab(hex), neutral: false);
     final img = await t.runAsync(() => s.putBlob(_png(40, 48, 30, 40, 80), 'png'));
     s.putItems([Item(id: 'mine', createdAt: 1, name: 'My navy polo', category: Category.top, style: 'polo', colours: [c('#26314f')], image: img)]);
-    s.putLook(SavedLook(id: 'l1', createdAt: 1, name: 'Weekend look', pieces: [LookPiece(image: img!, w: 40, h: 48, category: Category.top, name: 'Navy polo', style: 'polo', colours: [c('#23304f')])]));
+    s.putLook(
+      SavedLook(
+        id: 'l1',
+        createdAt: 1,
+        name: 'Weekend look',
+        pieces: [
+          LookPiece(image: img!, w: 40, h: 48, category: Category.top, name: 'Navy polo', style: 'polo', colours: [c('#23304f')]),
+          // something the closet does not have: the shop's closest product is offered
+          LookPiece(image: img, w: 40, h: 48, category: Category.bottom, name: 'Beige chinos', style: 'chinos', colours: [c('#ddd3c0')]),
+        ],
+      ),
+    );
+    s.catalog = Catalog('INR', '', {}, [
+      Product(id: 'p9', title: 'Stone chinos', style: 'chinos', category: Category.bottom, colourName: 'Stone', colourHex: '#d9cfbb', warmth: 1, occasions: [], offers: [Offer('Shop', 1499, 'https://example.com/p9', '')]),
+    ]);
     await t.pumpWidget(FittedApp(store: s));
     await settle(t);
     navigatorKey.currentState!.pushNamed('/looks/l1');
@@ -46,6 +60,8 @@ void main() {
     expect(find.text('Recreate it with your closet'), findsOneWidget);
     expect(find.text('My navy polo'), findsOneWidget);
     expect(find.text('You have this'), findsOneWidget);
+    expect(find.text('Nothing like it yet'), findsOneWidget);
+    expect(find.textContaining('Shop similar'), findsOneWidget);
     await t.tap(find.text('Try your version on'));
     await settle(t);
     expect(find.text('See it on you'), findsOneWidget); // the try-on, asking for the photo first
