@@ -466,6 +466,9 @@ class _WhyScreenState extends State<WhyScreen> {
       setState(() => vote = nv);
       final votes = s.setting<Map<String, int>>('votes', {});
       s.setSetting('votes', {...votes, o.relation.name: (votes[o.relation.name] ?? 0) + delta});
+      final kind = (relationLabel[o.relation] ?? 'colour pairing').toLowerCase();
+      if (nv == 1) context.toast('Noted — more “$kind” outfits from now on');
+      if (nv == -1) context.toast('Noted — fewer “$kind” outfits from now on');
     }
 
     Widget layerRow(String label, Widget value, {bool dashed = false}) => Container(
