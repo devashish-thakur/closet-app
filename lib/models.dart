@@ -148,9 +148,21 @@ class TryOnBody {
 
   /// The clothes in the photo are loose (they may show around new ones).
   final bool loose;
-  TryOnBody(this.photo, this.w, this.h, this.joints, {this.clothes, this.loose = false});
-  TryOnBody withClothes(String? key, {bool loose = false}) => TryOnBody(photo, w, h, joints, clothes: key, loose: loose);
-  Map<String, dynamic> toJson() => {'photo': photo, 'w': w, 'h': h, 'joints': joints, 'clothes': ?clothes, if (loose) 'loose': true};
+
+  /// The head (nose, left ear, right ear, left eye, right eye: x, y pairs), for a hat; null for
+  /// photos kept before it was noted.
+  final List<double>? head;
+  TryOnBody(this.photo, this.w, this.h, this.joints, {this.clothes, this.loose = false, this.head});
+  TryOnBody withClothes(String? key, {bool loose = false}) => TryOnBody(photo, w, h, joints, clothes: key, loose: loose, head: head);
+  Map<String, dynamic> toJson() => {
+    'photo': photo,
+    'w': w,
+    'h': h,
+    'joints': joints,
+    'clothes': ?clothes,
+    if (loose) 'loose': true,
+    'head': ?head,
+  };
   static TryOnBody? fromJson(Object? j) {
     if (j is! Map || j['photo'] is! String) return null;
     final joints = _nums(j['joints']);
@@ -162,6 +174,7 @@ class TryOnBody {
       joints,
       clothes: j['clothes'] as String?,
       loose: j['loose'] as bool? ?? false,
+      head: _nums(j['head'])?.length == 10 ? _nums(j['head']) : null,
     );
   }
 }

@@ -170,3 +170,28 @@ Placement? beltPlacement(GarmentMask m, List<V2> body) {
   final angle = math.atan2(body[jLH].y - body[jRH].y, body[jLH].x - body[jRH].x);
   return Placement(r, Rect.fromCenter(center: Offset(at.x, at.y), width: w, height: h), angle: long ? angle : 0);
 }
+
+/// A hat on the head ([head]: nose, left ear, right ear, left eye, right eye): as wide as the head
+/// (its brim a little wider), sitting on the forehead, tilted with the eyes.
+Placement? hatPlacement(GarmentMask m, List<V2> body, List<V2> head) {
+  if (head.length < 5) return null;
+  final parts = _parts(m);
+  if (parts.isEmpty) return null;
+  var r = parts.first.$1;
+  for (final p in parts.skip(1)) {
+    r = r.expandToInclude(p.$1);
+  }
+  final f = BodyFrame(body);
+  final nose = head[0], earL = head[1], earR = head[2], eyeL = head[3], eyeR = head[4];
+  // a head turned away shows its ears close together: never narrower than this
+  final headW = math.max((earL - earR).len * 1.25, 0.38 * f.shW);
+  // the middle of the skull is between the ears (the nose turns with the face, the skull less)
+  final cx = 0.8 * (earL.x + earR.x) / 2 + 0.2 * nose.x;
+  final eyeY = (eyeL.y + eyeR.y) / 2;
+  final brim = r.width / r.height > 1.2;
+  final w = headW * (brim ? 1.55 : 1.2), h = r.height * w / r.width;
+  // the brim at the hairline, above the eyebrows
+  final bottom = eyeY - 0.3 * headW;
+  final tilt = math.atan2(eyeL.y - eyeR.y, eyeL.x - eyeR.x);
+  return Placement(r, Rect.fromLTWH(cx - w / 2, bottom - h, w, h), angle: tilt.abs() < 0.5 ? tilt : 0);
+}

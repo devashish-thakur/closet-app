@@ -93,7 +93,14 @@ void main() {
       blobs[key] = im.encodePng(im.Image.fromBytes(width: w, height: h, bytes: map.buffer, numChannels: 4));
       File('$dir/render/$name-clothes.png').writeAsBytesSync(blobs[key]!);
     }
-    return TryOnBody('$name.jpg', w, h, (meta['joints'] as List).map((e) => (e as num).toDouble()).toList(), clothes: key);
+    return TryOnBody(
+      '$name.jpg',
+      w,
+      h,
+      (meta['joints'] as List).map((e) => (e as num).toDouble()).toList(),
+      clothes: key,
+      head: (meta['head'] as List?)?.map((e) => (e as num).toDouble()).toList(),
+    );
   }
 
   test('render', () async {
@@ -112,12 +119,15 @@ void main() {
     final tote = TryPiece(name: 'Tote', image: 'tote.png', category: Category.accessory, style: 'bag');
     blobs['belt.png'] = File('$dir/tryon/belt.png').readAsBytesSync();
     final belt = TryPiece(name: 'Belt', image: 'belt.png', category: Category.accessory, style: 'belt');
+    blobs['hat.png'] = File('$dir/tryon/hat.png').readAsBytesSync();
+    final hat = TryPiece(name: 'Hat', image: 'hat.png', category: Category.accessory, style: 'hat');
     final raised = TryPiece(name: 'Polo', image: polo.image, category: Category.top, joints: polo.joints, w: polo.w, h: polo.h, adjust: const FitAdjust(up: 3, size: 2, length: -3));
     final looks = {
       'polo_adjusted': [raised],
       'polo_chinos_shoes_bag': [polo, chinos, sneaker, tote],
       'mesh_skirt_shoes': [mesh, skirt, sneaker],
       'blouse_floral_belt': [blouse, floral, belt, sneaker],
+      'polo_chinos_hat': [polo, chinos, hat, sneaker],
       'tee': [tee],
       'blouse': [blouse],
       'polo': [polo],

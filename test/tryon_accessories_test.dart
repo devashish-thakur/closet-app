@@ -107,4 +107,20 @@ void main() {
     expect(coiled.angle, 0);
     expect(coiled.dst.width / coiled.dst.height, closeTo(100 / 90, 0.05));
   });
+
+  test('a hat sits on the head: centred between the ears, its brim above the eyes, wider than the head', () {
+    // nose, left ear, right ear, left eye, right eye
+    final head = jointsFromList(const <double>[150, 95, 172, 90, 128, 90, 160, 85, 140, 85]);
+    final p = hatPlacement(mask(300, 150, [
+      [0, 100, 300, 150],
+      [70, 20, 230, 110],
+    ]), body, head)!;
+    expect(p.dst.center.dx, closeTo(150, 2));
+    expect(p.dst.bottom, lessThan(85)); // above the eyes
+    expect(p.dst.width, greaterThan((head[1] - head[2]).len * 1.25));
+    expect(p.angle, 0); // eyes level
+    expect(hatPlacement(mask(10, 10, [
+      [0, 0, 10, 10],
+    ]), body, const []), isNull); // a photo without the head noted
+  });
 }

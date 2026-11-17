@@ -20,7 +20,10 @@ class BodyPose {
 
   /// Where to look first in the next frame of a video (centre x, centre y, side), if anywhere.
   final (double, double, double)? next;
-  BodyPose(this.joints, this.seen, this.score, this.w, this.h, {this.next});
+
+  /// The head: nose, the person's left ear, right ear, left eye, right eye (photo pixels).
+  final List<V2> head;
+  BodyPose(this.joints, this.seen, this.score, this.w, this.h, {this.next, this.head = const []});
 
   Map<String, dynamic> toJson() => {'joints': jointsToList(joints), 'seen': seen, 'score': score, 'w': w, 'h': h};
   static BodyPose? fromJson(Object? j) {
@@ -118,8 +121,12 @@ Future<BodyPose?> estimatePose(RGBImage img, PoseNet net, {int passes = 8, (doub
     img.w,
     img.h,
     next: next,
+    head: [for (final k in _headPoints) V2(found[k * 5], found[k * 5 + 1])],
   );
 }
+
+// the network's points for the nose, left ear, right ear, left eye, right eye
+const _headPoints = [0, 7, 8, 2, 5];
 
 /// What stops a photo from working as a try-on photo, in words for the person; null when it is fine.
 /// The try-on needs the whole body, facing the camera, arms a little away from the sides.
@@ -147,7 +154,8 @@ String? tryOnPoseProblem(BodyPose? p) {
 /// width, height: a try-on photo is kept cropped to this, so the person fills the picture.
 (int, int, int, int) bodyBox(int w, int h, List<V2> j) {
   final f = BodyFrame(j);
-  var top = math.min(j[jLS].y, j[jRS].y) - 0.95 * f.torso, bottom = math.max(j[jLA].y, j[jRA].y) + 0.25 * f.torso;
+  // (room above the head for a hat)
+  var top = math.min(j[jLS].y, j[jRS].y) - 1.15 * f.torso, bottom = math.max(j[jLA].y, j[jRA].y) + 0.25 * f.torso;
   var left = j.map((p) => p.x).reduce(math.min) - 0.7 * f.shW, right = j.map((p) => p.x).reduce(math.max) + 0.7 * f.shW;
   // not narrower than half its height (a phone-shaped picture)
   final need = 0.5 * (bottom - top) - (right - left);
