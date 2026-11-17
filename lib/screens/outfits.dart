@@ -26,6 +26,10 @@ void logOutfit(BuildContext context, AppStore s, List<Piece> pieces) {
   context.toast('Logged as today’s outfit', undo: () => s.unlogWear(added));
 }
 
+/// Today's outfits on another thread (for big closets).
+Future<List<ScoredOutfit>> _generateInBackground(List<Piece> pieces, OutfitContext ctx) =>
+    kIsWeb ? Future(() => generate(pieces, ctx)) : Isolate.run(() => generate(pieces, ctx));
+
 /// planWeek on another thread (a top-level function, so the closure carries only these values).
 Future<List<ScoredOutfit?>> _planWeekInBackground(List<Piece> pieces, List<OutfitContext> days, Map<int, List<String>> fixed) =>
     kIsWeb ? Future(() => planWeek(pieces, days, fixed: fixed)) : Isolate.run(() => planWeek(pieces, days, fixed: fixed));
@@ -83,6 +87,7 @@ class _TodayViewState extends State<TodayView> {
   List<String> _shownKeys = const []; // the shown outfit's pieces in their original order
   List<ScoredOutfit> _list = const []; // what the pager shows now (callbacks must not use an old list)
   String _day = todayISO();
+  bool _generating = false;
 
   @override
   Widget build(BuildContext context) {
@@ -100,9 +105,23 @@ class _TodayViewState extends State<TodayView> {
     }
     final key = '${s.version}|${ctx.temp}|${ctx.rain}|${ctx.occasion}|$_day';
     if (key != cacheKey) {
-      final hidden = s.hiddenOutfits;
-      outfits = generate(s.available, ctx).where((o) => !hidden.contains(AppStore.outfitKey(o.pieces.map((p) => p.key)))).toList();
       cacheKey = key;
+      final hidden = s.hiddenOutfits, avail = s.available;
+      List<ScoredOutfit> visible(List<ScoredOutfit> all) => all.where((o) => !hidden.contains(AppStore.outfitKey(o.pieces.map((p) => p.key)))).toList();
+      if (avail.length <= 80) {
+        outfits = visible(generate(avail, ctx));
+        _generating = false;
+      } else {
+        // a big closet: work it out on another thread and keep showing the last picks meanwhile
+        _generating = true;
+        _generateInBackground(avail, ctx).then((all) {
+          if (!mounted || cacheKey != key) return;
+          setState(() {
+            outfits = visible(all);
+            _generating = false;
+          });
+        });
+      }
     }
     if (lastOcc != ctx.occasion) {
       lastOcc = ctx.occasion;
@@ -168,7 +187,9 @@ class _TodayViewState extends State<TodayView> {
       onRefresh: () => s.refreshWeather(force: true),
       children: [
         widget.header,
-        if (o == null)
+        if (o == null && _generating)
+          Semantics(label: 'Finding outfits', child: const Shimmer(height: 420, radius: 26))
+        else if (o == null)
           _MissingPieces(s: s)
         else ...[
           FCard(

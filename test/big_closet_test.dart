@@ -4,10 +4,12 @@ import 'package:fitted/engine/colors.dart';
 import 'package:fitted/logic/outfits.dart';
 import 'package:fitted/main.dart';
 import 'package:fitted/models.dart';
+import 'package:fitted/nav.dart';
 import 'package:fitted/screens/closet.dart';
 import 'package:fitted/store/app_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers.dart';
 import 'logic_test.dart' show MemStorage;
 
 void main() {
@@ -32,6 +34,11 @@ void main() {
     await t.pumpAndSettle();
     final built = find.byType(ItemTile, skipOffstage: false).evaluate().length;
     expect(built, lessThan(40));
+    // Today works the outfits out on another thread for a closet this size, then shows them
+    shellTab.value = 1;
+    outfitsView.value = 0;
+    await settle(t);
+    expect(find.text('Wear this'), findsOneWidget);
     await t.runAsync(s.flush);
   });
 }
