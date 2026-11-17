@@ -579,7 +579,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'On this phone',
           ListGroup([
             FutureBuilder<int>(
-              future: context.storeRead.storage.usage(),
+              future: context.storeRead.photoBytes(),
               builder: (context, snap) => ListRow(
                 title: 'Your closet',
                 subtitle: snap.hasData
@@ -714,10 +714,11 @@ void _showDay(BuildContext context, AppStore s, String d) {
                 block: true,
                 onTap: () {
                   Navigator.pop(c);
+                  final saved = WearLog(log.id, log.date, List.of(log.itemIds));
                   s.unlogWear(ids, d);
                   context.toast(
                     'Taken off the log for ${const {'Today', 'Yesterday'}.contains(_dayName(d)) ? _dayName(d).toLowerCase() : _dayName(d)}',
-                    undo: () => s.logWear(ids, d),
+                    undo: () => s.restoreWear(saved),
                   );
                 },
               ),

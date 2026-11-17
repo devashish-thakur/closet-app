@@ -462,12 +462,17 @@ void main() {
     await s.load();
     final feed = jsonDecode(await rootBundle.loadString('assets/catalog.json')) as Map<String, dynamic>;
     (feed['products'] as List).removeRange(3, (feed['products'] as List).length);
-    await s.storage.writeBlob(AppStore.catalogCacheKey, Uint8List.fromList(utf8.encode(jsonEncode(feed))));
+    await s.storage.writeBlob(AppStore.catalogCacheKey, Uint8List.fromList(utf8.encode(jsonEncode({'url': 'http://127.0.0.1:9/feed.json', 'feed': feed}))));
     s.settings['catalogUrl'] = 'http://127.0.0.1:9/feed.json';
     s.settings['catalogCacheUrl'] = 'http://127.0.0.1:9/feed.json';
     final c = await s.loadCatalog(force: true);
     expect(c!.products.length, 3);
     expect(s.catalogError, contains('last saved copy'));
     expect(s.toJson()['settings'], isNot(contains('catalogCache')));
+    // a copy of another feed (e.g. after restoring a backup that points elsewhere) is not used
+    s.settings['catalogUrl'] = 'http://127.0.0.1:9/other.json';
+    final c2 = await s.loadCatalog(force: true);
+    expect(c2!.products.length, greaterThan(3));
+    expect(s.catalogError, contains('sample catalog'));
   });
 }

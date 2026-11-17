@@ -427,6 +427,7 @@ void main() {
     await settle(t);
     await t.tap(find.textContaining('Plan tomorrow'));
     await settle(t);
+    expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.textContaining('Tomorrow ·'), findsWidgets);
     await t.runAsync(s.flush);
   });
@@ -497,6 +498,42 @@ void main() {
     await t.tap(find.text('Undo'));
     await settle(t);
     expect(s.item(a)!.inWash && s.item(b)!.inWash, isTrue);
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('planner: a picker asked for from another page opens once that page closes', (t) async {
+    final s = await _app(t);
+    shellTab.value = 1;
+    outfitsView.value = 1; // the planner is already mounted
+    s.plans.remove(addDays(todayISO(), 1));
+    await settle(t);
+    navigatorKey.currentState!.pushNamed('/notifications');
+    await settle(t);
+    // what the weather notification does
+    planDayRequest.value = addDays(todayISO(), 1);
+    openTab(navigatorKey.currentContext!, 1, view: 1);
+    await settle(t);
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('profile: undo after removing a logged day brings back pieces since deleted', (t) async {
+    final s = await _app(t);
+    final y = addDays(todayISO(), -1);
+    final before = List<String>.of(s.wearOn(y)!.itemIds);
+    final gone = s.deleteItem(before.first)!;
+    s.purgeImages([gone]);
+    shellTab.value = 3;
+    await settle(t);
+    final day = find.bySemanticsLabel(RegExp('What you wore on Yesterday'));
+    await t.ensureVisible(day);
+    await t.tap(day);
+    await settle(t);
+    await t.tap(find.text('Remove'));
+    await settle(t);
+    await t.tap(find.text('Undo'));
+    await settle(t);
+    expect(s.wearOn(y)!.itemIds.toSet(), before.toSet());
     await t.runAsync(s.flush);
   });
 }

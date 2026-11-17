@@ -102,6 +102,7 @@ class _FittedAppState extends State<FittedApp> with WidgetsBindingObserver {
       // a new day since the app was last open: fresh picks, wear counts and forecast
       if (todayISO() != _day) {
         _day = todayISO();
+        widget.store.newDay(); // straight away; the forecast follows when it arrives
         widget.store.refreshWeather(force: true);
       }
     }

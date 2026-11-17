@@ -11,7 +11,7 @@ import 'package:fitted/nav.dart';
 import 'package:fitted/screens/onboarding.dart';
 import 'package:fitted/store/app_store.dart';
 import 'package:flutter/services.dart' show FontLoader;
-import 'package:flutter/widgets.dart' show Scrollable;
+import 'package:material_ui/material_ui.dart' show Scrollable, BottomSheet;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -105,7 +105,7 @@ void main() {
       await settle(t);
       planDayRequest.value = addDays(todayISO(), 1);
       await settle(t);
-      expect(find.textContaining('Tomorrow ·'), findsWidgets);
+      expect(find.byType(BottomSheet), findsOneWidget);
       navigatorKey.currentState!.pop();
       await settle(t);
       shellTab.value = 3;

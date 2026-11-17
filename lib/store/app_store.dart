@@ -311,6 +311,16 @@ class AppStore extends ChangeNotifier {
     _changed();
   }
 
+  /// Put a day's log back exactly as it was (Undo), even pieces that have since been deleted.
+  void restoreWear(WearLog log) {
+    wears.removeWhere((w) => w.date == log.date);
+    wears.add(WearLog(log.id, log.date, List.of(log.itemIds)));
+    _changed();
+  }
+
+  /// Re-derive everything that depends on today's date (called when the app comes back on a new day).
+  void newDay() => _changed(save: false);
+
   void unlogWear(List<String> ids, [String? date]) {
     final w = wearOn(date ?? todayISO());
     if (w == null) return;
@@ -537,25 +547,32 @@ class AppStore extends ChangeNotifier {
         if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode}');
         final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
         use(j);
-        // the last good copy, for offline starts — its own file, so saving the closet stays quick
-        await storage.writeBlob(catalogCacheKey, r.bodyBytes);
-        settings.remove('catalogCache');
-        settings['catalogCacheUrl'] = custom;
-        _changed();
+        // the last good copy, for offline starts — its own file (with the URL it came from), so saving
+        // the closet stays quick; failing to keep it never undoes the fresh load
+        try {
+          await storage.writeBlob(catalogCacheKey, Uint8List.fromList(utf8.encode(jsonEncode({'url': custom, 'feed': j}))));
+          settings.remove('catalogCache');
+          settings['catalogCacheUrl'] = custom;
+          _changed();
+        } catch (e) {
+          debugPrint('Feed copy not saved: $e');
+        }
       } else {
         use(await builtIn());
+        _dropFeedCopy();
       }
       catalogError = '';
     } catch (e) {
       // the last good copy of this same feed, else the built-in catalog — and say so
-      Object? cached = settings['catalogCache']; // older versions kept it in the settings
+      // older versions kept the copy in the settings (a copy without a URL counts as this feed's)
+      Object? cached = (settings['catalogCacheUrl'] ?? custom) == custom ? settings['catalogCache'] : null;
       try {
         final b = await storage.readBlob(catalogCacheKey);
-        if (b != null) cached = jsonDecode(utf8.decode(b));
+        final m = b == null ? null : jsonDecode(utf8.decode(b));
+        if (m is Map && m['url'] == custom) cached = m['feed'];
       } catch (_) {}
       try {
-        // (a copy saved before the URL was recorded counts as this feed's)
-        if (custom.isNotEmpty && cached is Map && (settings['catalogCacheUrl'] ?? custom) == custom) {
+        if (custom.isNotEmpty && cached is Map) {
           use(Map<String, dynamic>.from(cached));
           catalogError = 'Your product feed is offline — showing the last saved copy';
         } else if (custom.isNotEmpty) {
@@ -570,6 +587,19 @@ class AppStore extends ChangeNotifier {
     }
     _changed(save: false);
     return catalog;
+  }
+
+  /// Using the built-in catalog again: the custom feed's copy isn't needed.
+  void _dropFeedCopy() {
+    if (settings.remove('catalogCacheUrl') != null || settings.remove('catalogCache') != null) _changed();
+    unawaited(storage.deleteBlob(catalogCacheKey).catchError((_) {}));
+  }
+
+  /// Space the photos take (the saved product feed is not a photo).
+  Future<int> photoBytes() async {
+    final all = await storage.usage();
+    final feed = (await storage.readBlob(catalogCacheKey))?.length ?? 0;
+    return all - feed;
   }
 
   // ------------------------------------------------------------ weather

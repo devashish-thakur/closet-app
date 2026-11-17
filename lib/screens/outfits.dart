@@ -86,9 +86,11 @@ class _TodayViewState extends State<TodayView> {
       // a new day: start from the top of today's picks
       _day = todayISO();
       shownKey = null;
-      _shownKeys = const [];
       i = 0;
       if (pager.hasClients) pager.jumpToPage(0);
+      // (jumping reports the old first page as shown: forget it again)
+      shownKey = null;
+      _shownKeys = const [];
     }
     final key = '${s.version}|${ctx.temp}|${ctx.rain}|${ctx.occasion}|$_day';
     if (key != cacheKey) {
@@ -99,8 +101,9 @@ class _TodayViewState extends State<TodayView> {
     if (lastOcc != ctx.occasion) {
       lastOcc = ctx.occasion;
       i = 0;
-      shownKey = null;
       if (pager.hasClients) pager.jumpToPage(0);
+      shownKey = null;
+      _shownKeys = const [];
     }
     // a plan for today comes first
     final plan = s.plans[todayISO()];
@@ -880,7 +883,7 @@ class _PlannerViewState extends State<PlannerView> {
   void initState() {
     super.initState();
     planDayRequest.addListener(_openRequested);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _openRequested());
+    _openRequested();
   }
 
   @override
@@ -889,10 +892,20 @@ class _PlannerViewState extends State<PlannerView> {
     super.dispose();
   }
 
-  /// Open the picker for a day another screen asked for.
-  void _openRequested() {
-    final d = planDayRequest.value;
-    if (d == null || !mounted) return;
+  /// Open the picker for a day another screen asked for — once navigation has settled and the
+  /// planner's page is the one on top (a request made from Notifications waits for it to close).
+  void _openRequested([int tries = 0]) {
+    if (planDayRequest.value == null || !mounted) return;
+    // (never look up the route from initState: wait a frame first)
+    final onTop = tries > 0 && ModalRoute.of(context)?.isCurrent == true && shellTab.value == 1 && outfitsView.value == 1;
+    if (!onTop) {
+      if (tries < 20) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _openRequested(tries + 1));
+        WidgetsBinding.instance.scheduleFrame(); // a post-frame callback alone doesn't bring a frame
+      }
+      return;
+    }
+    final d = planDayRequest.value!;
     planDayRequest.value = null;
     final s = context.storeRead, ctx = s.outfitContext;
     setState(() => sel = d);
