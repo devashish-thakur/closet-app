@@ -1,7 +1,9 @@
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' show ImageByteFormat;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -23,6 +25,10 @@ void logOutfit(BuildContext context, AppStore s, List<Piece> pieces) {
   s.logWear(added);
   context.toast('Logged as today’s outfit', undo: () => s.unlogWear(added));
 }
+
+/// planWeek on another thread (a top-level function, so the closure carries only these values).
+Future<List<ScoredOutfit?>> _planWeekInBackground(List<Piece> pieces, List<OutfitContext> days, Map<int, List<String>> fixed) =>
+    kIsWeb ? Future(() => planWeek(pieces, days, fixed: fixed)) : Isolate.run(() => planWeek(pieces, days, fixed: fixed));
 
 String _idsOf(ScoredOutfit o) => o.pieces.map((p) => p.key).join(',');
 const _wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -914,7 +920,10 @@ class _PlannerViewState extends State<PlannerView> {
   }
 
   /// Fill the open days of the coming week; days already planned or worn are left alone.
-  void _planWeek(BuildContext context, AppStore s) {
+  bool _planning = false;
+
+  Future<void> _planWeek(BuildContext context, AppStore s) async {
+    if (_planning) return;
     final today = todayISO();
     final base = s.outfitContext;
     final work = s.occasions.where((o) => o != 'Weekend').firstOrNull ?? base.occasion;
@@ -935,7 +944,16 @@ class _PlannerViewState extends State<PlannerView> {
           occasion: parseISO(d).weekday >= 6 && s.occasions.contains('Weekend') ? 'Weekend' : work,
         ),
     ];
-    final week = planWeek(s.available, ctxs, fixed: fixed);
+    // worked out off the main thread so the screen stays smooth on big closets
+    setState(() => _planning = true);
+    final avail = s.available;
+    final List<ScoredOutfit?> week;
+    try {
+      week = await _planWeekInBackground(avail, ctxs, fixed);
+    } finally {
+      if (mounted) setState(() => _planning = false);
+    }
+    if (!context.mounted) return;
     final free = days;
     final added = <String>[];
     for (var i = 0; i < free.length; i++) {
@@ -978,7 +996,12 @@ class _PlannerViewState extends State<PlannerView> {
         Row(
           children: [
             Expanded(
-              child: Btn('Plan my week', small: true, icon: Icons.auto_awesome_outlined, onTap: () => _planWeek(context, s)),
+              child: Btn(
+                _planning ? 'Planning…' : 'Plan my week',
+                small: true,
+                icon: Icons.auto_awesome_outlined,
+                onTap: _planning ? null : () => _planWeek(context, s),
+              ),
             ),
           ],
         ),
