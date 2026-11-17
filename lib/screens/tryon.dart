@@ -227,7 +227,7 @@ class _TryOnScreenState extends State<TryOnScreen> {
       error = null;
     });
     try {
-      final next = await buildTryOn(body, pieces, s.blob);
+      final next = await buildTryOn(body, pieces, s.blob, plain: s.setting<bool>('tryOnPlain', false));
       if (!mounted || _builtFor != tag) {
         next.dispose();
         return;
@@ -363,7 +363,8 @@ class _TryOnScreenState extends State<TryOnScreen> {
       );
     }
     final on = all.where((p) => !off.contains(p.image)).toList();
-    final tag = '${body.photo}|${body.clothes}|${on.map((p) => p.image).join(',')}';
+    final plain = s.setting<bool>('tryOnPlain', false);
+    final tag = '${body.photo}|${body.clothes}|$plain|${on.map((p) => p.image).join(',')}';
     if (tag != _builtFor) {
       // (after this frame: building changes state)
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -461,6 +462,14 @@ class _TryOnScreenState extends State<TryOnScreen> {
                     onTap: () => setState(() => off.contains(p.image) ? off.remove(p.image) : off.add(p.image)),
                   ),
               FChip('Add from closet', leading: Icon(I.plus, size: 16, color: T.ink), onTap: _addFromCloset),
+              // a lookbook picture: the person on a plain background (once the photo's clothes are known)
+              if (body.clothes != null)
+                FChip(
+                  'Plain background',
+                  on: plain,
+                  leading: Icon(Icons.wallpaper_rounded, size: 16, color: plain ? T.onPrimary : T.ink),
+                  onTap: () => s.setSetting('tryOnPlain', !plain),
+                ),
             ],
           ),
           if (notShown.isNotEmpty) Text('Not shown: ${notShown.map((p) => p.name).join(', ')} (shoes and accessories are not placed yet)', style: T.tinyMuted),

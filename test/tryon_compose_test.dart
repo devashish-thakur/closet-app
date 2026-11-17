@@ -150,6 +150,29 @@ void main() {
     expect(cardigan, before);
   });
 
+  test('plain background: the person and the clothes stay, the room and someone beside them go', () {
+    final photo = canvas(90, 120, 60); // a green room
+    final clothes = canvas(0, 0, 0);
+    // the person: matte over the body; someone else standing to the side, also in the matte
+    rect(clothes, 110, 60, 190, 520, [0, 0, 255, 255]);
+    rect(clothes, 250, 200, 290, 520, [0, 0, 255, 255]);
+    rect(photo, 110, 60, 190, 520, skin);
+    final top = canvas(0, 0, 0, 0);
+    rect(top, 100, 140, 200, 300, navy);
+    final out = composeTryOn(ComposeJob(w, h, photo, clothes, joints, [ComposeLayer(top, kindTop, sleeve: [60, 60])], plain: true));
+    expect(at(out, 150, 200)[2], greaterThan(at(out, 150, 200)[0])); // the new top
+    expect(at(out, 150, 380)[0], greaterThan(150)); // the person's legs (skin here)
+    final room = at(out, 20, 100), beside = at(out, 270, 300);
+    for (final c in [room, beside]) {
+      // studio grey, not the green room or the other person
+      expect((c[0] - c[1]).abs(), lessThan(8));
+      expect(c[0], greaterThan(200));
+    }
+    // without knowing where the person is, nothing is replaced
+    final unknown = composeTryOn(ComposeJob(w, h, photo, null, joints, [ComposeLayer(top, kindTop)], plain: true));
+    expect(at(unknown, 20, 100), [90, 120, 60]);
+  });
+
   test('light and shade on the body: darker where the old clothes were in shadow', () {
     final photo = canvas(120, 120, 120);
     final clothes = canvas(0, 0, 0);

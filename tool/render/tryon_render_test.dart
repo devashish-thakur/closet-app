@@ -99,7 +99,7 @@ void main() {
         if (only != null && !only.contains(e.key)) continue;
         for (final (tag, bd) in [('new', withMap), if (Platform.environment['BEFORE'] == '1') ('plain', without)]) {
           final sw = Stopwatch()..start();
-          final scene = await buildTryOn(bd, e.value, blob);
+          final scene = await buildTryOn(bd, e.value, blob, plain: Platform.environment['PLAIN'] == '1' && tag == 'new');
           File('$dir/render/${b}__${e.key}__$tag.png').writeAsBytesSync(await scene.png());
           // ignore: avoid_print
           print('$b ${e.key} $tag ${sw.elapsedMilliseconds} ms');

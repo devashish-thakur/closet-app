@@ -235,7 +235,9 @@ Paint garmentPaint(ui.Image img, {double opacity = 1}) => Paint()
   ..shader = ui.ImageShader(img, TileMode.clamp, TileMode.clamp, Matrix4.identity().storage, filterQuality: FilterQuality.medium);
 
 /// Build the picture. [blob] reads a stored image by key.
-Future<TryOnScene> buildTryOn(TryOnBody body, List<TryPiece> pieces, Future<Uint8List?> Function(String key) blob) async {
+///
+/// [plain]: the person on a plain studio background (once the photo's clothes pass is done).
+Future<TryOnScene> buildTryOn(TryOnBody body, List<TryPiece> pieces, Future<Uint8List?> Function(String key) blob, {bool plain = false}) async {
   final photoBytes = await blob(body.photo);
   if (photoBytes == null) throw StateError('The try-on photo is missing');
   final photo = await _decode(photoBytes);
@@ -320,7 +322,7 @@ Future<TryOnScene> buildTryOn(TryOnBody body, List<TryPiece> pieces, Future<Uint
       prepared?.dispose();
     }
   }
-  final job = ComposeJob(w, h, photoPx, clothes, jointsToList(joints), layers);
+  final job = ComposeJob(w, h, photoPx, clothes, jointsToList(joints), layers, plain: plain);
   final out = await _bg(() => composeTryOn(job));
   return TryOnScene(await _image(out, w, h), shown, left);
 }

@@ -33,7 +33,103 @@ class ComposeJob {
   final Uint8List? clothes;
   final List<double> joints; // x, y pairs (see fit.dart)
   final List<ComposeLayer> layers; // in drawing order
-  ComposeJob(this.w, this.h, this.photo, this.clothes, this.joints, this.layers);
+
+  /// Put the person on a plain studio background (needs [clothes], which says where they are).
+  final bool plain;
+  ComposeJob(this.w, this.h, this.photo, this.clothes, this.joints, this.layers, {this.plain = false});
+}
+
+/// The studio background: warm light grey, a little darker toward the floor.
+List<int> _studio(int y, int h) {
+  final t = y / math.max(1, h - 1);
+  return [(244 - 22 * t).round(), (242 - 22 * t).round(), (238 - 22 * t).round()];
+}
+
+/// Replace everything but the person (and the clothes on them) with the studio background.
+/// Only the person whose joints these are is kept, not others in the photo.
+void plainBackground(Uint8List out, int w, int h, Uint8List clothes, List<V2> joints, Float32List covered) {
+  final n = w * h;
+  final j = joints;
+  final f = BodyFrame(j);
+  final up = f.dn * -1;
+  // where this person's body can be: limbs as capsules, the torso, the head (the person matte
+  // alone also takes in things beside them: a plant, a cushion, someone else)
+  final sw = f.shW;
+  V2 ext(V2 a, V2 b, double k) => b + (b - a) * k;
+  final segs = <(V2, V2, double)>[
+    for (final (s0, e, wr) in const [(jLS, jLE, jLW), (jRS, jRE, jRW)]) ...[
+      (j[s0], j[e], 0.24 * sw),
+      (j[e], j[wr], 0.21 * sw),
+      (j[wr], ext(j[e], j[wr], 0.5), 0.24 * sw),
+    ],
+    for (final (hp, k, an) in const [(jLH, jLK, jLA), (jRH, jRK, jRA)]) ...[
+      (j[hp], j[k], 0.33 * sw),
+      (j[k], j[an], 0.28 * sw),
+      (j[an], j[an] + f.dn * (0.25 * f.torso), 0.3 * sw),
+    ],
+    (f.ms, f.mh, 0.68 * sw), // the torso
+    (f.ms, f.ms + up * (0.35 * f.torso), 0.24 * sw), // the neck
+  ];
+  final head = f.ms + up * (0.62 * f.torso);
+  final hr = 0.5 * sw, hry = 0.48 * f.torso;
+  bool body(double x, double y) {
+    final hx = (x - head.x) / hr, hy = (y - head.y) / hry;
+    if (hx * hx + hy * hy <= 1) return true;
+    for (final (a, b, r) in segs) {
+      if (_seg(x, y, a, b).$1 <= r) return true;
+    }
+    return false;
+  }
+
+  final person = Uint8List(n);
+  final minX = j.map((p) => p.x).reduce(math.min) - sw, maxX = j.map((p) => p.x).reduce(math.max) + sw;
+  final minY = head.y - hry - 2, maxY = math.max(j[jLA].y, j[jRA].y) + 0.3 * f.torso;
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final i = y * w + x;
+      if (covered[i] > 0.5) {
+        person[i] = 1; // the new clothes
+      } else if ((clothes[i * 4 + 2] > 127 || clothes[i * 4] > 127 || clothes[i * 4 + 1] > 127) &&
+          x >= minX &&
+          x <= maxX &&
+          y >= minY &&
+          y <= maxY &&
+          body(x + .5, y + .5)) {
+        person[i] = 1; // the person, and what they wear, within their body's outline
+      }
+    }
+  }
+  // the piece of "person" that holds this body (shoulders to hips), not someone beside them
+  final comp = components(person, w, h);
+  final keep = <int>{};
+  for (final p in [(j[jLS] + j[jRS]) / 2, (j[jLH] + j[jRH]) / 2, j[jLS], j[jRS]]) {
+    final x = p.x.round().clamp(0, w - 1), y = p.y.round().clamp(0, h - 1);
+    final l = comp.labels[y * w + x];
+    if (l != 0) keep.add(l);
+  }
+  final m = Float32List(n);
+  for (var i = 0; i < n; i++) {
+    final l = comp.labels[i];
+    if (l != 0 && (keep.isEmpty || keep.contains(l))) m[i] = 1;
+  }
+  final soft = gaussBlur(m, w, h, math.max(0.8, 0.0015 * h));
+  // a soft shadow on the floor under the feet
+  final feet = (joints[jLA] + joints[jRA]) / 2, footW = math.max(8.0, (joints[jLA] - joints[jRA]).len * 1.4 + 0.3 * (joints[jLS] - joints[jRS]).len);
+  for (var y = 0; y < h; y++) {
+    final bg = _studio(y, h);
+    for (var x = 0; x < w; x++) {
+      final i = y * w + x;
+      final a = math.max(soft[i], covered[i]).clamp(0.0, 1.0);
+      if (a >= 0.999) continue;
+      var shade = 1.0;
+      final dx = (x - feet.x) / footW, dy = (y - feet.y) / (0.18 * footW);
+      final r2 = dx * dx + dy * dy;
+      if (r2 < 1) shade = 1 - 0.22 * (1 - r2);
+      for (var c = 0; c < 3; c++) {
+        out[i * 4 + c] = (out[i * 4 + c] * a + bg[c] * shade * (1 - a)).round().clamp(0, 255);
+      }
+    }
+  }
 }
 
 double _luma(Uint8List p, int i) => 0.299 * p[i * 4] + 0.587 * p[i * 4 + 1] + 0.114 * p[i * 4 + 2];
@@ -167,7 +263,10 @@ Uint8List composeTryOn(ComposeJob job) {
       if (l.kind != kindBottom) topAlpha[i] = math.max(topAlpha[i], af);
     }
   }
-  if (job.layers.isEmpty) return out;
+  if (job.layers.isEmpty) {
+    if (job.plain && clothes != null) plainBackground(out, w, h, clothes, j, allAlpha);
+    return out;
+  }
   // 2. the clothes in the photo still showing next to a new garment: continue that garment over them
   if (clothes != null) {
     final shY = math.min(j[jLS].y, j[jRS].y) - 0.12 * f.torso;
@@ -324,6 +423,7 @@ Uint8List composeTryOn(ComposeJob job) {
       }
     }
   }
+  if (job.plain && clothes != null) plainBackground(out, w, h, clothes, j, allAlpha);
   return out;
 }
 
