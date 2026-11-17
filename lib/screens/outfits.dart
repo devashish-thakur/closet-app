@@ -296,6 +296,11 @@ class _TodayViewState extends State<TodayView> {
                     ),
                   ],
                 ),
+                if (wornNow && !s.plans.containsKey(addDays(todayISO(), 1)))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Btn('Plan tomorrow’s outfit', kind: BtnKind.link, small: true, trailing: I.chevron, onTap: () => outfitsView.value = 1),
+                  ),
               ],
             ),
           ),
