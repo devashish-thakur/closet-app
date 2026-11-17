@@ -525,8 +525,8 @@ int fitsCount(Product p, List<Piece> closet) => fitsWith(p, closet).length;
 (Piece, int)? mostVersatile(List<Piece> closet) {
   final owned = closet.where((p) => p.owned && p.category != Category.accessory).toList();
   (Piece, int)? best;
-  // clothes only: shoes pair with nearly everything, so they would always win
-  for (final p in owned.where((p) => p.category != Category.shoes)) {
+  // tops, bottoms and dresses: shoes and layers go with nearly everything, so they would always win
+  for (final p in owned.where((p) => p.category == Category.top || p.category == Category.bottom || p.category == Category.dress)) {
     final cats = _partners(p.category);
     var n = 0;
     for (final q in owned) {
