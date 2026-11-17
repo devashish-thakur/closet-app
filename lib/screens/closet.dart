@@ -471,6 +471,23 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ),
         Text(plural(results.length, 'item'), style: T.smallMuted),
+        if (results.isEmpty && items.isNotEmpty)
+          EmptyState(
+            icon: I.search,
+            title: 'Nothing matches',
+            text: q.trim().isNotEmpty ? 'Try a colour like “blue” or a kind like “jeans”.' : 'No piece fits all of these filters.',
+            action: cats.isEmpty && cols.isEmpty && !idle && !patterned && !washing
+                ? null
+                : Btn(
+                    'Clear filters',
+                    kind: BtnKind.ghost,
+                    onTap: () => setState(() {
+                      cats.clear();
+                      cols.clear();
+                      idle = patterned = washing = false;
+                    }),
+                  ),
+          ),
         ...grid2Rows(rowGap: 0, [for (final it in results) ItemTile(item: it, meta: wornText(counts[it.id] ?? 0, last[it.id]))]),
       ],
     );
