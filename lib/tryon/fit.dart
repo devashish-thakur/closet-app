@@ -64,8 +64,19 @@ class GarmentMask {
     ];
   }
 
+  /// What the fit reads from the garment's shape (it does not change with the body), kept so a
+  /// live preview can fit it again every frame cheaply.
+  final _memo = <String, Object?>{};
+  T _keep<T>(String key, T Function() make) {
+    if (_memo.containsKey(key)) return _memo[key] as T;
+    final v = make();
+    _memo[key] = v;
+    return v;
+  }
+
   /// First and last rows / columns that hold any garment.
-  (int, int)? get rowRange {
+  (int, int)? get rowRange => _keep('rows', _rowRange);
+  (int, int)? _rowRange() {
     int? top, bot;
     for (var y = 0; y < h; y++) {
       for (var x = 0; x < w; x++) {
@@ -79,7 +90,8 @@ class GarmentMask {
     return top == null ? null : (top, bot!);
   }
 
-  List<int> get columns {
+  List<int> get columns => _keep('cols', _columns);
+  List<int> _columns() {
     final used = Uint8List(w);
     for (var i = 0; i < a.length; i++) {
       if (a[i] != 0) used[i % w] = 1;
@@ -90,7 +102,8 @@ class GarmentMask {
     ];
   }
 
-  int get area {
+  int get area => _keep('area', _area);
+  int _area() {
     var n = 0;
     for (final v in a) {
       n += v;
@@ -260,19 +273,9 @@ Skeleton topSkeleton(GarmentMask m, List<V2> body, [List<V2>? wearer]) {
     s = math.max(s, 0.6 * f.torso / math.max(1.0, gTorso)); // a wearer turned sideways shows narrow shoulders
     return Skeleton(g, t, s);
   }
-  final rows = m.rowRange!;
-  final top = rows.$1, bot = rows.$2, hh = (bot - top).toDouble();
+  final (top, bot, xl, xr, sleeveDirs, armpit) = m._keep('flatTop', () => _flatTop(m));
+  final hh = (bot - top).toDouble();
   final cols = m.columns;
-  final cx0 = cols.reduce((a, b) => a + b) / cols.length;
-  final ls = <double>[], rs = <double>[];
-  for (final k in const [0.6, 0.66, 0.72, 0.78, 0.84, 0.9]) {
-    final r = centreRun(m, top + k * hh, cx0);
-    if (r != null) {
-      ls.add(r.$1);
-      rs.add(r.$2);
-    }
-  }
-  final xl = _median(ls), xr = _median(rs);
   final cx = (xl + xr) / 2, shY = top + 0.09 * hh;
   const wide = 1.24; // shoulder seams sit outside the joint centres
   t[jLS] = f.ms + f.across * (f.shW * wide / 2);
@@ -290,16 +293,48 @@ Skeleton topSkeleton(GarmentMask m, List<V2> body, [List<V2>? wearer]) {
 
   g[jLH] = toG(body[jLH]);
   g[jRH] = toG(body[jRH]);
+  for (final (sh, el, wr, k) in const [(jLS, jLE, jLW, 0), (jRS, jRE, jRW, 1)]) {
+    var dir = sleeveDirs[k];
+    if (dir == null) {
+      // sleeveless: nothing to swing, keep the body's own arm direction
+      final d = (body[el] - t[sh]).unit;
+      dir = V2(d.dot(ax), d.dot(dn)).unit;
+    }
+    g[el] = g[sh] + dir * ((body[el] - t[sh]).len / s);
+    g[wr] = g[el] + dir * ((body[wr] - body[el]).len / s);
+  }
+  return Skeleton(g, t, s, bodyL: xl, bodyR: xr, armpitY: armpit);
+}
+
+/// What a flat-lay top's shape says, whatever the body: its first and last row, its body's left
+/// and right edge, which way each sleeve points (null: sleeveless) and the armpit row.
+(int, int, double, double, List<V2?>, double) _flatTop(GarmentMask m) {
+  final rows = m.rowRange!;
+  final top = rows.$1, bot = rows.$2, hh = (bot - top).toDouble();
+  final cols = m.columns;
+  final cx0 = cols.reduce((a, b) => a + b) / cols.length;
+  final ls = <double>[], rs = <double>[];
+  for (final k in const [0.6, 0.66, 0.72, 0.78, 0.84, 0.9]) {
+    final r = centreRun(m, top + k * hh, cx0);
+    if (r != null) {
+      ls.add(r.$1);
+      rs.add(r.$2);
+    }
+  }
+  final xl = _median(ls), xr = _median(rs);
+  final shY = top + 0.09 * hh;
   final area = m.area;
   final margin = (0.03 * m.w).toInt();
-  for (final (sh, el, wr, side) in const [(jLS, jLE, jLW, 1), (jRS, jRE, jRW, -1)]) {
+  final dirs = <V2?>[];
+  for (final (side, sx) in [(1, xr), (-1, xl)]) {
     // the sleeve: garment pixels beyond the body's side; it points at its far end
+    final shoulder = V2(sx, shY);
     final x0 = side > 0 ? xr.toInt() + margin : 0, x1 = side > 0 ? m.w : math.max(0, xl.toInt() - margin);
     final d2 = <double>[], px = <double>[], py = <double>[];
     for (var y = 0; y < m.h; y++) {
       for (var x = x0; x < x1; x++) {
         if (m.a[y * m.w + x] != 0) {
-          final dx = x - g[sh].x, dy = y - g[sh].y;
+          final dx = x - shoulder.x, dy = y - shoulder.y;
           px.add(dx);
           py.add(dy);
           d2.add(dx * dx + dy * dy);
@@ -329,13 +364,7 @@ Skeleton topSkeleton(GarmentMask m, List<V2> body, [List<V2>? wearer]) {
       final far = V2(sx / n, sy / n);
       if (far.len > 0.08 * m.w) dir = far.unit;
     }
-    if (dir == null) {
-      // sleeveless: nothing to swing, keep the body's own arm direction
-      final d = (body[el] - t[sh]).unit;
-      dir = V2(d.dot(ax), d.dot(dn)).unit;
-    }
-    g[el] = g[sh] + dir * ((body[el] - t[sh]).len / s);
-    g[wr] = g[el] + dir * ((body[wr] - body[el]).len / s);
+    dirs.add(dir);
   }
   // the armpit: the first row below the shoulders no wider than the body (plus a little)
   var armpit = top + 0.35 * hh;
@@ -346,7 +375,7 @@ Skeleton topSkeleton(GarmentMask m, List<V2> body, [List<V2>? wearer]) {
       break;
     }
   }
-  return Skeleton(g, t, s, bodyL: xl, bodyR: xr, armpitY: armpit);
+  return (top, bot, xl, xr, dirs, armpit);
 }
 
 double _median(List<double> v) {
@@ -359,8 +388,11 @@ Skeleton bottomSkeleton(GarmentMask m, List<V2> body) {
   final f = BodyFrame(body);
   final rows = m.rowRange!;
   final top = rows.$1, bot = rows.$2, hh = (bot - top).toDouble();
-  final xs = m.rowXs(top + 0.04 * hh);
-  final wl = xs.first.toDouble(), wr = xs.last.toDouble(), c = (wl + wr) / 2;
+  final (wl, wr, hem) = m._keep('bottom', () {
+    final xs = m.rowXs(top + 0.04 * hh);
+    return (xs.first.toDouble(), xs.last.toDouble(), legRuns(m, bot - 0.03 * hh, 0.02 * m.w));
+  });
+  final c = (wl + wr) / 2;
   final s = f.waistW / math.max(1.0, wr - wl);
   final hip = (body[jLH] - body[jRH]).len;
   final g = List<V2>.filled(jointCount, const V2(0, 0));
@@ -368,7 +400,6 @@ Skeleton bottomSkeleton(GarmentMask m, List<V2> body) {
   final hx = math.max(hip, 0.5 * f.waistW / 1.75) / 2 / s;
   g[jLH] = V2(c + hx, hy);
   g[jRH] = V2(c - hx, hy);
-  final hem = legRuns(m, bot - 0.03 * hh, 0.02 * m.w);
   for (final (hp, kn, an, side) in const [(jLH, jLK, jLA, 1), (jRH, jRK, jRA, -1)]) {
     final thigh = (body[kn] - body[hp]).len / s, shin = (body[an] - body[kn]).len / s;
     var d = const V2(0, 1);
@@ -561,6 +592,14 @@ FitMesh fitGarment(GarmentMask m, List<V2> body, {required bool lower, List<V2>?
     }
   }
   // only cells that hold some garment
+  final idx = m._keep('cells$cells', () => _cells(m, nx, ny, step));
+  final sleeve = lower ? const [0.0, 0.0] : [_sleeveReach(m, g, t, jLS, jLE, jLW), _sleeveReach(m, g, t, jRS, jRE, jRW)];
+  return FitMesh(src, dst, idx, sk, nx: nx, ny: ny, step: step, sleeve: sleeve);
+}
+
+/// Triangles of the grid cells that hold some garment.
+Uint16List _cells(GarmentMask m, int nx, int ny, double step) {
+  final w = m.w, h = m.h;
   final idx = <int>[];
   for (var j = 0; j < ny - 1; j++) {
     for (var i = 0; i < nx - 1; i++) {
@@ -582,6 +621,5 @@ FitMesh fitGarment(GarmentMask m, List<V2> body, {required bool lower, List<V2>?
       idx.addAll([a, b, c, b, d, c]);
     }
   }
-  final sleeve = lower ? const [0.0, 0.0] : [_sleeveReach(m, g, t, jLS, jLE, jLW), _sleeveReach(m, g, t, jRS, jRE, jRW)];
-  return FitMesh(src, dst, Uint16List.fromList(idx), sk, nx: nx, ny: ny, step: step, sleeve: sleeve);
+  return Uint16List.fromList(idx);
 }

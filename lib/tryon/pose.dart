@@ -17,7 +17,10 @@ class BodyPose {
   final List<double> seen; // 0..1: how sure each joint is visible and in the picture
   final double score; // 0..1: is there a person at all
   final int w, h; // the photo the joints refer to
-  BodyPose(this.joints, this.seen, this.score, this.w, this.h);
+
+  /// Where to look first in the next frame of a video (centre x, centre y, side), if anywhere.
+  final (double, double, double)? next;
+  BodyPose(this.joints, this.seen, this.score, this.w, this.h, {this.next});
 
   Map<String, dynamic> toJson() => {'joints': jointsToList(joints), 'seen': seen, 'score': score, 'w': w, 'h': h};
   static BodyPose? fromJson(Object? j) {
@@ -67,8 +70,15 @@ Float32List poseCrop(RGBImage img, double cx, double cy, double side) {
 double _sigmoid(double v) => 1 / (1 + math.exp(-v));
 
 /// Find the body in [img]. Null when the network sees no person.
-Future<BodyPose?> estimatePose(RGBImage img, PoseNet net, {int passes = 8}) async {
+///
+/// For video, [start] is where the last frame's person was (its [BodyPose.next]); with it, one or
+/// two looks are enough.
+Future<BodyPose?> estimatePose(RGBImage img, PoseNet net, {int passes = 8, (double, double, double)? start}) async {
   var cx = img.w / 2, cy = img.h / 2, side = math.max(img.w, img.h).toDouble();
+  if (start != null && start.$3 > 8) {
+    (cx, cy, side) = start;
+  }
+  (double, double, double)? next;
   Float32List? lm;
   var score = 0.0;
   for (var i = 0; i < passes; i++) {
@@ -87,8 +97,12 @@ Future<BodyPose?> estimatePose(RGBImage img, PoseNet net, {int passes = 8}) asyn
     // its scale point (34), plus a quarter
     final hx = at[33 * 5], hy = at[33 * 5 + 1];
     final r = math.sqrt(math.pow(at[34 * 5] - hx, 2) + math.pow(at[34 * 5 + 1] - hy, 2));
-    if (!r.isFinite || r < 4) break;
+    if (!r.isFinite || r < 4) {
+      next = null;
+      break;
+    }
     final ns = 2 * r * 1.25;
+    next = (hx, hy, ns);
     final settled = (hx - cx).abs() + (hy - cy).abs() + (ns - side).abs() < 0.03 * side;
     cx = hx;
     cy = hy;
@@ -103,6 +117,7 @@ Future<BodyPose?> estimatePose(RGBImage img, PoseNet net, {int passes = 8}) asyn
     score,
     img.w,
     img.h,
+    next: next,
   );
 }
 
@@ -199,10 +214,10 @@ class PoseEngine {
   }
 
   /// Joints of the person in [img], or null when there is none.
-  Future<BodyPose?> detect(RGBImage img) async {
+  Future<BodyPose?> detect(RGBImage img, {int passes = 8, (double, double, double)? start}) async {
     await warmUp();
     try {
-      return await estimatePose(img, _run);
+      return await estimatePose(img, _run, passes: passes, start: start);
     } finally {
       _idle?.cancel();
       _idle = Timer(const Duration(seconds: 60), () => release().catchError((Object e) => debugPrint('Releasing the pose model failed: $e')));
@@ -212,3 +227,7 @@ class PoseEngine {
 
 /// The pose finder the screens use (tests swap in a fake).
 Future<BodyPose?> Function(RGBImage img) poseFinder = PoseEngine.instance.detect;
+
+/// The pose finder for live video frames (tests swap in a fake).
+Future<BodyPose?> Function(RGBImage img, (double, double, double)? start) poseTracker =
+    (img, start) => PoseEngine.instance.detect(img, passes: start == null ? 4 : 2, start: start);

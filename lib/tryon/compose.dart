@@ -411,9 +411,10 @@ int clearWornArms(Uint8List rgba, int w, int h, List<V2> wearer, {void Function(
           n++;
           if (x < 0 || y < 0 || x >= w || y >= h) continue;
           final i = y * w + x;
-          if (rgba[i * 4 + 3] < 128) continue;
+          // (a half-clear arm still counts: cutouts often keep an arm faintly)
+          if (rgba[i * 4 + 3] < 32) continue;
           g++;
-          if (onPal(i)) on++;
+          if (rgba[i * 4 + 3] >= 160 && onPal(i)) on++;
         }
       }
       debug?.call('arm $sh at ${d.toStringAsFixed(0)}/${total.toStringAsFixed(0)}: garment $g of $n, on $on');
@@ -452,7 +453,8 @@ int clearWornArms(Uint8List rgba, int w, int h, List<V2> wearer, {void Function(
         final nearHand = (x + .5 - wv.x) * (x + .5 - wv.x) + (y + .5 - wv.y) * (y + .5 - wv.y) < handR * handR;
         if (dist > rr && !(nearHand && cut <= upper + fore)) continue;
         zone[i] = 1;
-        if (rgba[i * 4 + 3] == 0 || onPal(i)) continue;
+        // the garment's own colour, solid, stays; a faint fringe along the arm does not
+        if (rgba[i * 4 + 3] == 0 || (rgba[i * 4 + 3] >= 160 && onPal(i))) continue;
         rgba[i * 4 + 3] = 0;
         cleared++;
       }

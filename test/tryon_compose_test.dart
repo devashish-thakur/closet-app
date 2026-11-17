@@ -130,6 +130,15 @@ void main() {
     expect(polo[(150 * gw + 150) * 4 + 3], 0); // the forearm is gone
     expect(polo[(150 * gw + 100) * 4 + 3], 255); // the polo is not
     expect(polo[(60 * gw + 150) * 4 + 3], 255); // nor its sleeve
+    // the same, with the forearm only faintly in the cutout (half clear): also taken out
+    final faint = garment();
+    put(faint, 60, 20, 140, 230, navy);
+    put(faint, 40, 20, 60, 90, navy);
+    put(faint, 140, 20, 160, 90, navy);
+    put(faint, 141, 90, 159, 215, [205, 150, 120, 90]);
+    expect(clearWornArms(faint, gw, gh, wearer), greaterThan(1500));
+    expect(faint[(150 * gw + 150) * 4 + 3], 0);
+    expect(faint[(150 * gw + 100) * 4 + 3], 255);
     // an open cardigan over a pink tee: two colours, both the garment's own
     final cardigan = garment();
     put(cardigan, 40, 20, 160, 230, [30, 60, 70, 255]);

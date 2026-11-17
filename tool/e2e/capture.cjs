@@ -19,15 +19,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await fc.setFiles(look);
   await p.getByText('In this look').waitFor({ timeout: 600000 });
   await p.getByRole('button', { name: 'Try it on' }).click(); await sleep(1000);
-  await p.getByText('Take the photo').click(); await sleep(3500);
-  await p.screenshot({ path: `${OUT}/c1_camera.png` });
-  await p.getByText(/^Start/).click(); await sleep(2200);
-  await p.screenshot({ path: `${OUT}/c2_count.png` });
   const t0 = Date.now();
+  await p.getByText('Take the photo').click();
+  // live: the clothes follow the person; the photo is taken by itself once the pose holds
   const shown = p.getByRole('img', { name: /You wearing/ });
-  for (let i = 0; i < 12 && !(await shown.count()); i++) { await sleep(2500); await p.screenshot({ path: `${OUT}/c3_step${i}.png` }); }
-  console.log(await shown.count() ? `photo taken and tried on after ${Math.round((Date.now() - t0) / 1000)} s` : 'no try-on picture yet');
+  for (let i = 0; i < 24 && !(await shown.count()); i++) { await sleep(1500); await p.screenshot({ path: `${OUT}/c3_live${String(i).padStart(2, '0')}.png` }); }
+  console.log(await shown.count() ? `photo taken by itself and tried on after ${Math.round((Date.now() - t0) / 1000)} s` : 'no try-on picture yet');
   await sleep(2000); await p.screenshot({ path: `${OUT}/c4_tryon.png` });
+  // the clothes in the photo are worked out in the background; the picture then covers them
+  await p.getByText('Fitting to your photo…').waitFor({ state: 'hidden', timeout: 180000 }).catch(() => {});
+  await sleep(4000); await p.screenshot({ path: `${OUT}/c5_fitted.png` });
+  console.log('fitted after', Math.round((Date.now() - t0) / 1000), 's');
   console.log('errors', JSON.stringify(errs.slice(0, 8)));
   await b.close();
 })();

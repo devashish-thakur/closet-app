@@ -176,6 +176,64 @@ Future<R> _bg<R>(R Function() f) => kIsWeb ? Future<R>(f) : Isolate.run(f);
   return (widen, lengthen);
 }
 
+/// A garment made ready to be fitted (again and again, for a live preview): its picture with any
+/// arms that came with it taken out, its shape, and its wearer's joints.
+class PreparedPiece {
+  final TryPiece piece;
+  final ui.Image image;
+  final GarmentMask mask;
+  final List<V2>? wearer;
+  final int kind;
+  PreparedPiece(this.piece, this.image, this.mask, this.wearer, this.kind);
+  bool get lower => piece.category == Category.bottom;
+  FitMesh fit(List<V2> body, {double widen = 1, double lengthen = 1}) =>
+      fitGarment(mask, body, lower: lower, wearer: wearer, widen: widen, lengthen: lengthen);
+  void dispose() => image.dispose();
+}
+
+/// Read and prepare one garment; null when it cannot be placed on a body (shoes, accessories,
+/// a missing or empty picture).
+Future<PreparedPiece?> preparePiece(TryPiece p, Future<Uint8List?> Function(String key) blob) async {
+  final kind = tryOnLayer(p.category);
+  final bytes = kind < 0 ? null : await blob(p.image);
+  if (bytes == null) return null;
+  var img = await _decode(bytes);
+  final gw = img.width, gh = img.height;
+  var rgba = await _pixels(img);
+  List<V2>? wearer;
+  if (p.joints != null && p.joints!.length == jointCount * 2) {
+    final sx = gw / (p.w ?? gw), sy = gh / (p.h ?? gh);
+    wearer = [for (final j in jointsFromList(p.joints!)) V2(j.x * sx, j.y * sy)];
+    // arms and hands that came with a garment cut from a worn photo
+    final px = rgba, wr = wearer;
+    final (cleaned, n) = await _bg(() {
+      final copy = Uint8List.fromList(px);
+      final n = clearWornArms(copy, gw, gh, wr);
+      return (copy, n);
+    });
+    if (n > 0) {
+      rgba = cleaned;
+      img.dispose();
+      img = await _image(rgba, gw, gh);
+    }
+  }
+  final mask = GarmentMask.fromRgba(gw, gh, rgba);
+  if (mask.rowRange == null) {
+    img.dispose();
+    return null;
+  }
+  return PreparedPiece(p, img, mask, wearer, kind);
+}
+
+/// The fitted garment as triangles to draw (dispose after drawing).
+ui.Vertices meshVertices(FitMesh m) => ui.Vertices.raw(ui.VertexMode.triangles, m.dst, textureCoordinates: m.src, indices: m.indices);
+
+/// Paint that fills triangles with a garment's picture.
+Paint garmentPaint(ui.Image img, {double opacity = 1}) => Paint()
+  ..filterQuality = FilterQuality.medium
+  ..color = Color.fromRGBO(0, 0, 0, opacity)
+  ..shader = ui.ImageShader(img, TileMode.clamp, TileMode.clamp, Matrix4.identity().storage, filterQuality: FilterQuality.medium);
+
 /// Build the picture. [blob] reads a stored image by key.
 Future<TryOnScene> buildTryOn(TryOnBody body, List<TryPiece> pieces, Future<Uint8List?> Function(String key) blob) async {
   final photoBytes = await blob(body.photo);
@@ -212,40 +270,14 @@ Future<TryOnScene> buildTryOn(TryOnBody body, List<TryPiece> pieces, Future<Uint
   Uint8List? innerTops;
   final shown = <TryPiece>[], left = <TryPiece>[];
   for (final p in ordered) {
-    final kind = tryOnLayer(p.category);
-    final bytes = kind < 0 ? null : await blob(p.image);
-    if (bytes == null) {
+    final prepared = await preparePiece(p, blob);
+    if (prepared == null) {
       left.add(p);
       continue;
     }
-    var img = await _decode(bytes);
-    final gw = img.width, gh = img.height;
-    var rgba = await _pixels(img);
-    List<V2>? wearer;
-    if (p.joints != null && p.joints!.length == jointCount * 2) {
-      final sx = gw / (p.w ?? gw), sy = gh / (p.h ?? gh);
-      wearer = [for (final j in jointsFromList(p.joints!)) V2(j.x * sx, j.y * sy)];
-      // arms and hands that came with a garment cut from a worn photo
-      final px = rgba, wr = wearer;
-      final (cleaned, n) = await _bg(() {
-        final copy = Uint8List.fromList(px);
-        final n = clearWornArms(copy, gw, gh, wr);
-        return (copy, n);
-      });
-      if (n > 0) {
-        rgba = cleaned;
-        img.dispose();
-        img = await _image(rgba, gw, gh);
-      }
-    }
-    final mask = GarmentMask.fromRgba(gw, gh, rgba);
-    if (mask.rowRange == null) {
-      img.dispose();
-      left.add(p);
-      continue;
-    }
-    final lower = p.category == Category.bottom;
-    var mesh = fitGarment(mask, joints, lower: lower, wearer: wearer);
+    final kind = prepared.kind, mask = prepared.mask, img = prepared.image;
+    final lower = prepared.lower;
+    var mesh = prepared.fit(joints);
     Uint8List? target = lower ? oldBottom : oldTop;
     if (kind == kindOuter && innerTops != null) {
       target = Uint8List.fromList(innerTops);
@@ -257,16 +289,13 @@ Future<TryOnScene> buildTryOn(TryOnBody body, List<TryPiece> pieces, Future<Uint
     }
     if (target != null) {
       final (widen, lengthen) = coverFactors(mesh, mask, joints, target, w, h, lower: lower, maxWiden: kind == kindOuter ? 1.3 : 1.2);
-      if (widen > 1.01 || lengthen > 1.01) mesh = fitGarment(mask, joints, lower: lower, wearer: wearer, widen: widen, lengthen: lengthen);
+      if (widen > 1.01 || lengthen > 1.01) mesh = prepared.fit(joints, widen: widen, lengthen: lengthen);
     }
     // draw the fitted garment on its own
     final rec = ui.PictureRecorder();
     final canvas = Canvas(rec);
-    final paint = Paint()
-      ..filterQuality = FilterQuality.medium
-      ..shader = ui.ImageShader(img, TileMode.clamp, TileMode.clamp, Matrix4.identity().storage, filterQuality: FilterQuality.medium);
-    final vertices = ui.Vertices.raw(ui.VertexMode.triangles, mesh.dst, textureCoordinates: mesh.src, indices: mesh.indices);
-    canvas.drawVertices(vertices, BlendMode.srcOver, paint);
+    final vertices = meshVertices(mesh);
+    canvas.drawVertices(vertices, BlendMode.srcOver, garmentPaint(img));
     final layerImg = await rec.endRecording().toImage(w, h);
     final layerPx = await _pixels(layerImg);
     layers.add(ComposeLayer(layerPx, kind, sleeve: mesh.sleeve));
@@ -278,7 +307,7 @@ Future<TryOnScene> buildTryOn(TryOnBody body, List<TryPiece> pieces, Future<Uint
     }
     layerImg.dispose();
     vertices.dispose();
-    img.dispose();
+    prepared.dispose();
     shown.add(p);
   }
   final job = ComposeJob(w, h, photoPx, clothes, jointsToList(joints), layers);

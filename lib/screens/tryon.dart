@@ -16,6 +16,8 @@ import '../engine/pipeline.dart' show cropImage;
 import '../models.dart';
 import '../store/app_store.dart';
 import '../tryon/fit.dart';
+import '../tryon/frames.dart';
+import '../tryon/live.dart';
 import '../tryon/pose.dart';
 import '../tryon/scene.dart';
 import '../ui/theme.dart';
@@ -212,14 +214,16 @@ class _TryOnScreenState extends State<TryOnScreen> {
           const SizedBox(height: 6),
           Text('One photo of you, head to feet. It stays on this phone.', style: T.smallMuted),
           const SizedBox(height: 10),
-          ListRow(icon: I.camera, title: 'Take a new one', subtitle: 'Hands-free, with a pose guide', chevron: true, onTap: () => Navigator.pop(c, 0)),
+          ListRow(icon: I.camera, title: 'Take a new one', subtitle: 'Hands-free: see the clothes on you live', chevron: true, onTap: () => Navigator.pop(c, 0)),
           ListRow(icon: I.photo, title: 'Choose from your photos', chevron: true, onTap: () => Navigator.pop(c, 1)),
         ],
       ),
     );
     if (how == null || !mounted) return;
     if (how == 0) {
-      await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const BodyCaptureScreen()));
+      final s = context.storeRead;
+      final pieces = _pieces(s).where((p) => !off.contains(p.image)).toList();
+      await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => BodyCaptureScreen(pieces: pieces)));
     } else {
       await chooseBodyPhoto(context);
     }
@@ -285,7 +289,7 @@ class _TryOnScreenState extends State<TryOnScreen> {
                   'Take the photo',
                   block: true,
                   icon: I.camera,
-                  onTap: () => Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const BodyCaptureScreen())),
+                  onTap: () => Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => BodyCaptureScreen(pieces: all))),
                 ),
                 const SizedBox(height: 10),
                 Btn('Choose from your photos', block: true, kind: BtnKind.ghost, icon: I.photo, onTap: () => chooseBodyPhoto(context)),

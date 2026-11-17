@@ -9,6 +9,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 import 'package:image/image.dart' as im;
 
+import '../tryon/compose.dart' show clearWornArms;
+import '../tryon/fit.dart' show jointsFromList;
 import '../tryon/pose.dart';
 import 'colors.dart';
 import 'imageops.dart';
@@ -54,21 +56,23 @@ Future<Float32List> saliencyInBackground(Float32List y, int w, int h) => _bg(() 
 Future<List<List<int>>> zoomInBackground(RGBImage img, List<Float32List> P, Float32List F) => _bg(() => zoomCrops(img, P, F));
 
 /// Post-processing and encoding in the background, with stage updates streamed back to [progress].
-Future<CutoutResult> finishInBackground(RGBImage img, List<Float32List> P, Float32List F, EngineProgress progress) async {
-  if (kIsWeb) return _finish(img, P, F, progress);
+/// [joints]: where the person's joints are in the photo (x, y pairs), when someone is wearing the
+/// clothes: arms and hands that came with a garment are then taken out of it.
+Future<CutoutResult> finishInBackground(RGBImage img, List<Float32List> P, Float32List F, EngineProgress progress, [List<double>? joints]) async {
+  if (kIsWeb) return _finish(img, P, F, progress, joints);
   final port = ReceivePort();
   port.listen((m) {
     if (m is List && m.length == 2) progress(m[0] as String, (m[1] as num).toDouble());
   });
   try {
-    return await _finishIsolate(img, P, F, port.sendPort);
+    return await _finishIsolate(img, P, F, port.sendPort, joints);
   } finally {
     port.close();
   }
 }
 
-Future<CutoutResult> _finishIsolate(RGBImage img, List<Float32List> P, Float32List F, SendPort send) =>
-    Isolate.run(() => _finish(img, P, F, (s, f) => send.send([s, f])));
+Future<CutoutResult> _finishIsolate(RGBImage img, List<Float32List> P, Float32List F, SendPort send, List<double>? joints) =>
+    Isolate.run(() => _finish(img, P, F, (s, f) => send.send([s, f]), joints));
 
 class CutoutEngine {
   CutoutEngine._();
@@ -230,25 +234,21 @@ class CutoutEngine {
       }
       lap('zoom');
     }
-    p('Separating garments', 0.62);
-    final out = await finishInBackground(img, P, F, p);
-    lap('post');
-    if (out.person && out.garments.isNotEmpty) {
-      // someone is wearing these: note where their joints are, so the try-on can fit the pieces
+    // someone wearing the clothes: where their joints are (to take arms out of the cutouts, and
+    // for the try-on to fit the pieces)
+    List<double>? joints;
+    if (_hasPerson(F)) {
       try {
         final pose = await poseFinder(img);
-        if (pose != null && pose.score >= 0.5) {
-          for (final g in out.garments) {
-            g.joints = [
-              for (final j in pose.joints) ...[j.x - g.ox, j.y - g.oy],
-            ];
-          }
-        }
+        if (pose != null && pose.score >= 0.5) joints = [for (final j in pose.joints) ...[j.x, j.y]];
       } catch (e) {
         debugPrint('Pose not found for this photo: $e');
       }
       lap('pose');
     }
+    p('Separating garments', 0.62);
+    final out = await finishInBackground(img, P, F, p, joints);
+    lap('post');
     out.timings.addAll(timings);
     p('Done', 1);
     return out;
@@ -282,7 +282,16 @@ Uint8List clothesMapOf(ExtractResult r, Float32List F) {
 }
 
 /// Post-processing + encoding, in the background isolate.
-CutoutResult _finish(RGBImage img, List<Float32List> P, Float32List F, Progress say) {
+/// Is there a person in the photo at all (enough of the saliency map)?
+bool _hasPerson(Float32List F) {
+  var n = 0;
+  for (var i = 0; i < F.length; i += 7) {
+    if (F[i] > 0.5) n++;
+  }
+  return n * 7 > F.length * 0.03;
+}
+
+CutoutResult _finish(RGBImage img, List<Float32List> P, Float32List F, Progress say, [List<double>? joints]) {
   final r = postProcess(img, P, F, const ExtractOptions(), say);
   say('Saving cutouts', 0.95);
   final garments = <CutoutGarment>[];
@@ -299,6 +308,9 @@ CutoutResult _finish(RGBImage img, List<Float32List> P, Float32List F, Progress 
       }
       rgba[i * 4 + 3] = a;
     }
+    // the wearer's joints in this cutout; arms and hands that came with a top are taken out
+    final local = r.person && joints != null ? [for (var k = 0; k + 1 < joints.length; k += 2) ...[joints[k] - b[0], joints[k + 1] - b[1]]] : null;
+    if (local != null && g.label != 'lower') clearWornArms(rgba, cw, ch, jointsFromList(local));
     final png = im.encodePng(im.Image.fromBytes(width: cw, height: ch, bytes: rgba.buffer, numChannels: 4), level: 6);
     final srcRgb = g.image ?? img.rgb;
     final crop = Uint8List(cw * ch * 3);
@@ -319,6 +331,7 @@ CutoutResult _finish(RGBImage img, List<Float32List> P, Float32List F, Progress 
         patterned: isPatterned(g.rgb!, g.alpha!, cw, ch),
         ox: b[0],
         oy: b[1],
+        joints: local,
         style: partial
             ? (g.label == 'full' ? 'dress' : null)
             : switch (g.label) {
