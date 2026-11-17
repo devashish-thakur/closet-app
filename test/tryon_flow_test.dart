@@ -9,7 +9,6 @@ import 'package:fitted/models.dart';
 import 'package:fitted/nav.dart';
 import 'package:fitted/screens/import.dart';
 import 'package:fitted/screens/onboarding.dart';
-import 'package:fitted/screens/tryon.dart';
 import 'package:fitted/store/app_store.dart';
 import 'package:fitted/tryon/scene.dart';
 import 'package:flutter_test/flutter_test.dart';

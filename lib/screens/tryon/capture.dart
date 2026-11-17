@@ -176,7 +176,12 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
             child: live
                 ? FittedBox(
                     fit: BoxFit.cover,
-                    child: SizedBox(width: c.value.previewSize?.height ?? 1080, height: c.value.previewSize?.width ?? 1920, child: CameraPreview(c)),
+                    // phones report the sensor's size (landscape) for a portrait preview; browsers report it as shown
+                    child: SizedBox(
+                      width: (kIsWeb ? c.value.previewSize?.width : c.value.previewSize?.height) ?? 1080,
+                      height: (kIsWeb ? c.value.previewSize?.height : c.value.previewSize?.width) ?? 1920,
+                      child: CameraPreview(c),
+                    ),
                   )
                 : const SizedBox(),
           ),

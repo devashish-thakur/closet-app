@@ -105,6 +105,20 @@ void main() {
     expect(tryOnPoseProblem(standing(change: (j) => j[jLW] = V2(300, 570))), contains('away from your sides'));
   });
 
+  test('the kept photo is cropped to the person: head to feet with room, never past the photo', () {
+    // a small person in the middle of a wide photo
+    final p = standing(scale: 0.5);
+    final (x, y, w, h) = bodyBox(1600, 1200, [for (final j in p.joints) V2(j.x + 500, j.y)]);
+    expect(x, greaterThan(500));
+    expect(x + w, lessThan(1100));
+    expect(y, lessThan(p.joints[jLS].y - 100)); // room for the head
+    expect(y + h, greaterThan(p.joints[jLA].y)); // the feet
+    expect(w / h, closeTo(0.5, 0.06));
+    // a person filling the photo: the box stays inside it
+    final (x2, y2, w2, h2) = bodyBox(600, 1200, standing().joints);
+    expect([x2 >= 0, y2 >= 0, x2 + w2 <= 600, y2 + h2 <= 1200], everyElement(isTrue));
+  });
+
   test('a pose survives being saved and read back', () {
     final p = standing();
     final q = BodyPose.fromJson(p.toJson())!;

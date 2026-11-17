@@ -12,6 +12,7 @@ import 'screens/outfits.dart';
 import 'screens/profile.dart';
 import 'screens/shop.dart';
 import 'screens/trip.dart';
+import 'share_in.dart';
 import 'screens/tryon.dart';
 import 'store/app_store.dart';
 import 'ui/theme.dart';
@@ -29,6 +30,7 @@ void main() {
   final store = AppStore();
   store.load().then((_) => importQueue.attach(store));
   runApp(FittedApp(store: store));
+  listenForShares(store);
 }
 
 class FittedApp extends StatefulWidget {

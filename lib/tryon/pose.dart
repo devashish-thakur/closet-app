@@ -128,6 +128,23 @@ String? tryOnPoseProblem(BodyPose? p) {
   return null;
 }
 
+/// The part of a photo that holds the person (head to feet, with some room), as left, top,
+/// width, height: a try-on photo is kept cropped to this, so the person fills the picture.
+(int, int, int, int) bodyBox(int w, int h, List<V2> j) {
+  final f = BodyFrame(j);
+  var top = math.min(j[jLS].y, j[jRS].y) - 0.95 * f.torso, bottom = math.max(j[jLA].y, j[jRA].y) + 0.25 * f.torso;
+  var left = j.map((p) => p.x).reduce(math.min) - 0.7 * f.shW, right = j.map((p) => p.x).reduce(math.max) + 0.7 * f.shW;
+  // not narrower than half its height (a phone-shaped picture)
+  final need = 0.5 * (bottom - top) - (right - left);
+  if (need > 0) {
+    left -= need / 2;
+    right += need / 2;
+  }
+  final x0 = left.floor().clamp(0, w - 1), y0 = top.floor().clamp(0, h - 1);
+  final x1 = right.ceil().clamp(x0 + 1, w), y1 = bottom.ceil().clamp(y0 + 1, h);
+  return (x0, y0, x1 - x0, y1 - y0);
+}
+
 /// The pose network, loaded when first needed and let go a while after the last photo.
 class PoseEngine {
   PoseEngine._();

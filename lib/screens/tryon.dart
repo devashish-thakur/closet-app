@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../engine/engine.dart' show decodeForEngine;
 import '../engine/imageops.dart';
+import '../engine/pipeline.dart' show cropImage;
 import '../models.dart';
 import '../store/app_store.dart';
 import '../tryon/fit.dart';
@@ -37,12 +38,14 @@ Future<BodyRead> readBody(Uint8List bytes) async {
 
 Uint8List _jpg(int w, int h, Uint8List rgb) => im.encodeJpg(im.Image.fromBytes(width: w, height: h, bytes: rgb.buffer, numChannels: 3), quality: 88);
 
-/// Keep [r] as the try-on photo (needs a pose).
+/// Keep [r] as the try-on photo (needs a pose), cropped to the person.
 Future<void> keepBody(AppStore s, BodyRead r) async {
-  final w = r.img.w, h = r.img.h, rgb = r.img.rgb;
+  final joints = r.pose!.joints;
+  final (x0, y0, w, h) = bodyBox(r.img.w, r.img.h, joints);
+  final rgb = cropImage(r.img, x0, y0, x0 + w, y0 + h).rgb;
   final jpg = kIsWeb ? _jpg(w, h, rgb) : await Isolate.run(() => _jpg(w, h, rgb));
   final key = await s.putBlob(jpg, 'jpg');
-  await s.setTryOnBody(TryOnBody(key, w, h, jointsToList(r.pose!.joints)));
+  await s.setTryOnBody(TryOnBody(key, w, h, jointsToList([for (final p in joints) V2(p.x - x0, p.y - y0)])));
 }
 
 /// Pick a photo from the gallery as the try-on photo. True when one was kept.
