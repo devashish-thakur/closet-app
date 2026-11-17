@@ -31,8 +31,9 @@ class ItemTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: item.name,
+      label: [item.name, ?meta, ?tag?.$1].join(', '),
       selected: selected ?? false,
+      onLongPressHint: onSelect == null || selected != null ? null : 'select several',
       child: Pressable(
         onTap: selected != null ? onSelect : () => context.go('/item/${item.id}'),
         onLongPress: onSelect,
