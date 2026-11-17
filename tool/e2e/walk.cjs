@@ -21,7 +21,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     catch { await p.getByText(label, { exact: !!opts.exact }).first().click({ timeout: 4000 }); }
     await sleep(700);
   };
-  const back = async () => { await p.goBack().catch(() => {}); await sleep(700); };
+  // the app keeps page names out of the address bar, so the browser's Back does nothing: use the
+  // app's own back / close buttons (or Escape for a sheet)
+  const back = async () => {
+    const btn = p.getByRole('button', { name: /^(Back|Close|Cancel|Discard)/ }).first();
+    if (await btn.count()) { await btn.click({ timeout: 3000 }).catch(() => {}); } else { await p.keyboard.press('Escape'); }
+    await sleep(700);
+  };
   await shot('welcome');
   await tap('Choose photos');
   await shot('setup');
@@ -37,18 +43,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await p.getByRole('button').filter({ hasText: /Oxford|tee|Tee|shirt/ }).first().click().catch(() => {});
   await shot('item');
   await tap('Edit item').catch(() => {}); await shot('edit'); await back(); await back();
-  await tap('Outfits'); await shot('outfits_today');
+  await tap(/^Outfits/); await shot('outfits_today');
   await tap('Why this works').catch(() => {}); await shot('why'); await back();
   await tap('Planner'); await shot('planner');
   await tap('Saved'); await shot('saved');
   await tap('Build an outfit'); await shot('builder'); await back();
-  await tap('Shop'); await sleep(1500); await shot('shop');
+  await tap(/^Shop/); await sleep(1500); await shot('shop');
   await p.getByText(/^Shop \d piece/).first().click().catch(() => {}); await sleep(800); await shot('look');
   await p.getByRole('button', { name: /₹/ }).first().click().catch(() => {}); await shot('product');
   await tap('Save to wishlist').catch(() => {});
   await p.getByText(/^Buy at/).first().click().catch(() => {}); await shot('handoff');
   await back(); await back(); await back();
-  await tap('Profile'); await shot('profile');
+  await tap(/^Profile/); await shot('profile');
   await tap('Notifications').catch(() => {}); await shot('notifications'); await back();
   await tap('Settings').catch(() => {}); await shot('settings'); await back();
   await tap('Wishlist & price alerts').catch(() => {}); await shot('wishlist'); await back();
