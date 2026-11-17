@@ -14,7 +14,11 @@ class Pressable extends StatefulWidget {
   final VoidCallback? onTap, onLongPress;
   final double scale;
   final bool haptic;
-  const Pressable({super.key, required this.child, this.onTap, this.onLongPress, this.scale = 0.97, this.haptic = true});
+
+  /// For screen readers: what it is (when the child's text doesn't say) and whether it is the chosen one.
+  final String? label;
+  final bool? selected;
+  const Pressable({super.key, required this.child, this.onTap, this.onLongPress, this.scale = 0.97, this.haptic = true, this.label, this.selected});
   @override
   State<Pressable> createState() => _PressableState();
 }
@@ -27,7 +31,7 @@ class _PressableState extends State<Pressable> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    final g = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) => _set(true),
       onTapUp: (_) => _set(false),
@@ -47,6 +51,8 @@ class _PressableState extends State<Pressable> {
             },
       child: AnimatedScale(scale: down ? widget.scale : 1, duration: const Duration(milliseconds: 120), curve: Curves.easeOut, child: widget.child),
     );
+    if (widget.onTap == null && widget.label == null) return g;
+    return Semantics(button: widget.onTap != null, label: widget.label, selected: widget.selected, child: g);
   }
 }
 

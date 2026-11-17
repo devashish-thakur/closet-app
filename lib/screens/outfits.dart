@@ -157,7 +157,7 @@ class _TodayViewState extends State<TodayView> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           if (isPlanned) const Pill('Planned', tone: Tone.accent),
-                          GestureDetector(
+                          Pressable(
                             onTap: s.weather?.live == true ? null : () => context.go('/settings'),
                             child: Pill(
                               '${_wd[DateTime.now().weekday - 1]} · ${ctx.temp.round()}°${s.weather?.live == true ? (s.weather!.place.isNotEmpty ? ' · ${s.weather!.place}' : '') : ' (set in Settings)'}',
@@ -943,7 +943,8 @@ class _PlannerViewState extends State<PlannerView> {
             for (final (k, d) in days.indexed) ...[
               if (k > 0) const SizedBox(width: 4),
               Expanded(
-                child: GestureDetector(
+                child: Pressable(
+                  selected: d == sel,
                   onTap: () => setState(() => sel = d),
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 82),

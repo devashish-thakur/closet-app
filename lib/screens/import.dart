@@ -835,7 +835,8 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                   child: Row(
                     children: [
                       for (final (m, label) in [(false, 'Single item'), (true, 'Outfit photo')])
-                        GestureDetector(
+                        Pressable(
+                          selected: outfitMode == m,
                           onTap: () => setState(() => outfitMode = m),
                           child: Container(
                             height: 36,
@@ -1047,7 +1048,8 @@ Future<void> addPhotoToItem(BuildContext context, Item item) async {
             runSpacing: 10,
             children: [
               for (final x in gs)
-                GestureDetector(
+                Pressable(
+                  label: 'Use this cutout',
                   onTap: () => Navigator.pop(c, x),
                   child: SizedBox(
                     width: 110,

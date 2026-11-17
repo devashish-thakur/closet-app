@@ -270,7 +270,7 @@ class ItemDetail extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(child: Text('Wear it with', style: T.h3)),
-                        GestureDetector(
+                        Pressable(
                           onTap: () => context.go('/builder?with=${item.id}'),
                           child: Text(
                             'Build outfit',
