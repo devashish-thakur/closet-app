@@ -2,7 +2,7 @@
 // clothes: each is placed whole, at the feet or hanging from a hand, at a size taken from the body.
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' show Rect;
+import 'dart:ui' show Offset, Rect;
 
 import '../engine/imageops.dart' show components;
 import 'fit.dart';
@@ -12,7 +12,8 @@ import 'fit.dart';
 class Placement {
   final Rect src, dst;
   final bool mirror;
-  const Placement(this.src, this.dst, {this.mirror = false});
+  final double angle; // turned about the middle of [dst] (radians, clockwise)
+  const Placement(this.src, this.dst, {this.mirror = false, this.angle = 0});
 }
 
 /// The pieces of a cutout (its separate parts, biggest first), as boxes.
@@ -148,3 +149,24 @@ Placement? bagPlacement(GarmentMask m, List<V2> body) {
   return Placement(r, Rect.fromLTWH(hand.x - w / 2 + outward * 0.15 * w, hand.y - 0.1 * h, w, h));
 }
 
+/// A belt round the waist: as wide as the waist (a little wider than the hips), along the hip
+/// line, a little above the hip joints.
+Placement? beltPlacement(GarmentMask m, List<V2> body) {
+  final parts = _parts(m);
+  if (parts.isEmpty) return null;
+  var r = parts.first.$1;
+  for (final p in parts.skip(1)) {
+    r = r.expandToInclude(p.$1);
+  }
+  final f = BodyFrame(body);
+  final hips = (body[jLH] + body[jRH]) / 2;
+  final waist = f.waistW * 0.95;
+  // a belt laid out straight is long and thin; a coiled one is shown as it is, smaller
+  final long = r.width / r.height > 4;
+  final s = long ? waist / r.width : math.min(0.45 * f.shW / r.width, 0.2 * f.torso / r.height);
+  // (a straight belt is never thicker than a tenth of the torso; a coiled one keeps its shape)
+  final w = r.width * s, h = long ? math.min(r.height * s, 0.1 * f.torso) : r.height * s;
+  final at = hips - f.dn * (0.1 * f.torso);
+  final angle = math.atan2(body[jLH].y - body[jRH].y, body[jLH].x - body[jRH].x);
+  return Placement(r, Rect.fromCenter(center: Offset(at.x, at.y), width: w, height: h), angle: long ? angle : 0);
+}

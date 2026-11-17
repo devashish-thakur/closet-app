@@ -124,13 +124,13 @@ class FitAdjust {
 }
 
 /// How a piece is put on (see the kinds in compose.dart), in drawing order: shoes, bottoms, tops
-/// and dresses, outer layers, a bag. -1 for what is not placed (belts, hats, scarves, jewellery).
+/// and dresses, a belt, outer layers, a bag. -1 for what is not placed (hats, scarves, jewellery).
 int tryOnLayer(Category c, [String? style]) => switch (c) {
   Category.shoes => kindShoes,
   Category.bottom => kindBottom,
   Category.top || Category.dress => kindTop,
   Category.outer => kindOuter,
-  Category.accessory => style == null || style == 'bag' ? kindBag : -1,
+  Category.accessory => style == null || style == 'bag' ? kindBag : (style == 'belt' ? kindBelt : -1),
 };
 
 class TryOnScene {
@@ -413,9 +413,11 @@ Future<TryOnScene> buildTryOn(
       final kind = prepared.kind, mask = prepared.mask;
       if (!isClothesKind(kind)) {
         // shoes at the feet, a bag at a hand: placed whole
-        final places = kind == kindShoes
-            ? shoePlacements(mask, joints, floor: clothes == null ? null : floorOf(w, h, clothes, joints))
-            : [?bagPlacement(mask, joints)];
+        final places = switch (kind) {
+          kindShoes => shoePlacements(mask, joints, floor: clothes == null ? null : floorOf(w, h, clothes, joints)),
+          kindBelt => [?beltPlacement(mask, joints)],
+          _ => [?bagPlacement(mask, joints)],
+        };
         if (places.isEmpty) {
           left.add(p);
           continue;
@@ -425,6 +427,11 @@ Future<TryOnScene> buildTryOn(
         final paint = Paint()..filterQuality = FilterQuality.medium;
         for (final pl in places) {
           canvas.save();
+          if (pl.angle != 0) {
+            canvas.translate(pl.dst.center.dx, pl.dst.center.dy);
+            canvas.rotate(pl.angle);
+            canvas.translate(-pl.dst.center.dx, -pl.dst.center.dy);
+          }
           if (pl.mirror) {
             canvas.translate(pl.dst.center.dx, 0);
             canvas.scale(-1, 1);

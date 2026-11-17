@@ -88,4 +88,23 @@ void main() {
     final torso = ((body[jLH] + body[jRH]) / 2 - (body[jLS] + body[jRS]) / 2).len;
     expect(p.dst.height, closeTo(0.5 * torso, 1));
   });
+
+  test('a belt laid out straight goes round the waist, along the hip line', () {
+    final m = mask(400, 30, [
+      [0, 0, 400, 30],
+    ]);
+    final tilted = [...body];
+    tilted[jLH] = V2(tilted[jLH].x, tilted[jLH].y + 10); // hips not level
+    final p = beltPlacement(m, tilted)!;
+    final f = BodyFrame(tilted);
+    expect(p.dst.width, closeTo(0.95 * f.waistW, 0.5));
+    expect(p.dst.center.dy, lessThan((tilted[jLH].y + tilted[jRH].y) / 2)); // a little above the hip joints
+    expect(p.angle, greaterThan(0)); // turned with the hips
+    // a coiled belt (about as tall as wide) is shown as it is, smaller, not stretched
+    final coiled = beltPlacement(mask(100, 90, [
+      [0, 0, 100, 90],
+    ]), body)!;
+    expect(coiled.angle, 0);
+    expect(coiled.dst.width / coiled.dst.height, closeTo(100 / 90, 0.05));
+  });
 }

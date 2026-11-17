@@ -110,11 +110,14 @@ void main() {
     blobs['tote.png'] = File('$dir/tryon/tote.png').readAsBytesSync();
     final sneaker = TryPiece(name: 'Sneakers', image: 'sneaker.png', category: Category.shoes, style: 'sneakers');
     final tote = TryPiece(name: 'Tote', image: 'tote.png', category: Category.accessory, style: 'bag');
+    blobs['belt.png'] = File('$dir/tryon/belt.png').readAsBytesSync();
+    final belt = TryPiece(name: 'Belt', image: 'belt.png', category: Category.accessory, style: 'belt');
     final raised = TryPiece(name: 'Polo', image: polo.image, category: Category.top, joints: polo.joints, w: polo.w, h: polo.h, adjust: const FitAdjust(up: 3, size: 2, length: -3));
     final looks = {
       'polo_adjusted': [raised],
       'polo_chinos_shoes_bag': [polo, chinos, sneaker, tote],
       'mesh_skirt_shoes': [mesh, skirt, sneaker],
+      'blouse_floral_belt': [blouse, floral, belt, sneaker],
       'tee': [tee],
       'blouse': [blouse],
       'polo': [polo],

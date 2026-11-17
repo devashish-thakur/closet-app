@@ -275,12 +275,13 @@ void main() {
         TryPiece(name: 'Jeans', image: await s.putBlob(_png(60, 120, 60, 90, 140), 'png'), category: Category.bottom),
         TryPiece(name: 'Bag', image: await s.putBlob(_png(30, 30, 1, 1, 1), 'png'), category: Category.accessory, style: 'bag'),
         TryPiece(name: 'Belt', image: await s.putBlob(_png(60, 8, 1, 1, 1), 'png'), category: Category.accessory, style: 'belt'),
+        TryPiece(name: 'Hat', image: await s.putBlob(_png(40, 30, 1, 1, 1), 'png'), category: Category.accessory, style: 'hat'),
         TryPiece(name: 'Shoes', image: await s.putBlob(_png(80, 30, 200, 30, 30), 'png'), category: Category.shoes, style: 'sneakers'),
       ];
       final scene = await buildTryOn(body, pieces, s.blob);
       // shoes under trouser hems, then bottoms, tops, outer layers, and the bag in front
-      expect(scene.shown.map((p) => p.name), ['Shoes', 'Jeans', 'Tee', 'Jacket', 'Bag']);
-      expect(scene.left.single.name, 'Belt'); // belts, hats, scarves, jewellery: not placed
+      expect(scene.shown.map((p) => p.name), ['Shoes', 'Jeans', 'Tee', 'Belt', 'Jacket', 'Bag']);
+      expect(scene.left.single.name, 'Hat'); // hats, scarves, jewellery: not placed
       // drawn: the chest shows the jacket (dark), the thigh shows the jeans (blue), beside the body is the photo (grey)
       final png = await scene.png();
       final img = im.decodePng(png)!;
