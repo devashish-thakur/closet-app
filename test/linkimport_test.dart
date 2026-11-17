@@ -81,6 +81,20 @@ void main() {
       );
     });
 
+    test('an Instagram post that answers with a sign-in page: its picture is asked for directly', () async {
+      final asked = <String>[];
+      pageGet = (url, headers) async {
+        asked.add(url.toString());
+        if (url.path.endsWith('/media/')) return http.Response.bytes(Uint8List(9000), 200, headers: {'content-type': 'image/jpeg'});
+        return http.Response('<html><title>Login • Instagram</title></html>', 200, headers: {'content-type': 'text/html'});
+      };
+      final (_, bytes) = await fetchLink(Uri.parse('https://www.instagram.com/reel/AbC123/?igsh=xyz'));
+      expect(bytes, hasLength(9000));
+      expect(asked.last, 'https://www.instagram.com/p/AbC123/media/?size=l');
+      // not a post (a profile): the plain-words error stays
+      await expectLater(fetchLink(Uri.parse('https://www.instagram.com/someone/')), throwsA(isA<LinkImportError>()));
+    });
+
     test('asks like a phone browser, and a page without pictures is an error in plain words', () async {
       Map<String, String>? sent;
       pageGet = (url, headers) async {

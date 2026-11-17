@@ -168,6 +168,31 @@ bool _isImage(http.Response r) => (r.headers['content-type'] ?? '').toLowerCase(
 /// The pictures behind a link: the link's own picture, or those on the page it opens.
 /// Returns the picture bytes directly when the link is itself a picture.
 Future<(PagePictures, Uint8List?)> fetchLink(Uri url) async {
+  try {
+    return await _fetchLink(url);
+  } on LinkImportError {
+    // an Instagram post often answers apps with a sign-in page; its picture can still be asked for
+    final post = _instagramPost(url);
+    if (post == null) rethrow;
+    try {
+      final r = await pageGet(post, _browser);
+      if (r.statusCode < 400 && _isImage(r) && r.bodyBytes.length > 2000) return (PagePictures('', [post.toString()]), r.bodyBytes);
+    } catch (_) {}
+    rethrow;
+  }
+}
+
+/// The address of an Instagram post's picture, for a link to the post (or reel).
+Uri? _instagramPost(Uri url) {
+  final h = url.host.replaceFirst(RegExp(r'^(www|m)\.'), '');
+  if (h != 'instagram.com' && h != 'instagr.am') return null;
+  final seg = url.pathSegments.where((s) => s.isNotEmpty).toList();
+  final i = seg.indexWhere((s) => s == 'p' || s == 'reel' || s == 'tv');
+  if (i < 0 || i + 1 >= seg.length) return null;
+  return Uri.parse('https://www.instagram.com/p/${seg[i + 1]}/media/?size=l');
+}
+
+Future<(PagePictures, Uint8List?)> _fetchLink(Uri url) async {
   http.Response r;
   try {
     r = await pageGet(url, _browser);
