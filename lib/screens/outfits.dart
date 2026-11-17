@@ -455,7 +455,7 @@ class _WhyScreenState extends State<WhyScreen> {
       return const Screen(
         children: [
           Row(children: [BackBtn()]),
-          EmptyState(icon: I.layers, text: 'Outfit not found.'),
+          EmptyState(icon: I.layers, title: 'This outfit is gone', text: 'One of its pieces was deleted or is no longer in the shop.'),
         ],
       );
     }
