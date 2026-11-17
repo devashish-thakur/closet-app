@@ -14,6 +14,7 @@ Your closet, from photos you already have. Android and iOS app (Flutter) that:
 - **try clothes on**: one full-body photo (taken hands-free: the camera follows you live with the clothes drawn on you, and takes the photo by itself when the pose is right), then any outfit, closet piece, shop product or saved look is fitted to your body in layers — on the phone, free;
 - makes **looks from a link or a picture**: paste or share a Myntra, Nykaa, Amazon, Flipkart or Instagram link (or any picture); the clothes in it are separated and kept as a look to try on, or added to the closet piece by piece — and the app shows which of your own pieces come closest, so you can **recreate the look with your closet** and try your version on;
 - **"Which one?"**: two saved outfits side by side on your try-on photo, shared as one picture to ask friends.
+- **"On you"** in Saved outfits: the whole grid shown on your try-on photo.
 
 ![Screens](docs/screens.jpg)
 
