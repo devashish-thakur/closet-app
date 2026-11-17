@@ -409,6 +409,84 @@ class LookScreen extends StatelessWidget {
               ),
           ],
         ),
+        _Recreate(look: look),
+      ],
+    );
+  }
+}
+
+/// "Recreate it with your closet": for each piece of the look, the closest piece you own.
+class _Recreate extends StatelessWidget {
+  final SavedLook look;
+  const _Recreate({required this.look});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.store;
+    final matches = recreateLook(look, s.items);
+    final yours = matches.map((m) => m.item).whereType<Item>().toList();
+    if (yours.isEmpty) return const SizedBox.shrink();
+    final wearable = yours.where((it) => it.image != null && it.category != Category.shoes && it.category != Category.accessory).toList();
+    Widget thumb(Widget child) => Container(
+      width: 64,
+      height: 72,
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(color: T.fill, borderRadius: BorderRadius.circular(14)),
+      alignment: Alignment.center,
+      child: child,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        Text('Recreate it with your closet', style: T.h3),
+        const SizedBox(height: 4),
+        Text(
+          yours.length == matches.length ? 'You have something close to every piece.' : 'You have ${yours.length} of ${matches.length} — the rest is what you would need.',
+          style: T.smallMuted,
+        ),
+        const SizedBox(height: 10),
+        FCard(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Column(
+            children: [
+              for (final m in matches)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      thumb(BlobImage(m.piece.image, decodeWidth: 160)),
+                      Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Icon(Icons.arrow_forward_rounded, size: 18, color: T.muted)),
+                      if (m.item != null)
+                        Pressable(onTap: () => context.go('/item/${m.item!.id}'), child: thumb(ItemArt(item: m.item!, size: 56)))
+                      else
+                        thumb(Icon(Icons.help_outline_rounded, color: T.muted)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(m.item?.name ?? m.piece.name, style: T.b14, maxLines: 2, overflow: TextOverflow.ellipsis),
+                            Text(m.how, style: T.tinyMuted),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (wearable.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Btn(
+            'Try your version on',
+            kind: BtnKind.ghost,
+            block: true,
+            icon: Icons.accessibility_new_rounded,
+            onTap: () => context.go('/tryon?ids=${wearable.map((it) => it.id).join(',')}'),
+          ),
+        ],
       ],
     );
   }

@@ -1,6 +1,7 @@
 // "Which one?": two outfits on you, side by side.
 import 'dart:typed_data';
 
+import 'package:fitted/engine/colors.dart';
 import 'package:fitted/main.dart';
 import 'package:fitted/models.dart';
 import 'package:fitted/nav.dart';
@@ -25,6 +26,32 @@ Future<void> _until(WidgetTester t, Finder f) async {
 }
 
 void main() {
+  testWidgets('a look shows the closest pieces you own, and your version can be tried on', (t) async {
+    t.view.physicalSize = const Size(390, 844) * 3;
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final s = AppStore(storage: MemStorage());
+    await t.runAsync(s.load);
+    s.setSetting('onboarded', true);
+    ColourInfo c(String hex) => ColourInfo(hex: hex, name: 'Navy', share: 1, lab: hexToLab(hex), neutral: false);
+    final img = await t.runAsync(() => s.putBlob(_png(40, 48, 30, 40, 80), 'png'));
+    s.putItems([Item(id: 'mine', createdAt: 1, name: 'My navy polo', category: Category.top, style: 'polo', colours: [c('#26314f')], image: img)]);
+    s.putLook(SavedLook(id: 'l1', createdAt: 1, name: 'Weekend look', pieces: [LookPiece(image: img!, w: 40, h: 48, category: Category.top, name: 'Navy polo', style: 'polo', colours: [c('#23304f')])]));
+    await t.pumpWidget(FittedApp(store: s));
+    await settle(t);
+    navigatorKey.currentState!.pushNamed('/looks/l1');
+    await settle(t);
+    await t.drag(find.byType(ListView).last, const Offset(0, -900));
+    await settle(t);
+    expect(find.text('Recreate it with your closet'), findsOneWidget);
+    expect(find.text('My navy polo'), findsOneWidget);
+    expect(find.text('You have this'), findsOneWidget);
+    await t.tap(find.text('Try your version on'));
+    await settle(t);
+    expect(find.text('See it on you'), findsOneWidget); // the try-on, asking for the photo first
+    await t.runAsync(s.flush);
+  });
+
   testWidgets('two outfits side by side on the try-on photo; first asks for the photo', (t) async {
     t.view.physicalSize = const Size(390, 844) * 3;
     t.view.devicePixelRatio = 3;
