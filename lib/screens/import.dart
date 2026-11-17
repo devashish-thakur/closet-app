@@ -150,6 +150,13 @@ class CutoutQueue extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  /// Forget finished photos that had no clothes in them.
+  void dropEmpty() {
+    final before = jobs.length;
+    jobs.removeWhere((j) => j.status == 'done' && j.pieces == 0);
+    if (jobs.length != before) scheduleMicrotask(_notify);
+  }
+
   Future<void> _pump() async {
     if (_running) return;
     _running = true;
@@ -497,6 +504,7 @@ class _ImportPhotosState extends State<ImportPhotos> {
   @override
   void dispose() {
     q.removeListener(_changed);
+    q.dropEmpty(); // photos that gave nothing aren't worth showing next time
     super.dispose();
   }
 
@@ -663,8 +671,6 @@ class _ImportPhotosState extends State<ImportPhotos> {
               ),
             ),
         ],
-        if (q.jobs.any((j) => j.status == 'done') && q.found.isEmpty && working == null)
-          const Banner2('No clothes found in these photos. Try a photo where the outfit is in full view.', tone: Tone.warn),
       ],
     );
   }
@@ -777,7 +783,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
             Btn('Retake', kind: BtnKind.ghost, onTap: working != null ? null : () => setState(() => q.found.clear())),
             Expanded(
               child: Btn(
-                n == 0 ? 'Tap a cutout to add it' : 'Add $n to closet',
+                working != null ? 'Still working…' : (n == 0 ? 'Tap a cutout to add it' : 'Add $n to closet'),
                 block: true,
                 onTap: n == 0 || working != null
                     ? null

@@ -75,7 +75,7 @@ class _TripScreenState extends State<TripScreen> {
                       }
                       if (!context.mounted) return;
                       context.toast(
-                        'Planned from ${start == addDays(todayISO(), 1) ? 'tomorrow' : _label(start)}',
+                        'Planned from ${start == addDays(todayISO(), 1) || start == todayISO() ? _label(start).toLowerCase() : _label(start)}',
                         undo: () {
                           for (final e in before.entries) {
                             e.value == null ? s.clearPlan(e.key) : s.setPlan(e.value!);

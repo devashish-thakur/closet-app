@@ -7,6 +7,9 @@ final navigatorKey = GlobalKey<NavigatorState>();
 final shellTab = ValueNotifier<int>(0);
 final outfitsView = ValueNotifier<int>(0);
 
+/// A day the planner should open the outfit picker for when it next shows (e.g. "Plan tomorrow").
+final planDayRequest = ValueNotifier<String?>(null);
+
 /// Jump to a tab from anywhere (pops pushed screens first).
 void openTab(BuildContext context, int tab, {int? view}) {
   if (view != null) outfitsView.value = view;

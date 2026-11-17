@@ -8,6 +8,7 @@ import 'package:fitted/models.dart';
 import 'package:fitted/nav.dart';
 import 'package:fitted/screens/import.dart';
 import 'package:fitted/screens/onboarding.dart';
+import 'package:fitted/screens/outfits.dart';
 import 'package:fitted/screens/shop.dart';
 import 'package:fitted/store/app_store.dart';
 import 'package:fitted/ui/theme.dart';
@@ -385,6 +386,48 @@ void main() {
     expect(find.text('Beige slim chinos'), findsOneWidget);
     expect(find.text('Denim straight jeans'), findsOneWidget);
     expect(find.text('Navy piqué polo'), findsNothing);
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('today: undo after "Wear this" keeps a piece logged on its own', (t) async {
+    final s = await _app(t);
+    final today = todayISO();
+    s.wears.removeWhere((w) => w.date == today);
+    final ps = s.resolve([s.items[0].id, s.items[3].id]);
+    s.logWear([ps.first.key]); // worn on its own earlier
+    logOutfit(navigatorKey.currentContext!, s, ps);
+    await settle(t);
+    expect(s.wearOn(today)!.itemIds.toSet(), ps.map((p) => p.key).toSet());
+    await t.tap(find.text('Undo'));
+    await settle(t);
+    expect(s.wearOn(today)?.itemIds, [ps.first.key]);
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('search: plurals of category names', (t) async {
+    final s = await _app(t);
+    navigatorKey.currentState!.pushNamed('/search');
+    await settle(t);
+    await t.enterText(find.byType(TextField).first, 'dresses');
+    await settle(t);
+    expect(find.text('Navy shirt dress'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, 'accessories');
+    await settle(t);
+    expect(find.text('Tan leather tote'), findsOneWidget);
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('today: "Plan tomorrow" opens the picker for tomorrow', (t) async {
+    final s = await _app(t);
+    shellTab.value = 1;
+    outfitsView.value = 0;
+    s.plans.remove(addDays(todayISO(), 1));
+    await settle(t);
+    await t.tap(find.text('Wear this'));
+    await settle(t);
+    await t.tap(find.textContaining('Plan tomorrow'));
+    await settle(t);
+    expect(find.textContaining('Tomorrow ·'), findsWidgets);
     await t.runAsync(s.flush);
   });
 }

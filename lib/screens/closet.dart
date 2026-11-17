@@ -518,12 +518,18 @@ List<String> searchTerms(String w) {
     'shoe': ['shoes', 'sneaker', 'loafer', 'boot', 'sandal', 'heel'],
     'jacket': ['jacket', 'outer', 'coat', 'blazer'],
     'coat': ['coat', 'jacket', 'outer'],
-    'bag': ['bag', 'tote', 'accessory'],
+    'bag': ['bag', 'tote', 'backpack', 'clutch'],
     'work': ['office'],
     'party': ['evenings out'],
     'summer': ['summer'],
     'winter': ['winter'],
   };
-  final singular = w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.substring(0, w.length - 1) : w;
+  final singular = w.length > 4 && w.endsWith('ies')
+      ? '${w.substring(0, w.length - 3)}y' // accessories → accessory
+      : w.length > 4 && RegExp(r'(ses|ches|shes|xes)$').hasMatch(w)
+      ? w.substring(0, w.length - 2) // dresses → dress, watches → watch
+      : w.length > 3 && w.endsWith('s') && !w.endsWith('ss')
+      ? w.substring(0, w.length - 1)
+      : w;
   return {w, singular, ...?families[w], ...?families[singular]}.toList();
 }

@@ -14,6 +14,16 @@ import '../ui/theme.dart';
 import '../ui/widgets.dart';
 
 String _lower(String s) => s.toLowerCase();
+
+/// Log an outfit as worn today. Undo takes back only what this added, so a piece logged
+/// earlier on its own stays in the log.
+void logOutfit(BuildContext context, AppStore s, List<Piece> pieces) {
+  final already = s.wearOn(todayISO())?.itemIds.toSet() ?? <String>{};
+  final added = pieces.where((p) => p.owned && !already.contains(p.key)).map((p) => p.key).toList();
+  s.logWear(added);
+  context.toast('Logged as today’s outfit', undo: () => s.unlogWear(added));
+}
+
 String _idsOf(ScoredOutfit o) => o.pieces.map((p) => p.key).join(',');
 const _wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _wdLong = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -251,16 +261,8 @@ class _TodayViewState extends State<TodayView> {
                           icon: wornNow ? I.check : null,
                           kind: wornNow ? BtnKind.done : BtnKind.ink,
                           block: true,
-                          onTap: () {
-                            final ids = o.pieces.where((p) => p.owned).map((p) => p.key).toList();
-                            if (wornNow) {
-                              s.unlogWear(ids);
-                              context.toast('Taken off today’s log', undo: () => s.logWear(ids));
-                            } else {
-                              s.logWear(ids);
-                              context.toast('Logged as today’s outfit', undo: () => s.unlogWear(ids));
-                            }
-                          },
+                          // logged already: nothing to do here (pieces logged on their own stay logged)
+                          onTap: wornNow ? null : () => logOutfit(context, s, o.pieces),
                         ),
                       ),
                     ),
@@ -299,7 +301,16 @@ class _TodayViewState extends State<TodayView> {
                 if (wornNow && !s.plans.containsKey(addDays(todayISO(), 1)))
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Btn('Plan tomorrow’s outfit', kind: BtnKind.link, small: true, trailing: I.chevron, onTap: () => outfitsView.value = 1),
+                    child: Btn(
+                      'Plan tomorrow’s outfit',
+                      kind: BtnKind.link,
+                      small: true,
+                      trailing: I.chevron,
+                      onTap: () {
+                        planDayRequest.value = addDays(todayISO(), 1);
+                        outfitsView.value = 1;
+                      },
+                    ),
                   ),
               ],
             ),
@@ -546,16 +557,7 @@ class _WhyScreenState extends State<WhyScreen> {
                 kind: worn ? BtnKind.done : BtnKind.ink,
                 small: true,
                 block: true,
-                onTap: () {
-                  final ids = pieces.where((p) => p.owned).map((p) => p.key).toList();
-                  if (worn) {
-                    s.unlogWear(ids);
-                    context.toast('Taken off today’s log', undo: () => s.logWear(ids));
-                  } else {
-                    s.logWear(ids);
-                    context.toast('Logged as today’s outfit', undo: () => s.unlogWear(ids));
-                  }
-                },
+                onTap: worn ? null : () => logOutfit(context, s, pieces),
               ),
             ),
             const SizedBox(width: 10),
@@ -855,6 +857,30 @@ class PlannerView extends StatefulWidget {
 class _PlannerViewState extends State<PlannerView> {
   String sel = todayISO();
 
+  @override
+  void initState() {
+    super.initState();
+    planDayRequest.addListener(_openRequested);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openRequested());
+  }
+
+  @override
+  void dispose() {
+    planDayRequest.removeListener(_openRequested);
+    super.dispose();
+  }
+
+  /// Open the picker for a day another screen asked for.
+  void _openRequested() {
+    final d = planDayRequest.value;
+    if (d == null || !mounted) return;
+    planDayRequest.value = null;
+    final s = context.storeRead, ctx = s.outfitContext;
+    setState(() => sel = d);
+    final label = d == addDays(todayISO(), 1) ? 'Tomorrow' : _wdLong[parseISO(d).weekday - 1];
+    _pick(context, s, d, label, s.weather?.dayOf(d)?.max ?? ctx.temp, ctx.occasion);
+  }
+
   /// Fill the open days of the coming week; days already planned or worn are left alone.
   void _planWeek(BuildContext context, AppStore s) {
     final today = todayISO();
@@ -908,6 +934,12 @@ class _PlannerViewState extends State<PlannerView> {
     final days = List.generate(7, (k) => addDays(today, k));
     double temp(String d) => s.weather?.dayOf(d)?.max ?? ctx.temp;
     String label(String d) => d == today ? 'Today' : (d == addDays(today, 1) ? 'Tomorrow' : _wdLong[parseISO(d).weekday - 1]);
+    final later = s.plans.keys.where((d) => d.compareTo(days.last) > 0).toList()..sort();
+    String laterLabel(String d) {
+      final x = parseISO(d);
+      return '${_wd[x.weekday - 1]} ${x.day} ${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][x.month - 1]}';
+    }
+
     return Screen(
       children: [
         widget.header,
@@ -996,6 +1028,14 @@ class _PlannerViewState extends State<PlannerView> {
           ],
         ),
         for (final d in days) _dayRow(context, s, d, label(d), temp(d), ctx),
+        // plans further ahead (a trip next month) are listed too
+        if (later.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 6, left: 4),
+            child: Text('Later', style: T.h3),
+          ),
+          for (final d in later) _dayRow(context, s, d, laterLabel(d), temp(d), ctx),
+        ],
       ],
     );
   }
@@ -1108,9 +1148,8 @@ class _PlannerViewState extends State<PlannerView> {
                   block: true,
                   onTap: () {
                     final ids = s.plans[d]!.itemIds.where((k) => !k.startsWith('p:')).toList();
-                    s.logWear(ids);
                     Navigator.pop(c);
-                    context.toast('Logged as today’s outfit', undo: () => s.unlogWear(ids));
+                    logOutfit(context, s, s.resolve(ids));
                   },
                 ),
                 const SizedBox(height: 10),
@@ -1520,9 +1559,8 @@ void _manage(BuildContext context, AppStore s, Outfit o) {
                   block: true,
                   onTap: () {
                     final ids = o.itemIds.where((k) => !k.startsWith('p:')).toList();
-                    s.logWear(ids);
                     Navigator.pop(c);
-                    context.toast('Logged as today’s outfit', undo: () => s.unlogWear(ids));
+                    logOutfit(context, s, s.resolve(ids));
                   },
                 ),
               ),
