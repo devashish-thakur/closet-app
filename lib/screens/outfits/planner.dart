@@ -86,7 +86,7 @@ class _PlannerViewState extends State<PlannerView> {
     for (var i = 0; i < free.length; i++) {
       final o = week[i];
       // a day planned or worn while this was working out is left as it is
-      if (o == null || s.plans.containsKey(free[i]) || s.wearOn(free[i]) != null) continue;
+      if (o == null || s.plans.containsKey(free[i]) || s.wearOn(free[i]) != null || isHiddenOutfit(s.hiddenOutfits, o.pieces)) continue;
       s.setPlan(Plan(free[i], o.pieces.map((p) => p.key).toList(), ctxs[i].occasion));
       added.add(free[i]);
     }
@@ -283,7 +283,8 @@ class _PlannerViewState extends State<PlannerView> {
       (c) => StatefulBuilder(
         builder: (c, set) {
           final ctx = s.outfitContext.copyWith(occasion: occ, temp: t, rain: s.weather?.dayOf(d)?.rain ?? 0);
-          final options = generate(s.available, ctx, 6);
+          final hidden = s.hiddenOutfits;
+          final options = generate(s.available, ctx, 12).where((o) => !isHiddenOutfit(hidden, o.pieces)).take(6).toList();
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

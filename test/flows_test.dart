@@ -4,6 +4,7 @@ import 'dart:ui' show SemanticsAction;
 
 import 'package:fitted/engine/colors.dart';
 import 'package:fitted/engine/engine.dart';
+import 'package:fitted/logic/outfits.dart';
 import 'package:fitted/main.dart';
 import 'package:fitted/models.dart';
 import 'package:fitted/nav.dart';
@@ -586,22 +587,36 @@ void main() {
     final counts = s.wearCounts;
     double cpw(Item i) => i.price == null ? -1 : i.price! / ((counts[i.id] ?? 0) < 1 ? 1 : counts[i.id]!);
     final top = ([...s.items]..sort((a, b) => cpw(b).compareTo(cpw(a)))).first;
-    expect(find.bySemanticsLabel(RegExp('^${RegExp.escape(top.name)}, .* per wear')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^${RegExp.escape(top.name)}, ')), findsOneWidget);
     await t.runAsync(s.flush);
   });
 
-  testWidgets('today: "how was yesterday?" — Loved it learns, Not again hides; asked once', (t) async {
+  testWidgets('today: "how was yesterday?" — Not again hides that outfit from Today; Undo; samples never asked', (t) async {
     final s = await _app(t);
     shellTab.value = 1;
     outfitsView.value = 0;
     await settle(t);
+    expect(find.text('How was yesterday’s outfit?'), findsNothing); // the sample closet's made-up history
+    // a real outfit worn yesterday: the sample polo and chinos made into your own clothes
+    final y = addDays(todayISO(), -1);
+    for (final it in s.items) {
+      it.notes = [];
+    }
+    s.wears.removeWhere((w) => w.date == y);
+    final top = s.items.firstWhere((i) => i.name == 'Navy piqué polo'), bottom = s.items.firstWhere((i) => i.name == 'Beige slim chinos');
+    s.logWear([top.id, bottom.id], y);
+    await settle(t);
     expect(find.text('How was yesterday’s outfit?'), findsOneWidget);
     await t.tap(find.text('Not again'));
     await settle(t);
-    final y = s.wearOn(addDays(todayISO(), -1))!;
-    expect(s.hiddenOutfits, contains(AppStore.outfitKey(y.itemIds)));
-    expect(s.setting<Map<String, int>>('votes', {}).values.any((v) => v < 0), isTrue);
+    final ctx = s.outfitContext;
+    final shown = generate(s.available, ctx).where((o) => !isHiddenOutfit(s.hiddenOutfits, o.pieces)).toList();
+    expect(shown.any((o) => o.pieces.any((p) => p.key == top.id) && o.pieces.any((p) => p.key == bottom.id)), isFalse);
     expect(find.text('How was yesterday’s outfit?'), findsNothing);
+    await t.tap(find.text('Undo'));
+    await settle(t);
+    expect(s.hiddenOutfits, isEmpty);
+    expect(find.text('How was yesterday’s outfit?'), findsOneWidget);
     await t.runAsync(s.flush);
   });
 }

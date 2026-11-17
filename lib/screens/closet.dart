@@ -382,7 +382,7 @@ class _ClosetTabState extends State<ClosetTab> {
                     item: it,
                     selected: selecting ? sel!.contains(it.id) : null,
                     onSelect: () => _toggle(it.id),
-                    meta: sort == 'Cost per wear' && it.price != null
+                    meta: sort == 'Cost per wear' && it.price != null && (counts[it.id] ?? 0) > 0
                         ? '${money(it.price! / ((counts[it.id] ?? 0) < 1 ? 1 : counts[it.id]!))} per wear'
                         : wornText(counts[it.id] ?? 0, last[it.id]),
                     tag: it.arriving

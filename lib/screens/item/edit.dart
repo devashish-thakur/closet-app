@@ -251,5 +251,3 @@ class _EditItemState extends State<EditItem> {
     );
   }
 }
-
-// ------------------------------------------------------------------ cutout brush editor

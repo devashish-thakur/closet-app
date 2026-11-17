@@ -39,6 +39,14 @@ Future<List<ScoredOutfit>> _generateInBackground(List<Piece> pieces, OutfitConte
 Future<List<ScoredOutfit?>> _planWeekInBackground(List<Piece> pieces, List<OutfitContext> days, Map<int, List<String>> fixed) =>
     kIsWeb ? Future(() => planWeek(pieces, days, fixed: fixed)) : Isolate.run(() => planWeek(pieces, days, fixed: fixed));
 
+/// The pieces that make an outfit what it is (top or dress, and bottoms): shoes and extras vary.
+String coreOutfitKey(Iterable<Piece> pieces) =>
+    AppStore.outfitKey(pieces.where((p) => p.category == Category.top || p.category == Category.dress || p.category == Category.bottom).map((p) => p.key));
+
+/// Hidden as this exact set, or by its core ("Not again" on yesterday's outfit).
+bool isHiddenOutfit(Set<String> hidden, Iterable<Piece> pieces) =>
+    hidden.contains(AppStore.outfitKey(pieces.map((p) => p.key))) || hidden.contains(coreOutfitKey(pieces));
+
 String _idsOf(ScoredOutfit o) => o.pieces.map((p) => p.key).join(',');
 const _wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _wdLong = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -113,7 +121,7 @@ class _TodayViewState extends State<TodayView> {
     if (key != cacheKey) {
       cacheKey = key;
       final hidden = s.hiddenOutfits, avail = s.available;
-      List<ScoredOutfit> visible(List<ScoredOutfit> all) => all.where((o) => !hidden.contains(AppStore.outfitKey(o.pieces.map((p) => p.key)))).toList();
+      List<ScoredOutfit> visible(List<ScoredOutfit> all) => all.where((o) => !isHiddenOutfit(hidden, o.pieces)).toList();
       final forCtx = '${ctx.occasion}|$_day';
       if (avail.length <= 80) {
         outfits = visible(generate(avail, ctx));
@@ -511,6 +519,8 @@ class _YesterdayCheck extends StatelessWidget {
     if (log == null || s.setting<List<String>>('askedDays', []).contains(day)) return null;
     final pieces = s.resolve(log.itemIds);
     if (!pieces.any((p) => p.category == Category.top || p.category == Category.dress)) return null;
+    // not about the sample closet's made-up history
+    if (pieces.every((p) => p.item?.notes.contains('sample item') ?? false)) return null;
     return _YesterdayCheck(s, day, pieces);
   }
 
@@ -520,9 +530,18 @@ class _YesterdayCheck extends StatelessWidget {
     if (vote == 0) return;
     final rel = scoreOutfit(pieces, s.outfitContext).relation;
     final votes = s.setting<Map<String, int>>('votes', {});
-    s.setSetting('votes', {...votes, rel.name: (votes[rel.name] ?? 0) + vote});
-    if (vote < 0) s.hideOutfit(pieces.map((p) => p.key), true);
-    context.toast(vote > 0 ? 'Noted — more outfits like that' : 'Noted — you won’t see that one again');
+    s.setSetting('votes', {...votes, rel.name: ((votes[rel.name] ?? 0) + vote).clamp(-3, 3)});
+    final core = coreOutfitKey(pieces);
+    final hiddenBefore = s.hiddenOutfits.toList();
+    if (vote < 0) s.setSetting('hiddenOutfits', {...hiddenBefore, core}.toList());
+    context.toast(
+      vote > 0 ? 'Noted — more outfits like that' : 'Noted — you won’t see that one again',
+      undo: () {
+        s.setSetting('askedDays', asked);
+        s.setSetting('votes', votes);
+        s.setSetting('hiddenOutfits', hiddenBefore);
+      },
+    );
   }
 
   @override
