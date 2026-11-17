@@ -162,11 +162,12 @@ Everything lives in the app's private folder (`closet.json` plus one file per im
 ```
 lib/engine/        cutout engine (models, pipeline, image ops, colours)
 lib/tryon/         try-on: pose, fit, finishing pass, live camera frames
-lib/logic/         outfits, shop/affiliate, weather
+lib/logic/         outfits, shop/affiliate, weather, link import (shop/social pages), recreating a look
 lib/store/         app state and on-device storage
 lib/screens/       onboarding, closet, import/ (queue, photos, camera), item/ (edit, cutout editor),
                    outfits/ (today, why, planner, saved, builder), shop/ (discover, look, product,
-                   handoff, wishlist), profile/ (notifications, settings)
+                   handoff, wishlist), profile/ (notifications, settings), tryon (+ live camera),
+                   compare (two outfits on you), import/looks (looks from links and pictures)
 lib/ui/            theme and shared widgets
 assets/models/     cloth.onnx (garment parser), person.onnx (person matte), pose.onnx (body joints)
 assets/catalog.json  sample product feed
