@@ -38,6 +38,8 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
   bool _busy = false; // a frame is being read
   int _frameFailures = 0;
   bool _initing = false; // the camera is being opened
+  int _framesRead = 0;
+  Timer? _watchdog;
   bool _liveFailed = false; // following live did not work here: count down and check instead
   List<PreparedPiece> _pieces = const [];
   List<(PreparedPiece, FitMesh)> _fits = const [];
@@ -149,6 +151,19 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
     _steadySince = null;
     _misses = 0;
     if (step == _Step.ready || step == _Step.retry) step = _Step.live;
+    // no frame read at all in a while (a camera that does not deliver them): count down instead
+    final readBefore = _framesRead;
+    _watchdog?.cancel();
+    _watchdog = Timer(const Duration(seconds: 8), () {
+      if (!mounted || _gone || _framesRead > readBefore || (step != _Step.live && step != _Step.counting)) return;
+      debugPrint('No live frames: using the countdown camera');
+      _stopFollowing();
+      setState(() {
+        _liveFailed = true;
+        step = _Step.ready;
+        _fits = const [];
+      });
+    });
     if (kIsWeb) {
       // the browser has no frame stream: grab the picture a few times a second
       if (!_webLoop) _loopDone = _runWebLoop();
@@ -261,6 +276,7 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
   /// One frame: find the person, fit the clothes, and see if the pose is right.
   Future<void> _read(RGBImage img) async {
     final pose = await poseTracker(img, _track);
+    _framesRead++;
     if (!mounted || _gone) return;
     final found = pose != null && pose.score >= 0.5;
     if (!found) {
@@ -426,6 +442,7 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
     _gone = true;
     _webLoop = false;
     _timer?.cancel();
+    _watchdog?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     final c = cam;
     if (_streaming && c != null) {
