@@ -540,7 +540,9 @@ class Look {
 
 /// Shop-a-look: complete outfits built on the user's own pieces, with the missing pieces from the catalog.
 List<Look> buildLooks(List<Piece> closet, List<Product> products, OutfitContext ctx, List<String> occasions) {
-  final catalog = products.map(productPiece).toList();
+  // never suggest buying what is already in the closet (same kind, same colour)
+  bool owned(Piece c) => closet.any((o) => o.owned && o.category == c.category && o.colour.name == c.colour.name && (o.style == null || o.style == c.style));
+  final catalog = products.map(productPiece).where((c) => !owned(c)).toList();
   final looks = <Look>[];
   final seen = <String>{};
   final seeds = closet.where((p) => p.category == Category.top || p.category == Category.bottom || p.category == Category.dress).take(12).toList();

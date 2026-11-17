@@ -8,6 +8,7 @@ import 'package:fitted/logic/outfits.dart';
 import 'package:fitted/logic/shop.dart';
 import 'package:fitted/models.dart';
 import 'package:fitted/screens/import.dart' show similarItem, cutoutErrorMessage, defaultName;
+import 'package:fitted/screens/onboarding.dart' show seedSample;
 import 'package:fitted/store/app_store.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:fitted/store/storage.dart';
@@ -531,5 +532,15 @@ void main() {
     expect(quickScore([tee, chinos, suede], rain), closeTo(a.score, 1e-9));
     expect(scoreOutfit([tee, chinos, leather], rain).reasons.firstWhere((r) => r.key == 'weather').text, isNot(contains('won’t like')));
     expect(scoreOutfit([tee, chinos, suede], ctx).reasons.firstWhere((r) => r.key == 'weather').text, isNot(contains('won’t like')));
+  });
+
+  test('shop never suggests buying what the closet already has', () async {
+    final s = AppStore(storage: MemStorage());
+    await s.load();
+    await seedSample(s); // includes the tan leather tote (p044)
+    await s.loadCatalog();
+    expect(s.shopProducts.map((p) => p.id), isNot(contains('p044')));
+    final looks = buildLooks(s.available, s.shopProducts, s.outfitContext, s.occasions);
+    expect(looks.expand((l) => l.missing).map((p) => p.key), isNot(contains('p:p044')));
   });
 }

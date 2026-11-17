@@ -9,7 +9,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 
 import '../logic/outfits.dart';
-import '../logic/shop.dart' show currencyCode;
+import '../logic/shop.dart' show currencyCode, ownedTwin;
 import '../logic/weather.dart';
 import '../models.dart';
 import 'storage.dart';
@@ -528,7 +528,9 @@ class AppStore extends ChangeNotifier {
       final offers = liked.isEmpty ? p.offers : p.offers.where((o) => liked.contains(o.store)).toList();
       return offers.isNotEmpty && offers.map((o) => o.price).reduce(math.min) <= cap;
     }).toList();
-    return fit.length >= 10 ? fit : c.products;
+    // never suggest what is already in the closet (same kind and colour, or bought from it)
+    final fresh = fit.length >= 10 ? fit : c.products;
+    return fresh.where((p) => ownedTwin(p, items) == null).toList();
   }
 
   // ------------------------------------------------------------ catalog
