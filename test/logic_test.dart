@@ -507,4 +507,16 @@ void main() {
     final darkJeans = named(item('d', Category.bottom, 'Denim'), 'Dark jeans');
     expect(scoreOutfit([tee, darkJeans, jacket], cold).reasons.firstWhere((r) => r.key == 'colour').text, isNot(contains('denim washes')));
   });
+
+  test('shorts on a cool day are marked down and named', () {
+    final tee = itemPiece(item('t', Category.top, 'White', warmth: 2));
+    final shorts = itemPiece(item('s', Category.bottom, 'Beige')..style = 'shorts');
+    final chinos = itemPiece(item('c', Category.bottom, 'Beige')..style = 'chinos');
+    final cool = ctx.copyWith(temp: 14);
+    final a = scoreOutfit([tee, shorts], cool), b = scoreOutfit([tee, chinos], cool);
+    expect(a.reasons.firstWhere((r) => r.key == 'weather').text, contains('bare legs'));
+    expect(a.score, lessThan(b.score));
+    expect(quickScore([tee, shorts], cool), closeTo(a.score, 1e-9));
+    expect(scoreOutfit([tee, shorts], ctx.copyWith(temp: 28)).reasons.firstWhere((r) => r.key == 'weather').text, isNot(contains('bare legs')));
+  });
 }
