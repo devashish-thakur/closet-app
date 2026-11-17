@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../logic/outfits.dart';
 import '../logic/shop.dart';
 import '../logic/weather.dart';
+import '../models.dart';
 import '../nav.dart';
 import '../store/app_store.dart';
 import '../ui/theme.dart';
@@ -673,6 +674,69 @@ class _SettingsScreenState extends State<SettingsScreen> {
 }
 
 /// Last five weeks of logged outfits, as a small calendar, with streak and monthly count.
+const _wdNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const _moNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+String _dayName(String d) {
+  if (d == todayISO()) return 'Today';
+  if (d == addDays(todayISO(), -1)) return 'Yesterday';
+  final x = parseISO(d);
+  return '${_wdNames[x.weekday - 1]} ${x.day} ${_moNames[x.month - 1]}';
+}
+
+/// What was worn on a logged day: the pieces, why they work, or take the day off the log.
+void _showDay(BuildContext context, AppStore s, String d) {
+  final log = s.wearOn(d);
+  if (log == null) return;
+  final ids = List<String>.of(log.itemIds);
+  final pieces = s.resolve(ids);
+  final complete = pieces.any((p) => p.category == Category.top || p.category == Category.dress);
+  showFSheet(
+    context,
+    (c) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(_dayName(d), style: T.h2),
+        const SizedBox(height: 4),
+        Text(pieces.isEmpty ? 'Those pieces are no longer in your closet.' : pieces.map((p) => p.name).join(' · '), style: T.smallMuted),
+        if (pieces.isNotEmpty) ...[const SizedBox(height: 14), Collage(pieces: pieces, height: 200)],
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: Btn(
+                'Remove from log',
+                kind: BtnKind.ghost,
+                block: true,
+                onTap: () {
+                  Navigator.pop(c);
+                  s.unlogWear(ids, d);
+                  context.toast(
+                    'Taken off the log for ${const {'Today', 'Yesterday'}.contains(_dayName(d)) ? _dayName(d).toLowerCase() : _dayName(d)}',
+                    undo: () => s.logWear(ids, d),
+                  );
+                },
+              ),
+            ),
+            if (complete) ...[
+              const SizedBox(width: 10),
+              Expanded(
+                child: Btn(
+                  'Why it worked',
+                  block: true,
+                  onTap: () {
+                    Navigator.pop(c);
+                    context.go('/why?ids=${pieces.map((p) => p.key).join(',')}');
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
 class _WearHistory extends StatelessWidget {
   const _WearHistory();
   @override
@@ -721,18 +785,19 @@ class _WearHistory extends StatelessWidget {
                           final d = addDays(start, w * 7 + k);
                           final n = perDay[d] ?? 0;
                           final future = d.compareTo(today) > 0;
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: AspectRatio(
-                              aspectRatio: 1.6,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: future ? Colors.transparent : (n == 0 ? T.bg : (n < 3 ? const Color(0xFFB9AEFF) : T.accent)),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: d == today ? Border.all(color: T.ink, width: 1.5) : null,
-                                ),
+                          final cell = AspectRatio(
+                            aspectRatio: 1.6,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: future ? Colors.transparent : (n == 0 ? T.bg : (n < 3 ? const Color(0xFFB9AEFF) : T.accent)),
+                                borderRadius: BorderRadius.circular(6),
+                                border: d == today ? Border.all(color: T.ink, width: 1.5) : null,
                               ),
                             ),
+                          );
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: n == 0 ? cell : Pressable(label: 'What you wore on ${_dayName(d)}', onTap: () => _showDay(context, s, d), child: cell),
                           );
                         },
                       ),

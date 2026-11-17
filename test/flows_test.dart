@@ -449,4 +449,22 @@ void main() {
     expect(find.text('Later'), findsOneWidget);
     await t.runAsync(s.flush);
   });
+
+  testWidgets('profile: tap a logged day to see it, then take it off the log and undo', (t) async {
+    final s = await _app(t);
+    final y = addDays(todayISO(), -1);
+    final before = List<String>.of(s.wearOn(y)!.itemIds);
+    shellTab.value = 3;
+    await settle(t);
+    await t.tap(find.bySemanticsLabel(RegExp('What you wore on Yesterday')));
+    await settle(t);
+    expect(find.text('Yesterday'), findsOneWidget);
+    await t.tap(find.text('Remove from log'));
+    await settle(t);
+    expect(s.wearOn(y), isNull);
+    await t.tap(find.text('Undo'));
+    await settle(t);
+    expect(s.wearOn(y)!.itemIds.toSet(), before.toSet());
+    await t.runAsync(s.flush);
+  });
 }
