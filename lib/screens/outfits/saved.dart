@@ -248,7 +248,17 @@ class _OnYou extends StatelessWidget {
     return FutureBuilder<Uint8List?>(
       key: ValueKey(key),
       future: TryOnThumbs.instance.get(body, pieces, s.blob, plain: plain),
-      builder: (context, snap) => snap.data == null ? Stack(children: [fallback, const Positioned(right: 10, bottom: 10, child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))]) : picture(snap.data!),
+      builder: (context, snap) {
+        if (snap.data != null) return picture(snap.data!);
+        // still being made: the collage with a small spinner; could not be made: the collage
+        if (snap.connectionState == ConnectionState.done) return fallback;
+        return Stack(
+          children: [
+            fallback,
+            const Positioned(right: 10, bottom: 10, child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))),
+          ],
+        );
+      },
     );
   }
 }
