@@ -202,7 +202,7 @@ double quickScore(List<Piece> pieces, OutfitContext ctx) {
   colourScore = (colourScore + 0.04 * (ctx.votes[rel.name] ?? 0).clamp(-3, 3)).clamp(0.0, 1.0);
   final need = neededWarmth(ctx.temp);
   final have = math.max(b.warmth, bottom != null ? 1 : 0) + (outer?.warmth ?? 0);
-  final weatherScore = math.max(0.0, 1 - 0.35 * (have - need).abs() - 0.2 * math.min(2, offSeason(pieces, ctx).length) - (coldLegs(bottom, ctx) ? 0.25 : 0));
+  final weatherScore = math.max(0.0, 1 - 0.35 * (have - need).abs() - 0.2 * math.min(2, offSeason(pieces, ctx).length) - (coldLegs(bottom, ctx) ? 0.25 : 0) - (rainShy(shoes, ctx) ? 0.2 : 0));
   var occSum = 0.0, occN = 0;
   var rotSum = 0.0, rotN = 0;
   for (final p in pieces) {
@@ -250,6 +250,10 @@ const patternClash = 0.15;
 /// Shorts on a cool day.
 bool coldLegs(Piece? bottom, OutfitContext ctx) =>
     bottom != null && ctx.temp < 16 && RegExp(r'shorts').hasMatch('${bottom.name} ${bottom.style ?? ''}'.toLowerCase());
+
+/// Suede (or canvas) shoes on a rainy day.
+bool rainShy(Piece? shoes, OutfitContext ctx) =>
+    shoes != null && ctx.rain > 0.5 && RegExp(r'suede|canvas').hasMatch('${shoes.name} ${shoes.style ?? ''}'.toLowerCase());
 
 /// Colour-score penalty for denim on denim in two different washes.
 const denimClash = 0.1;
@@ -334,7 +338,7 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
   // ---- weather and layers
   final need = neededWarmth(ctx.temp);
   final have = math.max(base.warmth, bottom != null ? 1 : 0) + (outer?.warmth ?? 0);
-  final weatherScore = math.max(0.0, 1 - 0.35 * (have - need).abs() - 0.2 * math.min(2, offSeason(pieces, ctx).length) - (coldLegs(bottom, ctx) ? 0.25 : 0));
+  final weatherScore = math.max(0.0, 1 - 0.35 * (have - need).abs() - 0.2 * math.min(2, offSeason(pieces, ctx).length) - (coldLegs(bottom, ctx) ? 0.25 : 0) - (rainShy(shoes, ctx) ? 0.2 : 0));
   final t = ctx.temp.round();
   String wtext;
   if (outer != null) {
@@ -353,6 +357,7 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
   } else if (ctx.rain > 0.5) {
     wtext += '; rain likely — take an umbrella';
   }
+  if (rainShy(shoes, ctx)) wtext += '; the ${_lower(shoes!.name)} won’t like the rain';
   if (coldLegs(bottom, ctx)) wtext += '; bare legs may feel cold — trousers would be warmer';
   final off = offSeason(pieces, ctx);
   if (off.isNotEmpty) wtext += '; the ${_lower(off.first.name)} ${_is(off.first.name)} more of a ${_lower(off.first.seasons.first)} piece';

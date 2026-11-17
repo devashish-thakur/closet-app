@@ -519,4 +519,17 @@ void main() {
     expect(quickScore([tee, shorts], cool), closeTo(a.score, 1e-9));
     expect(scoreOutfit([tee, shorts], ctx.copyWith(temp: 28)).reasons.firstWhere((r) => r.key == 'weather').text, isNot(contains('bare legs')));
   });
+
+  test('suede shoes on a rainy day are marked down and named', () {
+    final tee = itemPiece(item('t', Category.top, 'White'));
+    final chinos = itemPiece(item('c', Category.bottom, 'Navy'));
+    final suede = itemPiece(item('s', Category.shoes, 'Brown')..name = 'Brown suede loafers');
+    final leather = itemPiece(item('l', Category.shoes, 'Black')..name = 'Black leather boots');
+    final rain = ctx.copyWith(rain: 1);
+    final a = scoreOutfit([tee, chinos, suede], rain);
+    expect(a.reasons.firstWhere((r) => r.key == 'weather').text, contains('won’t like the rain'));
+    expect(quickScore([tee, chinos, suede], rain), closeTo(a.score, 1e-9));
+    expect(scoreOutfit([tee, chinos, leather], rain).reasons.firstWhere((r) => r.key == 'weather').text, isNot(contains('won’t like')));
+    expect(scoreOutfit([tee, chinos, suede], ctx).reasons.firstWhere((r) => r.key == 'weather').text, isNot(contains('won’t like')));
+  });
 }
