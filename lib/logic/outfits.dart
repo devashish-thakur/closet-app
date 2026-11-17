@@ -43,6 +43,13 @@ class Piece {
     this.patterned = false,
     this.seasons = const [],
   });
+
+  late final String _words = '$name ${style ?? ''}'.toLowerCase();
+
+  /// Worked out once per piece (outfit scoring looks at them for every combination).
+  late final bool denim = category != Category.shoes && (_words.contains('denim') || _words.contains('jean'));
+  late final bool shorts = _words.contains('shorts');
+  late final bool rainShy = _words.contains('suede') || _words.contains('canvas');
 }
 
 enum Relation { neutral, accent, tonal, analogous, complementary, clash }
@@ -202,7 +209,10 @@ double quickScore(List<Piece> pieces, OutfitContext ctx) {
   colourScore = (colourScore + 0.04 * (ctx.votes[rel.name] ?? 0).clamp(-3, 3)).clamp(0.0, 1.0);
   final need = neededWarmth(ctx.temp);
   final have = math.max(b.warmth, bottom != null ? 1 : 0) + (outer?.warmth ?? 0);
-  final weatherScore = math.max(0.0, 1 - 0.35 * (have - need).abs() - 0.2 * math.min(2, offSeason(pieces, ctx).length) - (coldLegs(bottom, ctx) ? 0.25 : 0) - (rainShy(shoes, ctx) ? 0.2 : 0));
+  final weatherScore = math.max(
+    0.0,
+    1 - 0.35 * (have - need).abs() - 0.2 * math.min(2, offSeason(pieces, ctx).length) - (coldLegs(bottom, ctx) ? 0.25 : 0) - (rainShy(shoes, ctx) ? 0.2 : 0),
+  );
   var occSum = 0.0, occN = 0;
   var rotSum = 0.0, rotN = 0;
   for (final p in pieces) {
@@ -248,21 +258,17 @@ Relate relate(Colour a, Colour b) {
 const patternClash = 0.15;
 
 /// Shorts on a cool day.
-bool coldLegs(Piece? bottom, OutfitContext ctx) =>
-    bottom != null && ctx.temp < 16 && RegExp(r'shorts').hasMatch('${bottom.name} ${bottom.style ?? ''}'.toLowerCase());
+bool coldLegs(Piece? bottom, OutfitContext ctx) => bottom != null && ctx.temp < 16 && bottom.shorts;
 
 /// Suede (or canvas) shoes on a rainy day.
-bool rainShy(Piece? shoes, OutfitContext ctx) =>
-    shoes != null && ctx.rain > 0.5 && RegExp(r'suede|canvas').hasMatch('${shoes.name} ${shoes.style ?? ''}'.toLowerCase());
+bool rainShy(Piece? shoes, OutfitContext ctx) => shoes != null && ctx.rain > 0.5 && shoes.rainShy;
 
 /// Colour-score penalty for denim on denim in two different washes.
 const denimClash = 0.1;
 
-bool _isDenim(Piece p) => p.category != Category.shoes && RegExp(r'denim|jean').hasMatch('${p.name} ${p.style ?? ''}'.toLowerCase());
-
 /// The denim pieces when two or more come in different washes (colours), else null.
 List<Piece>? mixedDenim(List<Piece> pieces) {
-  final d = pieces.where(_isDenim).toList();
+  final d = pieces.where((p) => p.denim).toList();
   return d.length >= 2 && d.map((p) => p.colour.name).toSet().length > 1 ? d : null;
 }
 
@@ -338,7 +344,10 @@ ScoredOutfit scoreOutfit(List<Piece> pieces, OutfitContext ctx) {
   // ---- weather and layers
   final need = neededWarmth(ctx.temp);
   final have = math.max(base.warmth, bottom != null ? 1 : 0) + (outer?.warmth ?? 0);
-  final weatherScore = math.max(0.0, 1 - 0.35 * (have - need).abs() - 0.2 * math.min(2, offSeason(pieces, ctx).length) - (coldLegs(bottom, ctx) ? 0.25 : 0) - (rainShy(shoes, ctx) ? 0.2 : 0));
+  final weatherScore = math.max(
+    0.0,
+    1 - 0.35 * (have - need).abs() - 0.2 * math.min(2, offSeason(pieces, ctx).length) - (coldLegs(bottom, ctx) ? 0.25 : 0) - (rainShy(shoes, ctx) ? 0.2 : 0),
+  );
   final t = ctx.temp.round();
   String wtext;
   if (outer != null) {
