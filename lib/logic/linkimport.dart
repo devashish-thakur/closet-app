@@ -58,6 +58,8 @@ PagePictures picturesIn(String html, Uri page) {
     if (raw == null) return;
     var s = _unescape(raw);
     if (s.isEmpty || s.startsWith('data:')) return;
+    // Flipkart's picture addresses are templates: ask for a large one
+    s = s.replaceAll('{@width}', '832').replaceAll('{@height}', '832').replaceAll('{@quality}', '90');
     if (s.startsWith('//')) s = '${page.scheme}:$s';
     final u = Uri.tryParse(s);
     if (u == null) return;
@@ -117,6 +119,7 @@ PagePictures picturesIn(String html, Uri page) {
     RegExp(r'data-old-hires\s*=\s*"(https?:[^"]+)"'), // Amazon
     RegExp(r'"imageURL"\s*:\s*"(https?:[^"]+)"'), // Myntra
     RegExp(r'"(?:zoomImage|largeImage|image_url|imageUrl|display_url|originalImageUrl)"\s*:\s*"(https?:[^"]+)"'),
+    RegExp(r'"url"\s*:\s*"(https?:[^"]*rukminim[^"]+)"'), // Flipkart
   ]) {
     for (final m in re.allMatches(html).take(8)) {
       add(m.group(1));

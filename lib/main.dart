@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'models.dart' show categoryFrom;
 import 'nav.dart';
 import 'screens/closet.dart';
 import 'screens/import.dart';
@@ -173,7 +174,12 @@ Route<dynamic>? onRoute(RouteSettings settings) {
       case 'look':
         page = ShopLook(ids: ids());
       case 'looks':
-        page = seg.length >= 2 ? LookScreen(id: seg[1]) : AddLookScreen(link: q['link']);
+        page = seg.length >= 2 ? LookScreen(id: seg[1]) : AddLookScreen(
+                link: q['link'],
+                title: q['name'],
+                tryOn: q['try'] == '1',
+                only: q['cat'] == null ? null : categoryFrom(q['cat']!),
+              );
       case 'tryon':
         page = TryOnScreen(ids: ids(), lookId: q['look']);
       case 'product':

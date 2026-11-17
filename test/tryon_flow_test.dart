@@ -12,6 +12,7 @@ import 'package:fitted/screens/onboarding.dart';
 import 'package:fitted/screens/tryon.dart';
 import 'package:fitted/store/app_store.dart';
 import 'package:fitted/tryon/scene.dart';
+import 'package:fitted/ui/widgets.dart' show FChip;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as im;
@@ -135,6 +136,58 @@ void main() {
     expect(s.looks, isEmpty);
     expect(await t.runAsync(() => s.storage.readBlob(keptImage)), isNotNull);
     expect(await t.runAsync(() => s.storage.readBlob(otherImage)), isNull);
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('a shop product with a picture: "Try it on" cuts it out and goes straight to the try-on', (t) async {
+    pageGet = (url, headers) async => http.Response.bytes(Uint8List(5000), 200, headers: {'content-type': 'image/jpeg'});
+    cutoutProcessor = (bytes, {onProgress}) async => _twoPieces();
+    final s = await _app(t);
+    // the sample feed has no pictures: give one product a picture
+    final p = s.catalog!.products.firstWhere((p) => p.category == Category.top);
+    final withPicture = Product(
+      id: p.id,
+      title: p.title,
+      style: p.style,
+      category: p.category,
+      colourName: p.colourName,
+      colourHex: p.colourHex,
+      warmth: p.warmth,
+      occasions: p.occasions,
+      offers: p.offers,
+      image: 'https://cdn.shop.in/${p.id}.jpg',
+    );
+    s.catalog!.products[s.catalog!.products.indexOf(p)] = withPicture;
+    navigatorKey.currentState!.pushNamed('/product/${p.id}');
+    await settle(t);
+    await t.tap(find.text('Try it on'));
+    await settle(t);
+    await settle(t);
+    expect(find.text('Try it on'), findsWidgets); // the try-on screen's title
+    expect(find.text('See it on you'), findsOneWidget); // no photo of the person yet
+    // the picture had a top and trousers: only the top (the product) is kept
+    expect(s.looks.single.name, p.title);
+    expect(s.looks.single.pieces.map((x) => x.category), [Category.top]);
+    // put something from the closet on with it
+    final jeans = Item(id: 'jeans1', createdAt: 2, name: 'Blue jeans', category: Category.bottom, colours: [], image: await t.runAsync(() => s.putBlob(_png(60, 120, 60, 90, 140), 'png')));
+    s.putItems([jeans]);
+    final photo = await t.runAsync(() => s.putBlob(_jpg(300, 600), 'jpg'));
+    await t.runAsync(() => s.setTryOnBody(TryOnBody(photo!, 300, 600, _joints)));
+    await _until(t, find.bySemanticsLabel(RegExp('You wearing')));
+    // (below the picture)
+    await t.drag(find.byType(ListView).last, const Offset(0, -600));
+    await t.pump();
+    await t.tap(find.text('Add from closet'));
+    await _until(t, find.text('Wear it with'));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.text('Blue jeans').last);
+    await _until(t, find.widgetWithText(FChip, 'Blue jeans'));
+    expect(find.widgetWithText(FChip, 'Blue jeans'), findsOneWidget);
+    await t.drag(find.byType(ListView).last, const Offset(0, 600));
+    await _until(t, find.bySemanticsLabel(RegExp('You wearing .*Blue jeans')));
+    expect(find.bySemanticsLabel(RegExp('You wearing .*Blue jeans')), findsOneWidget);
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await t.pump();
     await t.runAsync(s.flush);
   });
 

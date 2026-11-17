@@ -97,6 +97,19 @@ class _ProductPageState extends State<ProductPage> {
                   bottom: 16,
                   child: Pill('Goes with $n of your pieces', tone: Tone.accent, icon: I.layers, bg: T.card),
                 ),
+              // a product with a picture can be tried on: its garment is cut out of the picture
+              if (p.image != null && p.category != Category.shoes && p.category != Category.accessory)
+                Positioned(
+                  right: 20,
+                  bottom: 12,
+                  child: Btn(
+                    'Try it on',
+                    small: true,
+                    kind: BtnKind.ghost,
+                    icon: Icons.accessibility_new_rounded,
+                    onTap: () => context.go('/looks?try=1&cat=${p.category.name}&link=${Uri.encodeQueryComponent(p.image!)}&name=${Uri.encodeQueryComponent(p.title)}'),
+                  ),
+                ),
             ],
           ),
           Padding(

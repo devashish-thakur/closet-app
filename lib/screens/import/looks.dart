@@ -4,10 +4,18 @@ part of '../import.dart';
 // together as a look, which can be tried on or added to the closet piece by piece.
 
 class AddLookScreen extends StatefulWidget {
-  /// A link or picture to start with (shared into the app).
+  /// A link or picture to start with (shared into the app, or a shop product's picture).
   final String? link;
   final Uint8List? picture;
-  const AddLookScreen({super.key, this.link, this.picture});
+
+  /// A name for the look (a product's title), and whether to go straight to trying it on.
+  final String? title;
+  final bool tryOn;
+
+  /// A shop product's kind: of the garments in its picture (a model wears more than the
+  /// product), keep the one that is the product.
+  final Category? only;
+  const AddLookScreen({super.key, this.link, this.picture, this.title, this.tryOn = false, this.only});
   @override
   State<AddLookScreen> createState() => _AddLookScreenState();
 }
@@ -64,7 +72,7 @@ class _AddLookScreenState extends State<AddLookScreen> {
       final (pics, bytes) = await fetchLink(url);
       if (!mounted || ask != _ask) return;
       pageUrl = url;
-      if (bytes != null) return await _cut(bytes, link: url);
+      if (bytes != null) return await _cut(bytes, link: url, title: widget.title);
       if (pics.images.length == 1) return await _usePicture(pics.images.first, pics, url);
       setState(() {
         page = pics;
@@ -136,9 +144,9 @@ class _AddLookScreenState extends State<AddLookScreen> {
       );
       if (!mounted || ask != _ask) return;
       if (r.garments.isEmpty) return _fail('No clothes found in that picture — try one that shows the outfit clearly');
-      final look = await saveLook(store, r, link: link, title: title);
+      final look = await saveLook(store, r, link: link, title: title ?? widget.title, only: widget.only);
       if (!mounted || ask != _ask) return;
-      unawaited(nav.pushReplacementNamed('/looks/${look.id}'));
+      unawaited(nav.pushReplacementNamed(widget.tryOn ? '/tryon?look=${look.id}' : '/looks/${look.id}'));
     } catch (e) {
       debugPrint('Making the look failed: $e');
       if (mounted && ask == _ask) _fail(cutoutErrorMessage(e, modelsReady: cutoutProcessor != CutoutEngine.instance.process || CutoutEngine.instance.ready));
@@ -239,10 +247,18 @@ class _AddLookScreenState extends State<AddLookScreen> {
 }
 
 /// Keep the garments the engine found in one picture as a look.
-Future<SavedLook> saveLook(AppStore store, CutoutResult r, {Uri? link, String? title}) async {
+///
+/// With [only], just the garments of that kind are kept (if there are any), as that kind.
+Future<SavedLook> saveLook(AppStore store, CutoutResult r, {Uri? link, String? title, Category? only}) async {
   final pieces = <LookPiece>[];
-  for (final g in r.garments) {
-    final cat = _labelToCat[g.label] ?? Category.top;
+  bool fits(CutoutGarment g) {
+    final c = _labelToCat[g.label];
+    return c == only || (only == Category.outer && c == Category.top);
+  }
+
+  final keep = only != null && r.garments.any(fits) ? r.garments.where(fits).toList() : r.garments;
+  for (final g in keep) {
+    final cat = only != null && keep != r.garments ? only : (_labelToCat[g.label] ?? Category.top);
     pieces.add(
       LookPiece(
         image: await store.putBlob(g.png, 'png'),

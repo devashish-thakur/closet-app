@@ -50,6 +50,9 @@ void main() {
     // Myntra: escaped slashes inside the page's data
     final myntra = picturesIn(r'<script>window.__myx = {"pdpData":{"media":{"albums":[{"images":[{"imageURL":"http://assets.myntassets.com/v1/a.jpg"},{"imageURL":"http:\/\/assets.myntassets.com\/v1\/b.jpg"}]}]}}}</script>', Uri.parse('https://www.myntra.com/1'));
     expect(myntra.images, ['http://assets.myntassets.com/v1/a.jpg', 'http://assets.myntassets.com/v1/b.jpg']);
+    // Flipkart: picture addresses with size placeholders
+    final flipkart = picturesIn(r'<script>window.__INITIAL_STATE__={"pageDataV4":{"images":[{"url":"https://rukminim2.flixcart.com/image/{@width}/{@height}/xif0q/shirt/a/b/c.jpeg?q={@quality}"}]}}</script>', Uri.parse('https://www.flipkart.com/x/p/itm1'));
+    expect(flipkart.images, ['https://rukminim2.flixcart.com/image/832/832/xif0q/shirt/a/b/c.jpeg?q=90']);
   });
 
   test('with nothing declared, takes the page\'s own pictures (not icons or tiny ones)', () {

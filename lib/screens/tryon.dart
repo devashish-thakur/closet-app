@@ -140,6 +140,7 @@ class _TryOnScreenState extends State<TryOnScreen> {
   Object? error;
   bool busy = false;
   final off = <String>{}; // pieces taken off (by image key)
+  final added = <String>[]; // closet items put on as well (ids)
   final shareKey = GlobalKey();
 
   @override
@@ -150,11 +151,56 @@ class _TryOnScreenState extends State<TryOnScreen> {
 
   List<TryPiece> _pieces(AppStore s) {
     final look = widget.lookId == null ? null : s.look(widget.lookId!);
-    if (look != null) return [for (final p in look.pieces) TryPiece.look(p)];
+    final ids = [...widget.ids, ...added];
     return [
-      for (final id in widget.ids)
+      if (look != null) for (final p in look.pieces) TryPiece.look(p),
+      for (final id in ids)
         if (s.item(id) case final it? when it.image != null) TryPiece.item(it),
     ];
+  }
+
+  /// Put on something from the closet too (a shop jacket over your own tee).
+  Future<void> _addFromCloset() async {
+    final s = context.storeRead;
+    final have = _pieces(s).map((p) => p.image).toSet();
+    final choices = s.itemsNewestFirst.where((it) => it.image != null && tryOnLayer(it.category) >= 0 && !have.contains(it.image)).toList();
+    if (choices.isEmpty) {
+      context.toast('Add clothes from your photos first — then you can try them on together');
+      return;
+    }
+    final id = await showFSheet<String>(
+      context,
+      (c) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Wear it with', style: T.h2),
+          const SizedBox(height: 12),
+          Grid2(
+            children: [
+              for (final it in choices.take(40))
+                Pressable(
+                  onTap: () => Navigator.pop(c, it.id),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        height: 120,
+                        decoration: BoxDecoration(color: T.fill, borderRadius: BorderRadius.circular(16)),
+                        padding: const EdgeInsets.all(8),
+                        alignment: Alignment.center,
+                        child: ItemArt(item: it, size: 104),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(it.name, style: T.b14, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+    if (id != null && mounted) setState(() => added.add(id));
   }
 
   Future<void> _build(AppStore s, TryOnBody body, List<TryPiece> pieces, String tag) async {
@@ -393,6 +439,7 @@ class _TryOnScreenState extends State<TryOnScreen> {
                     on: !off.contains(p.image),
                     onTap: () => setState(() => off.contains(p.image) ? off.remove(p.image) : off.add(p.image)),
                   ),
+              FChip('Add from closet', leading: Icon(I.plus, size: 16, color: T.ink), onTap: _addFromCloset),
             ],
           ),
           if (notShown.isNotEmpty) Text('Not shown: ${notShown.map((p) => p.name).join(', ')} (shoes and accessories are not placed yet)', style: T.tinyMuted),
