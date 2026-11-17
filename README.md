@@ -136,7 +136,8 @@ Everything lives in the app's private folder (`closet.json` plus one file per im
 
 - **Not yet run on a physical phone.** Everything was verified with unit, widget and flow tests and in the web build (including the real cutout engine through ONNX Runtime Web). The Android/iOS builds come from the CI workflow; check speed, memory and the camera on a real device before release.
 - **No push notifications.** Price drops, weather and "rediscover" notes appear in the in-app Notifications (with a dot on the Profile tab). Real push needs background fetch (e.g. `workmanager`) plus `flutter_local_notifications`.
-- **Cutouts:** an open jacket over a top comes out as one piece; a white hem on a white backdrop can lose small bits; two people touching in the same dark colour merge. Sleeve length is read from the shape (long sleeve vs. tee), but shirts, polos and sweaters are not told apart; bottoms are (trousers, shorts, skirt).
+- **Cutouts:** an open jacket over a top comes out as one piece; a white hem on a white backdrop can lose small bits; two people touching in the same dark colour merge; busy group photos (several small people) often give nothing — the import screen says so per photo and suggests one person with the whole outfit in frame. Sleeve length is read from the shape (long sleeve vs. tee), but shirts, polos and sweaters are not told apart; bottoms are (trousers, shorts, skirt).
+- **Memory:** the models are loaded for an import and let go 90 s after the last photo; images kept in memory stay under 48 MB.
 - **App size:** the two models add about 130 MB. To ship a smaller store download, host them and download on first use (the engine loads models through `createSessionFromAsset`; switch to `createSession(path)` after downloading).
 - **Sample shop data.** `assets/catalog.json` uses fictional stores and example.com links. Model licences are listed in Settings → Open-source licences; confirm them for commercial use.
 
