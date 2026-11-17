@@ -7,7 +7,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>Take photos of clothes to add them to your closet. Photos stay on your phone.</string>
+	<string>Take photos of clothes to add them to your closet, and a photo of you to try clothes on. Photos stay on your phone.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Pick outfit photos so every piece can be cut out on your phone. Photos never leave it.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
