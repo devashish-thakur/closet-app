@@ -141,11 +141,15 @@ class AppStore extends ChangeNotifier {
 
   /// Images no item or pending import refers to (left behind when the app was closed while an
   /// Undo was still on offer). Only runs after a successful load.
+  /// The saved copy of a custom product feed (a file next to the images, never cleaned up as one).
+  static const catalogCacheKey = 'catalog-feed-cache';
+
   Future<void> _cleanOrphans() async {
     try {
       // list first: anything saved after this moment is never touched
       final stored = await storage.blobKeys();
       final used = <String>{
+        catalogCacheKey,
         for (final it in items) ...[?it.image, ?it.srcCrop],
         for (final m in (settings['pendingImports'] as List?) ?? const []) ...[
           if (m is Map) ...[?m['png'] as String?, ?m['src'] as String?],
@@ -533,16 +537,22 @@ class AppStore extends ChangeNotifier {
         if (r.statusCode != 200) throw Exception('HTTP ${r.statusCode}');
         final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
         use(j);
-        settings['catalogCache'] = j;
+        // the last good copy, for offline starts — its own file, so saving the closet stays quick
+        await storage.writeBlob(catalogCacheKey, r.bodyBytes);
+        settings.remove('catalogCache');
         settings['catalogCacheUrl'] = custom;
-        _changed(); // keep the copy on disk for offline starts
+        _changed();
       } else {
         use(await builtIn());
       }
       catalogError = '';
     } catch (e) {
       // the last good copy of this same feed, else the built-in catalog — and say so
-      final cached = settings['catalogCache'];
+      Object? cached = settings['catalogCache']; // older versions kept it in the settings
+      try {
+        final b = await storage.readBlob(catalogCacheKey);
+        if (b != null) cached = jsonDecode(utf8.decode(b));
+      } catch (_) {}
       try {
         // (a copy saved before the URL was recorded counts as this feed's)
         if (custom.isNotEmpty && cached is Map && (settings['catalogCacheUrl'] ?? custom) == custom) {

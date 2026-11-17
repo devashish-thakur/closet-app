@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -9,6 +10,7 @@ import 'package:fitted/logic/shop.dart';
 import 'package:fitted/models.dart';
 import 'package:fitted/screens/import.dart' show similarItem, cutoutErrorMessage, defaultName;
 import 'package:fitted/store/app_store.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:fitted/store/storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -454,5 +456,19 @@ void main() {
     expect(w(16), contains('warm enough on its own'));
     expect(w(28), contains('may feel warm'));
     expect(w(10), contains('you may want a layer'));
+  });
+
+  test('custom feed offline: the saved copy (its own file) is used and the shop says so', () async {
+    final s = AppStore(storage: MemStorage());
+    await s.load();
+    final feed = jsonDecode(await rootBundle.loadString('assets/catalog.json')) as Map<String, dynamic>;
+    (feed['products'] as List).removeRange(3, (feed['products'] as List).length);
+    await s.storage.writeBlob(AppStore.catalogCacheKey, Uint8List.fromList(utf8.encode(jsonEncode(feed))));
+    s.settings['catalogUrl'] = 'http://127.0.0.1:9/feed.json';
+    s.settings['catalogCacheUrl'] = 'http://127.0.0.1:9/feed.json';
+    final c = await s.loadCatalog(force: true);
+    expect(c!.products.length, 3);
+    expect(s.catalogError, contains('last saved copy'));
+    expect(s.toJson()['settings'], isNot(contains('catalogCache')));
   });
 }
