@@ -1,5 +1,5 @@
 // Where the closet lives: one JSON file plus one file per image, in the app's private folder.
-// (The web build keeps everything in memory; it is only a preview of the phone app.)
+// (The web build keeps it in the browser's IndexedDB instead.)
 import 'dart:typed_data';
 
 import 'storage_web.dart' if (dart.library.io) 'storage_io.dart' as impl;

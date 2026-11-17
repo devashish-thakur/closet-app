@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'nav.dart';
@@ -16,6 +17,9 @@ import 'ui/theme.dart';
 import 'ui/widgets.dart';
 
 void main() {
+  // the web build is an app, not a site: keep page names out of the address bar, so a reload
+  // (or a fresh visit) always starts at the closet
+  setUrlStrategy(null);
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent));
   // In release builds a broken screen shows a calm card instead of a grey box.
