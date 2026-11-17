@@ -1,5 +1,6 @@
 import 'dart:isolate';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' show ImageByteFormat;
 
 import 'package:flutter/rendering.dart';
@@ -15,6 +16,8 @@ import '../store/app_store.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import 'import.dart' show LooksStrip;
+import '../tryon/scene.dart' show FitAdjust, TryPiece;
+import '../tryon/thumbs.dart';
 
 part 'outfits/why.dart';
 part 'outfits/planner.dart';

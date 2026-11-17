@@ -68,6 +68,30 @@ void main() {
     await t.runAsync(s.flush);
   });
 
+  testWidgets('saved outfits can be shown on you', (t) async {
+    t.view.physicalSize = const Size(390, 844) * 3;
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final s = AppStore(storage: MemStorage());
+    await t.runAsync(s.load);
+    s.setSetting('onboarded', true);
+    final img = await t.runAsync(() => s.putBlob(_png(80, 90, 30, 40, 80), 'png'));
+    s.putItems([Item(id: 'polo', createdAt: 2, name: 'Navy polo', category: Category.top, colours: [], image: img)]);
+    s.saveOutfit(Outfit(id: 'o1', name: 'Friday', itemIds: ['polo'], createdAt: 1));
+    final photo = await t.runAsync(() => s.putBlob(_jpg(300, 600), 'jpg'));
+    await t.runAsync(() => s.setTryOnBody(TryOnBody(photo!, 300, 600, _joints)));
+    shellTab.value = 1;
+    outfitsView.value = 2;
+    await t.pumpWidget(FittedApp(store: s));
+    await settle(t);
+    await t.tap(find.text('On you'));
+    await _until(t, find.bySemanticsLabel('Friday on you'));
+    expect(find.bySemanticsLabel('Friday on you'), findsOneWidget);
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await t.pump();
+    await t.runAsync(s.flush);
+  });
+
   testWidgets('two outfits side by side on the try-on photo; first asks for the photo', (t) async {
     t.view.physicalSize = const Size(390, 844) * 3;
     t.view.devicePixelRatio = 3;

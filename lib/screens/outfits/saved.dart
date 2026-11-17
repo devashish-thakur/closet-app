@@ -11,6 +11,7 @@ class SavedView extends StatefulWidget {
 
 class _SavedViewState extends State<SavedView> {
   String col = 'All';
+  bool onYou = false; // show each outfit on the try-on photo
   @override
   Widget build(BuildContext context) {
     final s = context.store;
@@ -34,7 +35,17 @@ class _SavedViewState extends State<SavedView> {
         widget.header,
         if (outfits.isNotEmpty)
           HScroll(
-            children: [for (final c in cols) FChip(c == 'All' ? 'All · ${outfits.length}' : c, on: col == c, onTap: () => setState(() => col = c))],
+            children: [
+              // see them all on you (with a try-on photo, and outfits that have real cutouts)
+              if (s.tryOnBody != null && outfits.any((o) => _canTryOn(s, o)))
+                FChip(
+                  'On you',
+                  on: onYou,
+                  leading: Icon(Icons.accessibility_new_rounded, size: 16, color: onYou ? T.onPrimary : T.ink),
+                  onTap: () => setState(() => onYou = !onYou),
+                ),
+              for (final c in cols) FChip(c == 'All' ? 'All · ${outfits.length}' : c, on: col == c, onTap: () => setState(() => col = c)),
+            ],
           ),
         const LooksStrip(),
         if (outfits.isEmpty)
@@ -60,7 +71,9 @@ class _SavedViewState extends State<SavedView> {
                             Pressable(
                               onTap: () => context.go('/why?ids=${o.itemIds.join(',')}'),
                               onLongPress: () => _manage(context, s, o),
-                              child: Collage(pieces: ps, height: 176, bg: ps.isNotEmpty ? tint(ps.first.colour.hex) : T.fill),
+                              child: onYou && s.tryOnBody != null && _canTryOn(s, o)
+                                  ? _OnYou(outfit: o, fallback: Collage(pieces: ps, height: 176, bg: ps.isNotEmpty ? tint(ps.first.colour.hex) : T.fill))
+                                  : Collage(pieces: ps, height: 176, bg: ps.isNotEmpty ? tint(ps.first.colour.hex) : T.fill),
                             ),
                             Positioned(
                               right: 8,
@@ -201,3 +214,41 @@ void _manage(BuildContext context, AppStore s, Outfit o) {
 
 /// Does an outfit have a piece with a real cutout (something to put on in a try-on)?
 bool _canTryOn(AppStore s, Outfit o) => o.itemIds.any((k) => s.item(k)?.image != null);
+
+/// A saved outfit on the try-on photo (made in the background; the collage shows meanwhile).
+class _OnYou extends StatelessWidget {
+  final Outfit outfit;
+  final Widget fallback;
+  const _OnYou({required this.outfit, required this.fallback});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.store;
+    final body = s.tryOnBody!;
+    final pieces = [
+      for (final id in outfit.itemIds)
+        if (s.item(id) case final it? when it.image != null) TryPiece.item(it, adjust: FitAdjust.of(s.settings, it.image!)),
+    ];
+    final plain = s.setting<bool>('tryOnPlain', false);
+    final key = TryOnThumbs.keyOf(body, pieces, plain);
+    Widget picture(Uint8List png) => ClipRRect(
+      borderRadius: BorderRadius.circular(T.radius),
+      child: Container(
+        height: 176,
+        color: T.fill,
+        child: Semantics(
+          image: true,
+          label: '${outfit.name} on you',
+          child: Image.memory(png, fit: BoxFit.cover, alignment: Alignment.topCenter, gaplessPlayback: true),
+        ),
+      ),
+    );
+    final ready = TryOnThumbs.instance.ready(key);
+    if (ready != null) return picture(ready);
+    return FutureBuilder<Uint8List?>(
+      key: ValueKey(key),
+      future: TryOnThumbs.instance.get(body, pieces, s.blob, plain: plain),
+      builder: (context, snap) => snap.data == null ? Stack(children: [fallback, const Positioned(right: 10, bottom: 10, child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))]) : picture(snap.data!),
+    );
+  }
+}
