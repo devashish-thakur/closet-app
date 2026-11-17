@@ -198,11 +198,13 @@ class ProfileTab extends StatelessWidget {
                           if (i > 0) const SizedBox(width: 2),
                           Expanded(
                             flex: (m.$3 * 1000).round().clamp(1, 1000),
-                            // a hairline keeps black visible on the dark card
+                            // a hairline keeps black visible on the dark card, and white on the light one
                             child: Container(
                               decoration: BoxDecoration(
                                 color: hexColor(m.$2),
-                                border: T.dark ? Border.all(color: const Color(0x40FFFFFF), width: 0.5) : null,
+                                border: T.dark
+                                    ? Border.all(color: const Color(0x40FFFFFF), width: 0.5)
+                                    : (hexColor(m.$2).computeLuminance() > 0.8 ? Border.all(color: T.border, width: 0.5) : null),
                               ),
                             ),
                           ),
