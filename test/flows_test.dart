@@ -467,4 +467,19 @@ void main() {
     expect(s.wearOn(y)!.itemIds.toSet(), before.toSet());
     await t.runAsync(s.flush);
   });
+
+  testWidgets('item: "add price" opens the editor at the price', (t) async {
+    final s = await _app(t);
+    final it = s.itemsNewestFirst.first..price = null;
+    s.putItems([it]);
+    navigatorKey.currentState!.pushNamed('/item/${it.id}');
+    await settle(t);
+    final add = find.text('add price', skipOffstage: false);
+    await t.ensureVisible(add);
+    await t.tap(add);
+    await settle(t);
+    final field = t.widget<TextField>(find.byWidgetPredicate((w) => w is TextField && w.keyboardType == TextInputType.number));
+    expect(field.autofocus, isTrue);
+    await t.runAsync(s.flush);
+  });
 }

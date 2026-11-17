@@ -247,7 +247,11 @@ class ItemDetail extends StatelessWidget {
                         Expanded(child: _Stat(l == null ? '—' : (l == 0 ? 'Today' : plural(l, 'day')), 'since last wear')),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: _Stat(item.price != null ? money(item.price! / (worn < 1 ? 1 : worn)) : '—', item.price != null ? 'per wear' : 'add price'),
+                          child: _Stat(
+                            item.price != null ? money(item.price! / (worn < 1 ? 1 : worn)) : '+',
+                            item.price != null ? 'per wear' : 'add price',
+                            onTap: item.price != null ? null : () => context.go('/item/${item.id}/edit?focus=price'),
+                          ),
                         ),
                       ],
                     ),
@@ -363,9 +367,11 @@ class ItemDetail extends StatelessWidget {
 
 class _Stat extends StatelessWidget {
   final String value, label;
-  const _Stat(this.value, this.label);
+  final VoidCallback? onTap;
+  const _Stat(this.value, this.label, {this.onTap});
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => Pressable(onTap: onTap, label: onTap == null ? null : label, child: _box());
+  Widget _box() => Container(
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(color: T.bg, borderRadius: BorderRadius.circular(16)),
     child: Column(
@@ -383,7 +389,10 @@ class _Stat extends StatelessWidget {
 
 class EditItem extends StatefulWidget {
   final String id;
-  const EditItem({super.key, required this.id});
+
+  /// 'price' puts the cursor in the price field (from "add price").
+  final String? focus;
+  const EditItem({super.key, required this.id, this.focus});
   @override
   State<EditItem> createState() => _EditItemState();
 }
@@ -501,7 +510,12 @@ class _EditItemState extends State<EditItem> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   FieldLabel('Price paid (${money(0).replaceAll('0', '').trim()})'),
-                  TextField(controller: price, keyboardType: TextInputType.number),
+                  TextField(
+                    controller: price,
+                    keyboardType: TextInputType.number,
+                    autofocus: widget.focus == 'price',
+                    scrollPadding: const EdgeInsets.only(bottom: 160),
+                  ),
                 ],
               ),
             ),

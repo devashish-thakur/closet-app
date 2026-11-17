@@ -157,7 +157,7 @@ Route<dynamic>? onRoute(RouteSettings settings) {
       case 'scan':
         page = const ScanScreen();
       case 'item':
-        if (seg.length >= 2) page = seg.length >= 3 && seg[2] == 'edit' ? EditItem(id: seg[1]) : ItemDetail(id: seg[1]);
+        if (seg.length >= 2) page = seg.length >= 3 && seg[2] == 'edit' ? EditItem(id: seg[1], focus: q['focus']) : ItemDetail(id: seg[1]);
       case 'why':
         page = WhyScreen(ids: ids());
       case 'builder':
