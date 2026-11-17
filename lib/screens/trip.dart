@@ -17,7 +17,10 @@ class TripScreen extends StatefulWidget {
 class _TripScreenState extends State<TripScreen> {
   int days = 4;
   String occasion = 'Travel';
-  double? temp;
+  double? temp; // the slider, live
+  String _planKey = '';
+  TripPlan? _plan;
+  double? planTemp; // what the plan uses (set when the slider is let go, so dragging stays smooth)
   String? leave; // first day away (ISO); tomorrow unless picked
 
   static const _wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -45,8 +48,13 @@ class _TripScreenState extends State<TripScreen> {
   Widget build(BuildContext context) {
     final s = context.store;
     final t = temp ?? s.outfitContext.temp;
-    final ctx = s.outfitContext.copyWith(occasion: occasion, temp: t, rain: 0);
-    final plan = planTrip(s.available, ctx, days);
+    final ctx = s.outfitContext.copyWith(occasion: occasion, temp: planTemp ?? t, rain: 0);
+    final key = '${s.version}|$days|$occasion|${ctx.temp}';
+    if (key != _planKey) {
+      _plan = planTrip(s.available, ctx, days);
+      _planKey = key;
+    }
+    final plan = _plan!;
     final start = leave ?? addDays(todayISO(), 1);
     return Screen(
       bottom: plan.days.isEmpty
@@ -125,7 +133,15 @@ class _TripScreenState extends State<TripScreen> {
                   Text('${t.round()}°', style: T.d(18)),
                 ],
               ),
-              Slider(value: t.clamp(-5, 45), min: -5, max: 45, divisions: 50, label: '${t.round()}°', onChanged: (v) => setState(() => temp = v)),
+              Slider(
+                value: t.clamp(-5, 45),
+                min: -5,
+                max: 45,
+                divisions: 50,
+                label: '${t.round()}°',
+                onChanged: (v) => setState(() => temp = v),
+                onChangeEnd: (v) => setState(() => planTemp = v),
+              ),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
