@@ -430,4 +430,23 @@ void main() {
     expect(find.textContaining('Tomorrow ·'), findsWidgets);
     await t.runAsync(s.flush);
   });
+
+  testWidgets('planner: plans beyond this week show under Later', (t) async {
+    final s = await _app(t);
+    final d = addDays(todayISO(), 20);
+    s.setPlan(Plan(d, [s.items.firstWhere((i) => i.category == Category.dress).id], 'Travel'));
+    shellTab.value = 1;
+    outfitsView.value = 1;
+    await settle(t);
+    for (var k = 0; k < 8 && find.text('Later').evaluate().isEmpty; k++) {
+      await t.drag(find.text('Plan my week'), const Offset(0, -500), warnIfMissed: false);
+      await t.pump(const Duration(milliseconds: 300));
+      if (find.text('Plan my week').evaluate().isEmpty) {
+        await t.dragFrom(const Offset(195, 600), const Offset(0, -500));
+        await t.pump(const Duration(milliseconds: 300));
+      }
+    }
+    expect(find.text('Later'), findsOneWidget);
+    await t.runAsync(s.flush);
+  });
 }
