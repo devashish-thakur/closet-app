@@ -524,13 +524,13 @@ class AppStore extends ChangeNotifier {
     final budget = setting<int>('budget', 1);
     final cap = budget == 0 ? 1500 : (budget == 1 ? 4500 : 1 << 30);
     final liked = likedStores;
-    final fit = c.products.where((p) {
+    // never suggest what is already in the closet (same kind and colour, or bought from it)
+    final fresh = c.products.where((p) => ownedTwin(p, items) == null).toList();
+    final fit = fresh.where((p) {
       final offers = liked.isEmpty ? p.offers : p.offers.where((o) => liked.contains(o.store)).toList();
       return offers.isNotEmpty && offers.map((o) => o.price).reduce(math.min) <= cap;
     }).toList();
-    // never suggest what is already in the closet (same kind and colour, or bought from it)
-    final fresh = fit.length >= 10 ? fit : c.products;
-    return fresh.where((p) => ownedTwin(p, items) == null).toList();
+    return fit.length >= 10 ? fit : fresh;
   }
 
   // ------------------------------------------------------------ catalog

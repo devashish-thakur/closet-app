@@ -88,6 +88,7 @@ class _TodayViewState extends State<TodayView> {
   List<ScoredOutfit> _list = const []; // what the pager shows now (callbacks must not use an old list)
   String _day = todayISO();
   bool _generating = false;
+  String _outfitsFor = ''; // the occasion and day [outfits] were worked out for
 
   @override
   Widget build(BuildContext context) {
@@ -108,16 +109,26 @@ class _TodayViewState extends State<TodayView> {
       cacheKey = key;
       final hidden = s.hiddenOutfits, avail = s.available;
       List<ScoredOutfit> visible(List<ScoredOutfit> all) => all.where((o) => !hidden.contains(AppStore.outfitKey(o.pieces.map((p) => p.key)))).toList();
+      final forCtx = '${ctx.occasion}|$_day';
       if (avail.length <= 80) {
         outfits = visible(generate(avail, ctx));
+        _outfitsFor = forCtx;
         _generating = false;
       } else {
-        // a big closet: work it out on another thread and keep showing the last picks meanwhile
+        // a big closet: work it out on another thread. Meanwhile keep the last picks only if they
+        // were for the same occasion and day, minus anything hidden or no longer available.
         _generating = true;
+        if (_outfitsFor != forCtx) {
+          outfits = const [];
+        } else {
+          final ok = {for (final p in avail) p.key};
+          outfits = visible(outfits).where((o) => o.pieces.every((p) => !p.owned || ok.contains(p.key))).toList();
+        }
         _generateInBackground(avail, ctx).then((all) {
           if (!mounted || cacheKey != key) return;
           setState(() {
             outfits = visible(all);
+            _outfitsFor = forCtx;
             _generating = false;
           });
         });
@@ -979,7 +990,8 @@ class _PlannerViewState extends State<PlannerView> {
     final added = <String>[];
     for (var i = 0; i < free.length; i++) {
       final o = week[i];
-      if (o == null) continue;
+      // a day planned or worn while this was working out is left as it is
+      if (o == null || s.plans.containsKey(free[i]) || s.wearOn(free[i]) != null) continue;
       s.setPlan(Plan(free[i], o.pieces.map((p) => p.key).toList(), ctxs[i].occasion));
       added.add(free[i]);
     }

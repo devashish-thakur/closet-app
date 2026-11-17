@@ -44,10 +44,21 @@ class Piece {
     this.seasons = const [],
   });
 
-  late final String _words = '$name ${style ?? ''}'.toLowerCase();
+  /// The name without its leading colour ("Denim top" is a blue top, not denim) plus the style.
+  late final String _words = () {
+    var n = name.toLowerCase();
+    final c = colour.name.toLowerCase();
+    if (n.startsWith('$c ')) n = n.substring(c.length + 1);
+    return '$n ${style ?? ''}'.toLowerCase();
+  }();
 
   /// Worked out once per piece (outfit scoring looks at them for every combination).
-  late final bool denim = category != Category.shoes && (_words.contains('denim') || _words.contains('jean'));
+  late final bool denim =
+      category != Category.shoes &&
+      (_words.contains('denim') ||
+          _words.contains('jean') ||
+          // a jacket or bottoms in the denim colour almost always is denim; a blue top is not
+          ((category == Category.outer || category == Category.bottom) && colour.name == 'Denim'));
   late final bool shorts = _words.contains('shorts');
   late final bool rainShy = _words.contains('suede') || _words.contains('canvas');
 }
@@ -525,8 +536,9 @@ int fitsCount(Product p, List<Piece> closet) => fitsWith(p, closet).length;
 (Piece, int)? mostVersatile(List<Piece> closet) {
   final owned = closet.where((p) => p.owned && p.category != Category.accessory).toList();
   (Piece, int)? best;
-  // tops, bottoms and dresses: shoes and layers go with nearly everything, so they would always win
-  for (final p in owned.where((p) => p.category == Category.top || p.category == Category.bottom || p.category == Category.dress)) {
+  // tops and bottoms, paired with each other: shoes and layers go with nearly everything (and a
+  // dress's only partners are those), so counting them would always crown the same kinds of piece
+  for (final p in owned.where((p) => p.category == Category.top || p.category == Category.bottom)) {
     final cats = _partners(p.category);
     var n = 0;
     for (final q in owned) {

@@ -48,7 +48,7 @@ class _TripScreenState extends State<TripScreen> {
   Widget build(BuildContext context) {
     final s = context.store;
     final t = temp ?? s.outfitContext.temp;
-    final ctx = s.outfitContext.copyWith(occasion: occasion, temp: planTemp ?? t, rain: 0);
+    final ctx = s.outfitContext.copyWith(occasion: occasion, temp: planTemp ?? s.outfitContext.temp, rain: 0);
     final key = '${s.version}|$days|$occasion|${ctx.temp}';
     if (key != _planKey) {
       _plan = planTrip(s.available, ctx, days);

@@ -503,7 +503,7 @@ class _ProductPageState extends State<ProductPage> {
                   Banner2(
                     twin.productId == p.id
                         ? 'You bought this — it’s in your closet.'
-                        : 'You already own ${isPluralName(twin.name) ? '' : 'a '}${twin.name.toLowerCase()} — this would be a near-duplicate.',
+                        : 'You already own ${isPluralName(twin.name) ? '' : (RegExp('^[aeiou]').hasMatch(twin.name.toLowerCase()) ? 'an ' : 'a ')}${twin.name.toLowerCase()} — this would be a near-duplicate.',
                     tone: twin.productId == p.id ? Tone.ok : Tone.warn,
                     icon: twin.productId == p.id ? I.check : Icons.content_copy_rounded,
                     trailing: Btn('See it', kind: BtnKind.link, small: true, onTap: () => context.go('/item/${twin.id}')),

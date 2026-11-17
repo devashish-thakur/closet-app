@@ -28,6 +28,7 @@ void main() {
           name: 'Piece $i',
           category: Category.values[i % 5],
           colours: [colourInfoOf(colourOf(name: palette[i % palette.length].name, hex: palette[i % palette.length].hex))],
+          occasions: [if (i % 3 == 0) 'Office' else 'Weekend'],
         ),
     ]);
     await t.pumpWidget(FittedApp(store: s));
@@ -39,6 +40,18 @@ void main() {
     outfitsView.value = 0;
     await settle(t);
     expect(find.text('Wear this'), findsOneWidget);
+    // a new occasion shows that occasion's top pick, not the one on screen before
+    s.setSetting('todayOccasionDate', todayISO());
+    s.setSetting('todayOccasion', 'Weekend');
+    // (a placeholder shimmers while the new picks are worked out on another thread)
+    await t.pump();
+    for (var k = 0; k < 40 && find.bySemanticsLabel('Finding outfits').evaluate().isNotEmpty; k++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await t.pump();
+    }
+    await t.pump(const Duration(milliseconds: 500));
+    final best = generate(s.available, s.outfitContext).first.pieces.map((p) => p.name).join(' · ');
+    expect(find.text(best), findsOneWidget);
     await t.runAsync(s.flush);
   });
 }

@@ -56,8 +56,9 @@ Future<bool> goToStore(AppStore store, Catalog c, Product p, Offer o) async {
 /// A piece you already own that this product would nearly duplicate: same kind, same colour.
 Item? ownedTwin(Product p, List<Item> items) {
   final colour = colourOf(name: p.colourName, hex: p.colourHex).name;
+  final bought = items.where((it) => it.productId == p.id).firstOrNull; // from this very listing
+  if (bought != null) return bought;
   for (final it in items) {
-    if (it.productId == p.id) return it; // bought from this very listing
     if (it.category != p.category || it.colours.isEmpty || it.colours.first.name != colour) continue;
     if (it.style != null && it.style != p.style) continue;
     return it;

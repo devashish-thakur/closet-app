@@ -555,4 +555,31 @@ void main() {
     expect(v.$2, greaterThanOrEqualTo(3));
     expect(mostVersatile([navy]), isNull);
   });
+
+  test('a blue top named after its colour is not denim; a denim jacket is', () {
+    Piece named(Item it, String name) => itemPiece(it..name = name);
+    expect(named(item('a', Category.top, 'Denim'), 'Denim top').denim, isFalse);
+    expect(named(item('b', Category.outer, 'Denim', warmth: 2), 'Denim jacket').denim, isTrue);
+    expect(named(item('c', Category.bottom, 'Light blue'), 'Light blue jeans').denim, isTrue);
+    expect(named(item('d', Category.top, 'Navy'), 'Navy denim shirt').denim, isTrue);
+  });
+
+  test('shop: the bought item wins over an older look-alike', () {
+    final p = Product(
+      id: 'x',
+      title: 'White tee',
+      style: 'tee',
+      category: Category.top,
+      colourName: 'White',
+      colourHex: '#f4f4f0',
+      warmth: 1,
+      occasions: const [],
+      offers: const [],
+    );
+    final old = item('old', Category.top, 'White')..style = 'tee';
+    final bought = item('new', Category.top, 'White')
+      ..style = 'tee'
+      ..productId = 'x';
+    expect(ownedTwin(p, [old, bought])?.id, 'new');
+  });
 }
