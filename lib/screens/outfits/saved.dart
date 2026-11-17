@@ -134,6 +134,35 @@ void _manage(BuildContext context, AppStore s, Outfit o) {
               Navigator.pop(c);
             },
           ),
+          // two saved outfits on you, side by side (needs real cutouts in both)
+          if (s.outfits.where((x) => x.id != o.id && _canTryOn(s, x)).isNotEmpty && _canTryOn(s, o)) ...[
+            const SizedBox(height: 10),
+            Btn(
+              'Compare on you with…',
+              kind: BtnKind.ghost,
+              block: true,
+              icon: Icons.compare_rounded,
+              onTap: () async {
+                final other = await showFSheet<Outfit>(
+                  c,
+                  (c2) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('Compare with', style: T.h2),
+                      const SizedBox(height: 12),
+                      for (final x in s.outfits.where((x) => x.id != o.id && _canTryOn(s, x)))
+                        ListRow(title: x.name, subtitle: x.collection, chevron: true, onTap: () => Navigator.pop(c2, x)),
+                    ],
+                  ),
+                );
+                if (other == null || !c.mounted) return;
+                Navigator.pop(c);
+                if (!context.mounted) return;
+                String ids(Outfit x) => x.itemIds.where((k) => s.item(k)?.image != null).join(',');
+                context.go('/compare?a=${ids(o)}&b=${ids(other)}');
+              },
+            ),
+          ],
           const SizedBox(height: 10),
           Row(
             children: [
@@ -169,3 +198,6 @@ void _manage(BuildContext context, AppStore s, Outfit o) {
     ),
   );
 }
+
+/// Does an outfit have a piece with a real cutout (something to put on in a try-on)?
+bool _canTryOn(AppStore s, Outfit o) => o.itemIds.any((k) => s.item(k)?.image != null);

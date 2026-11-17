@@ -112,6 +112,7 @@ void main() {
         '/looks',
         '/looks/look1',
         '/tryon?look=look1',
+        '/compare?a=${it.id}&b=${it.id}',
       ]) {
         navigatorKey.currentState!.pushNamed(r);
         await settle(t);

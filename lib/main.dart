@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'models.dart' show categoryFrom;
 import 'nav.dart';
 import 'screens/closet.dart';
+import 'screens/compare.dart';
 import 'screens/import.dart';
 import 'screens/item.dart';
 import 'screens/onboarding.dart';
@@ -182,6 +183,9 @@ Route<dynamic>? onRoute(RouteSettings settings) {
               );
       case 'tryon':
         page = TryOnScreen(ids: ids(), lookId: q['look']);
+      case 'compare':
+        List<String> list(String k) => (q[k] ?? '').split(',').where((s) => s.isNotEmpty).toList();
+        page = CompareScreen(a: list('a'), b: list('b'));
       case 'product':
         if (seg.length >= 2) page = ProductPage(id: seg[1]);
       case 'leaving':

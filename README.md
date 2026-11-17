@@ -98,7 +98,7 @@ node tool/e2e/engine.cjs photo1.jpg photo2.jpg
 1. **Parse** — a garment parser (U2-Net trained for clothing, weights at half precision, 88 MB) labels upper/lower/full-body clothing. Small subjects get a second, zoomed pass.
 2. **Person** — a foreground matte (IS-Net, 8-bit quantised, 46 MB) tells whether someone is wearing the clothes and where skin and backdrop are.
 3. **Split** — class maps become garments; a "full" piece under a top is re-labelled as a lower; regions merge only when colours on both sides of their shared edge match.
-4. **Product shots** — the object is found from the parser, the matte and a flood-fill of the plain backdrop; the outline is refined against the backdrop.
+4. **Product shots** — the object is found from the parser, the matte and a flood-fill of the plain backdrop; the outline is refined against the backdrop. For trousers, the backdrop seen between the legs is opened up from the hem.
 5. **Worn clothes** — skin the parser swallowed is released using a colour model of the person's own skin (any skin tone, tattoos included); backdrop outside the person is trimmed; the skin border is tidied.
 6. **Hidden parts** — where a hand bites into the outline, the outline is rebuilt from the visible edges and the gap is filled by copying real patches of the same garment.
 7. **Edges** — a colour-guided filter puts the edge on the real pixel edge, with colours un-mixed from the background.
@@ -115,6 +115,8 @@ Known weak spots: an open jacket over a top comes out as one piece; a white hem 
 2. **Your photo** — the hands-free camera checks the pose live (whole body in view, facing the phone, arms a little away from the sides) and says what to change. The kept photo is cropped to the person; the clothes the person has on are found once, in the background, with the cutout engine.
 3. **Fit** (`fit.dart`) — each garment gets a skeleton: where the wearer's joints sit inside it (from the photo it was cut from, or read from a flat-lay's outline). Each part follows one body segment (torso, upper arm, forearm, thigh, shin), blended at the joints, as a triangle mesh. A garment grows a little (at most 20–30%) to cover the clothes the person has on.
 4. **Finish** (`compose.dart`) — layers in order (bottoms, tops and dresses, outer layers); the photo's light and shade on the body carried over; slivers of the old clothes at a garment's edge covered with its own fabric; hands, and arms below a sleeve, kept in front; soft shadows where garments end; under a jacket a top shows only in the open front and below the hem. Arms and hands that came with a garment cut from a worn photo are taken out first.
+
+**Plain background** puts the person on a studio backdrop with a soft floor shadow (a lookbook picture): the person is taken within their body's outline from the joints, so the room and anyone beside them go.
 
 It is a preview: clothes are placed and bent to the body, not simulated — they do not fold or drape. `tool/render/tryon_render_test.dart` renders try-on pictures from real photos for checking by eye.
 
