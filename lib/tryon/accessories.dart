@@ -161,14 +161,20 @@ Placement? beltPlacement(GarmentMask m, List<V2> body) {
   final f = BodyFrame(body);
   final hips = (body[jLH] + body[jRH]) / 2;
   final waist = f.waistW * 0.95;
-  // a belt laid out straight is long and thin; a coiled one is shown as it is, smaller
-  final long = r.width / r.height > 4;
-  final s = long ? waist / r.width : math.min(0.45 * f.shW / r.width, 0.2 * f.torso / r.height);
-  // (a straight belt is never thicker than a tenth of the torso; a coiled one keeps its shape)
-  final w = r.width * s, h = long ? math.min(r.height * s, 0.1 * f.torso) : r.height * s;
   final at = hips - f.dn * (0.1 * f.torso);
   final angle = math.atan2(body[jLH].y - body[jRH].y, body[jLH].x - body[jRH].x);
-  return Placement(r, Rect.fromCenter(center: Offset(at.x, at.y), width: w, height: h), angle: long ? angle : 0);
+  // a belt laid out straight (across or upright) is long and thin; a coiled one is shown as it is
+  final across = r.width / r.height > 4, upright = r.height / r.width > 4;
+  if (across || upright) {
+    final len = across ? r.width : r.height, thin = across ? r.height : r.width;
+    final thick = math.min(thin * waist / len, 0.1 * f.torso); // never thicker than a tenth of the torso
+    // an upright belt is drawn into an upright box and turned a quarter
+    return across
+        ? Placement(r, Rect.fromCenter(center: Offset(at.x, at.y), width: waist, height: thick), angle: angle)
+        : Placement(r, Rect.fromCenter(center: Offset(at.x, at.y), width: thick, height: waist), angle: angle + math.pi / 2);
+  }
+  final s = math.min(0.45 * f.shW / r.width, 0.2 * f.torso / r.height);
+  return Placement(r, Rect.fromCenter(center: Offset(at.x, at.y), width: r.width * s, height: r.height * s));
 }
 
 /// A hat on the head ([head]: nose, left ear, right ear, left eye, right eye): as wide as the head
@@ -190,10 +196,13 @@ Placement? hatPlacement(GarmentMask m, List<V2> body, List<V2> head) {
   final eyeY = (eyeL.y + eyeR.y) / 2;
   final brim = r.width / r.height > 1.2;
   final w = headW * (brim ? 1.55 : 1.2), h = r.height * w / r.width;
-  // the brim at the hairline, above the eyebrows
-  final bottom = eyeY - 0.3 * headW;
-  final tilt = math.atan2(eyeL.y - eyeR.y, eyeL.x - eyeR.x);
-  return Placement(r, Rect.fromLTWH(cx - w / 2, bottom - h, w, h), angle: tilt.abs() < 0.5 ? tilt : 0);
+  var tilt = math.atan2(eyeL.y - eyeR.y, eyeL.x - eyeR.x);
+  if (tilt.abs() >= 0.5) tilt = 0; // (eyes found that far off level are not trusted)
+  // the brim at the hairline, above the eyebrows: up from the eyes along the tilted head, so a
+  // tilted hat stays on the head (it is turned about its own middle)
+  final k = 0.3 * headW + h / 2;
+  final c = Offset(cx + k * math.sin(tilt), eyeY - k * math.cos(tilt));
+  return Placement(r, Rect.fromCenter(center: c, width: w, height: h), angle: tilt);
 }
 
 /// A scarf from the neck: a long one (laid out straight) hangs down the front a little to one side;

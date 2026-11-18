@@ -55,7 +55,8 @@ List<int> _studio(int y, int h) {
 
 /// Replace everything but the person (and the clothes on them) with the studio background.
 /// Only the person whose joints these are is kept, not others in the photo.
-void plainBackground(Uint8List out, int w, int h, Uint8List clothes, List<V2> joints, Float32List covered) {
+/// [notPerson]: pixels that are no longer the person (old feet filled with floor).
+void plainBackground(Uint8List out, int w, int h, Uint8List clothes, List<V2> joints, Float32List covered, [Uint8List? notPerson]) {
   final n = w * h;
   final j = joints;
   final f = BodyFrame(j);
@@ -97,6 +98,8 @@ void plainBackground(Uint8List out, int w, int h, Uint8List clothes, List<V2> jo
       final i = y * w + x;
       if (covered[i] > 0.5) {
         person[i] = 1; // the new clothes
+      } else if (notPerson != null && notPerson[i] != 0) {
+        continue;
       } else if ((clothes[i * 4 + 2] > 127 || clothes[i * 4] > 127 || clothes[i * 4 + 1] > 127) &&
           x >= minX &&
           x <= maxX &&
@@ -188,15 +191,24 @@ Float32List bodyShading(int w, int h, Uint8List photo, Uint8List clothes) {
 /// Under new shoes, the person's own feet and shoes (below the ankles, not under new clothes or
 /// their own trousers) are replaced by the floor beside them: each row is filled across from the
 /// nearest floor on its left to the nearest on its right.
-void hideOldFeet(Uint8List out, int w, int h, Uint8List clothes, List<V2> j, Uint8List owner) {
+/// Returns where it filled (null when it changed nothing).
+Uint8List? hideOldFeet(Uint8List out, int w, int h, Uint8List clothes, List<V2> j, Uint8List owner, Float32List covered) {
   final shin = ((j[jRA] - j[jRK]).len + (j[jLA] - j[jLK]).len) / 2;
-  if (shin < 4) return;
+  if (shin < 4) return null;
   final floor = floorOf(w, h, clothes, j) ?? math.max(j[jRA].y, j[jLA].y) + 0.27 * shin;
   final top = (math.min(j[jRA].y, j[jLA].y) + 0.08 * shin).floor();
   final bottom = math.min(h - 1, (floor + 0.06 * shin).ceil());
   final x0 = math.max(0, (math.min(j[jRA].x, j[jLA].x) - 0.6 * shin).floor());
   final x1 = math.min(w - 1, (math.max(j[jRA].x, j[jLA].x) + 0.6 * shin).ceil());
-  bool foot(int i) => clothes[i * 4 + 2] > 127 && clothes[i * 4 + 1] <= 127 && clothes[i * 4] <= 127 && owner[i] == 0;
+  // each foot from a little below its own ankle (one foot can stand forward of the other: its
+  // bare shin must not go); never under a new piece, even its soft edge
+  final midX = (j[jRA].x + j[jLA].x) / 2, leftIsR = j[jRA].x <= j[jLA].x;
+  double startY(int x) => ((x <= midX) == leftIsR ? j[jRA].y : j[jLA].y) + 0.08 * shin;
+  bool foot(int i) {
+    if (clothes[i * 4 + 2] <= 127 || clothes[i * 4 + 1] > 127 || clothes[i * 4] > 127 || owner[i] != 0 || covered[i] > 0.05) return false;
+    return i ~/ w >= startY(i % w);
+  }
+
   bool ground(int i) => clothes[i * 4 + 2] <= 127 && owner[i] == 0;
   // only on a plain floor (a studio floor, carpet): on paving or a patterned rug, filling in would
   // smear, and the old shoes are better left
@@ -207,10 +219,10 @@ void hideOldFeet(Uint8List out, int w, int h, Uint8List clothes, List<V2> j, Uin
       if (ground(i)) lum.add(_luma(out, i));
     }
   }
-  if (lum.length < 40) return;
+  if (lum.length < 40) return null;
   final mean = lum.reduce((a, b) => a + b) / lum.length;
   final sd = math.sqrt(lum.map((v) => (v - mean) * (v - mean)).reduce((a, b) => a + b) / lum.length);
-  if (sd > 14) return;
+  if (sd > 14) return null;
   final src = Uint8List.fromList(out);
   final filled = Float32List(w * h);
   var rows = 0, rowsFilled = 0;
@@ -259,7 +271,7 @@ void hideOldFeet(Uint8List out, int w, int h, Uint8List clothes, List<V2> j, Uin
   // most rows found floor on a side, or nothing is changed (feet on a step, a board, a box)
   if (rows == 0 || rowsFilled < 0.7 * rows) {
     out.setAll(0, src);
-    return;
+    return null;
   }
   // each row was filled on its own: soften across rows, so no streaks show (filled pixels only,
   // averaged over their filled neighbours)
@@ -275,6 +287,11 @@ void hideOldFeet(Uint8List out, int w, int h, Uint8List clothes, List<V2> j, Uin
       if (filled[i] != 0 && weight[i] > 0.05) out[i * 4 + c] = (blur[i] / weight[i]).round().clamp(0, 255);
     }
   }
+  final mask = Uint8List(w * h);
+  for (var i = 0; i < w * h; i++) {
+    if (filled[i] != 0) mask[i] = 1;
+  }
+  return mask;
 }
 
 /// How loose the top in a try-on photo is: its width across the middle of the torso against the
@@ -396,7 +413,7 @@ Uint8List composeTryOn(ComposeJob job) {
     return out;
   }
   // the person's own shoes, where new ones are put on: the floor instead
-  if (clothes != null && job.layers.any((l) => l.kind == kindShoes)) hideOldFeet(out, w, h, clothes, j, owner);
+  final floorFilled = clothes != null && job.layers.any((l) => l.kind == kindShoes) ? hideOldFeet(out, w, h, clothes, j, owner, allAlpha) : null;
   // where a bare arm will be drawn (2b): nothing else covers it
   final armZone = clothes == null ? null : bareArmZone(job, owner, j, f);
   // 2. the clothes in the photo still showing next to a new garment: continue that garment over them
@@ -564,7 +581,7 @@ Uint8List composeTryOn(ComposeJob job) {
       }
     }
   }
-  if (job.plain && clothes != null) plainBackground(out, w, h, clothes, j, allAlpha);
+  if (job.plain && clothes != null) plainBackground(out, w, h, clothes, j, allAlpha, floorFilled);
   return out;
 }
 

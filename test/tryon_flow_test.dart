@@ -12,6 +12,7 @@ import 'package:fitted/screens/import.dart';
 import 'package:fitted/screens/onboarding.dart';
 import 'package:fitted/screens/tryon.dart';
 import 'package:fitted/store/app_store.dart';
+import 'package:fitted/tryon/compose.dart' show kindBag, kindShoes;
 import 'package:fitted/tryon/scene.dart';
 import 'package:fitted/ui/widgets.dart' show FChip;
 import 'package:flutter_test/flutter_test.dart';
@@ -190,6 +191,37 @@ void main() {
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await t.pump();
     await t.runAsync(s.flush);
+  });
+
+  testWidgets('trying on shop shoes: the shoes are kept (as shoes, with their style), not what the model wears', (t) async {
+    pageGet = (url, headers) async => http.Response.bytes(Uint8List(5000), 200, headers: {'content-type': 'image/jpeg'});
+    ColourInfo c(String n, String hex) => ColourInfo(hex: hex, name: n, share: 1, lab: hexToLab(hex), neutral: true);
+    cutoutProcessor = (bytes, {onProgress}) async => CutoutResult(
+      'worn',
+      true,
+      [
+        CutoutGarment('lower', _png(40, 60, 76, 106, 146), _png(40, 60, 76, 106, 146), 40, 60, [c('Denim', '#4c6a92')], []),
+        CutoutGarment('item', _png(60, 24, 240, 240, 240), _png(60, 24, 240, 240, 240), 60, 24, [c('White', '#f0f0f0')], []),
+      ],
+      [],
+      _jpg(30, 40),
+      {},
+    );
+    final s = await _app(t);
+    navigatorKey.currentState!.pushNamed('/looks?try=1&cat=shoes&style=sneakers&link=${Uri.encodeQueryComponent('https://cdn.shop.in/s.jpg')}&name=White%20sneakers');
+    await settle(t);
+    await settle(t);
+    final piece = s.looks.single.pieces.single;
+    expect(piece.category, Category.shoes);
+    expect(piece.style, 'sneakers');
+    expect(tryOnLayer(piece.category, piece.style), kindShoes);
+    await t.runAsync(s.flush);
+  });
+
+  test('an accessory whose kind is not known is not guessed (no bag in the hand)', () {
+    expect(tryOnLayer(Category.accessory), -1);
+    expect(tryOnLayer(Category.accessory, 'bag'), kindBag);
+    expect(tryOnLayer(Category.accessory, 'jewellery'), -1);
   });
 
   testWidgets('a page that will not open says why, and a picture can be chosen instead', (t) async {

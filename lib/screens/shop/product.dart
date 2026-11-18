@@ -107,7 +107,7 @@ class _ProductPageState extends State<ProductPage> {
                     small: true,
                     kind: BtnKind.ghost,
                     icon: Icons.accessibility_new_rounded,
-                    onTap: () => context.go('/looks?try=1&cat=${p.category.name}&link=${Uri.encodeQueryComponent(p.image!)}&name=${Uri.encodeQueryComponent(p.title)}'),
+                    onTap: () => context.go('/looks?try=1&cat=${p.category.name}&style=${Uri.encodeQueryComponent(p.style)}&link=${Uri.encodeQueryComponent(p.image!)}&name=${Uri.encodeQueryComponent(p.title)}'),
                   ),
                 ),
             ],

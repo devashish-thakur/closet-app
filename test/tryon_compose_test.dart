@@ -184,6 +184,26 @@ void main() {
     }
   });
 
+  test('old feet: one foot forward (ankles at different heights) keeps its bare shin; plain mode shows no floor patch', () {
+    final js = [...joints];
+    js[jRA * 2 + 1] = 480; // the person's right ankle 25 px higher than the left (505)
+    final photo = canvas(150, 140, 130), clothes = canvas(0, 0, 0);
+    rect(clothes, 110, 100, 190, 560, [0, 0, 255, 255]);
+    rect(photo, 110, 300, 190, 512, skin); // bare legs down to the ankles
+    rect(photo, 110, 512, 190, 560, red); // old shoes
+    final shoes = canvas(0, 0, 0, 0);
+    rect(shoes, 95, 525, 150, 560, navy);
+    rect(shoes, 150, 525, 205, 560, navy);
+    final out = composeTryOn(ComposeJob(w, h, photo, clothes, js, [ComposeLayer(shoes, kindShoes)]));
+    // the left leg (photo right, ankle at 505) above its own ankle: still skin
+    expect(at(out, 170, 495)[0], greaterThan(180));
+    // the old shoe above the new one: floor now
+    expect(at(out, 170, 518)[1], greaterThan(100));
+    final plain = composeTryOn(ComposeJob(w, h, photo, clothes, js, [ComposeLayer(shoes, kindShoes)], plain: true));
+    final c = at(plain, 170, 518);
+    expect((c[0] - c[1]).abs(), lessThan(10)); // studio grey, not a patch of the room's floor
+  });
+
   test('the space between trouser legs stays open', () {
     final photo = canvas(120, 120, 120);
     final clothes = canvas(0, 0, 0);

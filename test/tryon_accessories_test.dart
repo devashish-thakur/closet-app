@@ -1,9 +1,10 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:fitted/tryon/accessories.dart';
 import 'package:fitted/tryon/fit.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Rect;
+import 'package:material_ui/material_ui.dart' show Offset, Rect;
 
 /// A standing person in a 300x600 photo (shoulders, elbows, wrists, hips, knees, ankles).
 final body = jointsFromList(const <double>[185, 150, 115, 150, 200, 220, 100, 220, 205, 285, 95, 285, 172, 290, 128, 290, 175, 400, 125, 400, 176, 505, 124, 505]);
@@ -142,5 +143,33 @@ void main() {
       [0, 0, 100, 90],
     ]), body)!;
     expect(folded.dst.width, closeTo(0.6 * f.shW, 0.5));
+  });
+
+  test('a tilted head: the hat stays on it (moved along the tilt, turned with it)', () {
+    // eyes 0.4 rad off level, head centred at x 150
+    const t = 0.4;
+    final eyeL = V2(150 + 10 * math.cos(t), 85 + 10 * math.sin(t)), eyeR = V2(150 - 10 * math.cos(t), 85 - 10 * math.sin(t));
+    final earL = V2(150 + 22 * math.cos(t), 90 + 22 * math.sin(t)), earR = V2(150 - 22 * math.cos(t), 90 - 22 * math.sin(t));
+    final head = [const V2(150, 95), earL, earR, eyeL, eyeR];
+    final p = hatPlacement(mask(300, 150, [
+      [0, 100, 300, 150],
+      [70, 20, 230, 110],
+    ]), body, head)!;
+    expect(p.angle, closeTo(t, 0.01));
+    // the hat's middle is up the head's own axis from the eyes: to the right of the eyes when the
+    // head leans that way, not straight up
+    final k = (p.dst.center - const Offset(150, 85)).distance;
+    final dir = (p.dst.center - const Offset(150, 85)) / k;
+    expect(dir.dx, closeTo(math.sin(t), 0.08));
+    expect(dir.dy, closeTo(-math.cos(t), 0.08));
+  });
+
+  test('a belt photographed upright is turned to go round the waist too', () {
+    final f = BodyFrame(body);
+    final p = beltPlacement(mask(30, 400, [
+      [0, 0, 30, 400],
+    ]), body)!;
+    expect(p.dst.height, closeTo(0.95 * f.waistW, 0.5)); // its length, before turning
+    expect(p.angle, closeTo(math.pi / 2, 0.05));
   });
 }

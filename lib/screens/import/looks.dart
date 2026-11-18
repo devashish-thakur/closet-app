@@ -15,7 +15,8 @@ class AddLookScreen extends StatefulWidget {
   /// A shop product's kind: of the garments in its picture (a model wears more than the
   /// product), keep the one that is the product.
   final Category? only;
-  const AddLookScreen({super.key, this.link, this.picture, this.title, this.tryOn = false, this.only});
+  final String? style; // that product's style (sneakers, belt, hat…)
+  const AddLookScreen({super.key, this.link, this.picture, this.title, this.tryOn = false, this.only, this.style});
   @override
   State<AddLookScreen> createState() => _AddLookScreenState();
 }
@@ -144,7 +145,7 @@ class _AddLookScreenState extends State<AddLookScreen> {
       );
       if (!mounted || ask != _ask) return;
       if (r.garments.isEmpty) return _fail('No clothes found in that picture — try one that shows the outfit clearly');
-      final look = await saveLook(store, r, link: link, title: title ?? widget.title, only: widget.only);
+      final look = await saveLook(store, r, link: link, title: title ?? widget.title, only: widget.only, style: widget.style);
       if (!mounted || ask != _ask) return;
       unawaited(nav.pushReplacementNamed(widget.tryOn ? '/tryon?look=${look.id}' : '/looks/${look.id}'));
     } catch (e) {
@@ -249,11 +250,14 @@ class _AddLookScreenState extends State<AddLookScreen> {
 /// Keep the garments the engine found in one picture as a look.
 ///
 /// With [only], just the garments of that kind are kept (if there are any), as that kind.
-Future<SavedLook> saveLook(AppStore store, CutoutResult r, {Uri? link, String? title, Category? only}) async {
+///
+/// [style]: the product's own style (a shop product's), used for what is kept.
+Future<SavedLook> saveLook(AppStore store, CutoutResult r, {Uri? link, String? title, Category? only, String? style}) async {
   final pieces = <LookPiece>[];
   bool fits(CutoutGarment g) {
     final c = _labelToCat[g.label];
-    return c == only || (only == Category.outer && c == Category.top);
+    // shoes, bags, belts and hats are found as separate objects ('item'), not as clothes
+    return c == only || (only == Category.outer && c == Category.top) || ((only == Category.shoes || only == Category.accessory) && g.label == 'item');
   }
 
   final keep = only != null && r.garments.any(fits) ? r.garments.where(fits).toList() : r.garments;
@@ -267,7 +271,7 @@ Future<SavedLook> saveLook(AppStore store, CutoutResult r, {Uri? link, String? t
         h: g.h,
         category: cat,
         name: defaultName(cat, g.colours.map((c) => c.name).toList(), patterned: g.patterned, style: g.style),
-        style: g.style ?? _defaultStyle[cat],
+        style: (only != null && cat == only ? style : null) ?? g.style ?? _defaultStyle[cat],
         colours: g.colours,
         patterned: g.patterned,
         joints: g.joints,

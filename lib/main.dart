@@ -180,6 +180,7 @@ Route<dynamic>? onRoute(RouteSettings settings) {
                 title: q['name'],
                 tryOn: q['try'] == '1',
                 only: q['cat'] == null ? null : categoryFrom(q['cat']!),
+                style: q['style'],
               );
       case 'tryon':
         page = TryOnScreen(ids: ids(), lookId: q['look']);

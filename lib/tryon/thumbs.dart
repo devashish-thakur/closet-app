@@ -23,7 +23,7 @@ class TryOnThumbs {
 
   /// The key a picture is kept under: what it was made from.
   static String keyOf(TryOnBody body, List<TryPiece> pieces, bool plain) =>
-      '${body.photo}|${body.clothes}|$plain|${pieces.map((p) => '${p.image}:${p.category.name}:${p.adjust}').join(',')}';
+      '${body.photo}|${body.clothes}|$plain|${pieces.map((p) => '${p.image}:${p.category.name}:${p.style}:${p.adjust}').join(',')}';
 
   /// Already made? (Seen now: kept longer.)
   Uint8List? ready(String key) {

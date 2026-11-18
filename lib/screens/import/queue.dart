@@ -9,7 +9,8 @@ const _defaultStyle = {
   Category.dress: 'dress',
   Category.outer: 'jacket',
   Category.shoes: 'sneakers',
-  Category.accessory: 'bag',
+  // (an accessory's kind is left for the person to pick: a bag, belt, hat and scarf are tried on
+  // in different places)
 };
 
 /// "Navy top", or "Black & beige print bottoms" for a patterned piece.
