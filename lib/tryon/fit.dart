@@ -335,7 +335,7 @@ Skeleton topSkeleton(GarmentMask m, List<V2> body, [List<V2>? wearer, bool strap
   var xl = ls.isEmpty ? cols.first.toDouble() : _median(ls), xr = rs.isEmpty ? cols.last.toDouble() : _median(rs);
   // a shirt on a hanger with its sleeves hanging down against its sides: the sleeves end above
   // the hem, and below their cuffs it is the body alone, much narrower
-  if (sleevesAlongBody(m, top, bot, cx0, xr - xl) case (final bl, final br)) {
+  if (sleevesAlongBody(m, top, bot, cx0) case (final bl, final br)) {
     xl = bl;
     xr = br;
   }
@@ -398,10 +398,11 @@ Skeleton topSkeleton(GarmentMask m, List<V2> body, [List<V2>? wearer, bool strap
 /// A top whose sleeves hang down against its sides (on a hanger) and end above its hem: its body's
 /// left and right edge, from the rows below the cuffs; null when it is not one. Below the cuffs
 /// the body alone shows, its sides straight (the same width for a stretch), and just above them
-/// it steps out to body and sleeves together: laid out, a sleeve is a third or more of the body's
-/// width, so the body is under 0.7 of that. (A curved shirt-tail hem narrows bit by bit, with no
-/// straight stretch; a hem band or a blouson's waist narrows it less.)
-(double, double)? sleevesAlongBody(GarmentMask m, int top, int bot, double cx, double above) {
+/// it steps out to body and sleeves together: laid out, a sleeve is a fifth to a third of the
+/// body's width, so the body is 0.45 to 0.7 of that. Measured at the step itself, wherever the
+/// cuffs end. (A curved shirt-tail hem narrows bit by bit, with no straight stretch; a hem band or
+/// a blouson's waist narrows it less; a sash hanging below the hem is far narrower.)
+(double, double)? sleevesAlongBody(GarmentMask m, int top, int bot, double cx) {
   final hh = (bot - top).toDouble();
   if (hh < 20) return null;
   (double, double)? at(int y) => centreRun(m, y, cx);
@@ -410,7 +411,7 @@ Skeleton topSkeleton(GarmentMask m, List<V2> body, [List<V2>? wearer, bool strap
   final base = at(y1);
   if (base == null) return null;
   final b = base.$2 - base.$1;
-  if (b >= 0.7 * above || b <= 0.3 * above) return null;
+  if (b < 4) return null;
   // up from there while the sides stay where they are: the straight stretch below the cuffs
   var y = y1;
   while (y > top) {
@@ -418,10 +419,14 @@ Skeleton topSkeleton(GarmentMask m, List<V2> body, [List<V2>? wearer, bool strap
     if (r == null || (r.$1 - base.$1).abs() > 0.04 * b || (r.$2 - base.$2).abs() > 0.04 * b) break;
     y--;
   }
-  if (y1 - y < 0.06 * hh) return null;
-  // and just above it, the cuffs: out to the width of body and sleeves together
+  if (y1 - y < 0.06 * hh || y - top < 0.3 * hh) return null;
+  // and just above it, the cuffs: out to body and sleeves together, on both sides
   final step = at((y - 0.03 * hh).round());
-  if (step == null || step.$2 - step.$1 < b / 0.75) return null;
+  if (step == null) return null;
+  final all = step.$2 - step.$1;
+  if (b > 0.7 * all || b < 0.45 * all) return null;
+  final left = base.$1 - step.$1, right = step.$2 - base.$2;
+  if (left < 0.25 * (all - b) || right < 0.25 * (all - b)) return null;
   return base;
 }
 

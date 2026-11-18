@@ -280,7 +280,9 @@ class ItemDetail extends StatelessWidget {
                           kind: BtnKind.link,
                           small: true,
                           onTap: () {
-                            context.storeRead.putItems([item.copy()..style = 'tube top']);
+                            final s = context.storeRead, x = item.copy()..style = 'tube top';
+                            s.putItems([x]);
+                            s.syncLookPieces(x);
                             context.toast('${item.name} is a strapless top — it can be tried on');
                           },
                         ),

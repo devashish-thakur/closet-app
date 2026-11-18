@@ -50,6 +50,7 @@ class _EditItemState extends State<EditItem> {
       }
     }
     s.putItems([x]);
+    s.syncLookPieces(x);
     if (!mounted) return;
     context.toast('Saved');
     Navigator.pop(context);

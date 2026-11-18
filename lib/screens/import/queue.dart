@@ -52,8 +52,9 @@ class Found {
   String? style;
   Found(this.key, this.g, this.category, this.name);
 
-  /// Why it cannot be tried on as what it now is (see straight.dart); null when it can.
-  String? get notStraight => straightIssueFor(g.straightIssues, category, style ?? g.style);
+  /// Why it cannot be tried on as what it now is (see straight.dart); null when it can. (The
+  /// style the person gave is a top's: it counts only while it is one.)
+  String? get notStraight => straightIssueFor(g.straightIssues, category, category == Category.top ? (style ?? g.style) : g.style);
 
   Map<String, dynamic> toJson() => {
     'key': key,
@@ -119,7 +120,7 @@ class CutoutQueue extends ChangeNotifier {
         patterned: m['patterned'] as bool? ?? false,
         style: m['style'] as String?,
         joints: m['joints'] is List ? [for (final e in m['joints'] as List) (e as num).toDouble()] : null,
-        straightIssues: m['straight'] is Map ? {for (final e in (m['straight'] as Map).entries) '${e.key}': '${e.value}'} : const {},
+        straightIssues: m['straight'] is Map ? keptIssues({for (final e in (m['straight'] as Map).entries) '${e.key}': '${e.value}'}) : const {},
       );
       found.add(
         Found(m['key'] as String, g, categoryFrom(m['category'] as String), m['name'] as String)
@@ -253,7 +254,7 @@ class CutoutQueue extends ChangeNotifier {
           createdAt: now - k,
           name: f.name,
           category: f.category,
-          style: f.style ?? (f.category == _labelToCat[f.g.label] ? (f.g.style ?? _defaultStyle[f.category]) : _defaultStyle[f.category]),
+          style: (f.category == Category.top ? f.style : null) ?? (f.category == _labelToCat[f.g.label] ? (f.g.style ?? _defaultStyle[f.category]) : _defaultStyle[f.category]),
           colours: f.g.colours,
           warmth: f.category == Category.outer ? 2 : 1,
           image: png,

@@ -106,6 +106,31 @@ void main() {
     // the body is the part below the cuffs, so the shirt is its own size (not as wide as body
     // and sleeves together)
     expect(sk.bodyR! - sk.bodyL!, closeTo(120, 4));
+    // wherever the cuffs end (here three quarters down, among the rows the body is otherwise
+    // measured on)
+    for (final cuff in [200, 228, 240]) {
+      final b = Uint8List(w * h);
+      for (var y = 20; y < 300; y++) {
+        b.fillRange(y * w + 90, y * w + 210, 1);
+        if (y >= 30 && y < cuff) {
+          b.fillRange(y * w + 60, y * w + 90, 1);
+          b.fillRange(y * w + 210, y * w + 240, 1);
+        }
+      }
+      final k = fitGarment(GarmentMask(w, h, b), body, lower: false).skeleton;
+      expect(k.bodyR! - k.bodyL!, closeTo(120, 4), reason: 'cuffs at $cuff');
+    }
+    // a sash hanging below a tee's hem is not taken for its body
+    final t = Uint8List(w * h);
+    for (var y = 20; y < 300; y++) {
+      if (y < 260) t.fillRange(y * w + 90, y * w + 210, 1);
+      if (y >= 30 && y < 90) {
+        t.fillRange(y * w + 40, y * w + 90, 1);
+        t.fillRange(y * w + 210, y * w + 260, 1);
+      }
+      if (y >= 260) t.fillRange(y * w + 130, y * w + 170, 1);
+    }
+    expect(sleevesAlongBody(GarmentMask(w, h, t), 20, 299, 150), isNull);
     expect(sk.s, closeTo(f.shW * 1.24 / 120, 0.02));
     // the sleeves point down, along the arms
     final dir = sk.g[jLE] - sk.g[jLS];

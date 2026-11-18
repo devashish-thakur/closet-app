@@ -121,6 +121,11 @@ void main() {
     blobs['tube.png'] = File('$dir/tryon/tube.png').readAsBytesSync();
     // a long-sleeve shirt on a hanger, its sleeves hanging against its sides (drawn, in a real fabric)
     blobs['hanger.png'] = File('$dir/tryon/hanger.png').readAsBytesSync();
+    // real product photos: a long-sleeve tee and a 3/4-sleeve blouse, sleeves hanging against their sides
+    blobs['longtee.png'] = File('$dir/tryon/longtee.png').readAsBytesSync();
+    blobs['blouse34.png'] = File('$dir/tryon/blouse34.png').readAsBytesSync();
+    final longtee = TryPiece(name: 'Long-sleeve tee', image: 'longtee.png', category: Category.top, style: 'long sleeve');
+    final blouse34 = TryPiece(name: 'Blouse', image: 'blouse34.png', category: Category.top, style: 'blouse');
     final hanger = TryPiece(name: 'Shirt', image: 'hanger.png', category: Category.top, style: 'shirt');
     final cami = TryPiece(name: 'Cami', image: 'cami.png', category: Category.top, style: 'tank');
     final tube = TryPiece(name: 'Bandeau', image: 'tube.png', category: Category.top, style: 'tube top');
@@ -149,6 +154,8 @@ void main() {
       'polo_adjusted': [raised],
       'cami': [cami],
       'hanger': [hanger],
+      'longtee': [longtee],
+      'blouse34': [blouse34],
       'hanger_chinos': [hanger, chinos, sneaker],
       'tube': [tube],
       'tube_chinos': [tube, chinos, sneaker],

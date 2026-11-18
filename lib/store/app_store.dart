@@ -202,6 +202,25 @@ class AppStore extends ChangeNotifier {
   /// A look's piece was changed (an accessory's kind picked): saved, the look keeps its place.
   void lookPieceChanged() => _changed();
 
+  /// What the person changed on a closet item that came from a look (its style: a top marked
+  /// strapless; its straight-photo verdicts), carried back to the look's piece, so the look and
+  /// its try-on say the same as the item.
+  void syncLookPieces(Item it) {
+    var any = false;
+    for (final l in looks) {
+      for (final p in l.pieces) {
+        if (p.itemId != it.id) continue;
+        // (the verdicts belong to a picture: only while the piece still shows the item's)
+        final issues = p.image == it.image ? it.straightIssues : p.straightIssues;
+        if (p.style == it.style && mapEquals(p.straightIssues, issues)) continue;
+        p.style = it.style;
+        p.straightIssues = issues;
+        any = true;
+      }
+    }
+    if (any) _changed();
+  }
+
   /// Forget a look; its pictures go too, except cutouts that became closet items.
   Future<void> deleteLook(String id) async {
     final l = look(id);
@@ -819,6 +838,9 @@ class AppStore extends ChangeNotifier {
     final keep = settings;
     _fromJson(Map<String, dynamic>.from(j));
     settings = {...keep, ...settings};
+    // the restored pieces' straight-photo verdicts may be from an older check: work them out
+    // again (recheckStraight, at the next start or right after the restore)
+    settings.remove('straightCheck');
     _changed();
     await flush();
   }

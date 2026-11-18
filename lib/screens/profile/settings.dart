@@ -64,6 +64,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       } else {
         await store.importBackup(bytes: await f.readAsBytes());
       }
+      // the restored pieces may have been checked for straightness by an older version
+      unawaited(recheckStraight(store));
       if (mounted) context.toast('Closet restored');
     } catch (e) {
       if (mounted) context.toast(e is FormatException ? e.message : 'Could not read that file');

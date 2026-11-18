@@ -65,6 +65,7 @@ class FoundCard extends StatelessWidget {
                       label: (c) => catInfo(c).label,
                       onChanged: (c) {
                         f.category = c;
+                        f.style = null; // (a style the person gave belongs to what it was: "strapless" is a top's)
                         onChanged();
                       },
                     ),

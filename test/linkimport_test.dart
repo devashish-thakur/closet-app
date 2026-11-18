@@ -167,5 +167,11 @@ void main() {
     expect(titleNamesStrapless('Padded strapless bra'), isFalse);
     expect(titleNamesStrapless('Cotton round neck T-shirt | Tops, tubes & more'), isFalse);
     expect(titleNamesStrapless('YouTube merch tee'), isFalse);
+    // tube or strapless something that is not a top
+    expect(titleNamesStrapless('Women Black Ribbed Tube Skirt'), isFalse);
+    expect(titleNamesStrapless('Tube socks pack of 3'), isFalse);
+    expect(titleNamesStrapless('Strapless bodysuit'), isFalse);
+    expect(titleNamesStrapless('Strapless corset top'), isTrue);
+    expect(titleNamesStrapless('Ribbed bandeau'), isTrue);
   });
 }

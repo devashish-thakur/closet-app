@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
@@ -8,6 +10,7 @@ import '../logic/weather.dart';
 import '../models.dart';
 import '../nav.dart';
 import '../store/app_store.dart';
+import '../tryon/recheck.dart' show recheckStraight;
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import 'import.dart' show importQueue;

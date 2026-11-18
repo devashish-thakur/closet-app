@@ -6,7 +6,7 @@ import 'dart:math' as math;
 
 import '../engine/imageops.dart' show keepMajor;
 import '../models.dart' show Category;
-import 'compose.dart' show isClothesKind, kindBottom;
+import 'compose.dart' show isClothesKind, kindBottom, kindTop;
 import 'fit.dart';
 
 /// Why a garment's photo is not straight enough to try on, in words for the person; null when it
@@ -19,7 +19,8 @@ String? straightIssue(GarmentMask m, int kind, List<V2>? wearer, {bool full = fa
   if (!isClothesKind(kind)) return null;
   final issues = straightIssues(m, wearer);
   if (full) return issues['full'];
-  return kind == kindBottom ? issues['bottom'] : _topIssue(issues, style);
+  if (kind == kindBottom) return issues['bottom'];
+  return _topIssue(issues, kind == kindTop ? style : null);
 }
 
 /// A top that is a plain band round the chest, nothing over the shoulders: laid flat it is the
@@ -101,7 +102,7 @@ bool looksFolded(GarmentMask whole) {
   // is the body alone, much narrower; then the sleeves can be told apart and it is not folded
   final r75 = (y0 + 0.75 * hh).round();
   final cx = first[r75] < 0 ? m.w / 2 : (first[r75] + last[r75]) / 2;
-  if (sleevesAlongBody(m, y0, y1, cx, body.toDouble()) != null) return false;
+  if (sleevesAlongBody(m, y0, y1, cx) != null) return false;
   // below the collar it fills its box: no gaps between sleeves and body
   var x0 = m.w, x1 = -1;
   for (var y = from; y <= y1; y++) {
@@ -113,12 +114,23 @@ bool looksFolded(GarmentMask whole) {
   return below / ((y1 - from + 1) * (x1 - x0 + 1)) >= 0.9;
 }
 
+/// Verdicts as kept by an older version: those from versions that kept a top that looks folded
+/// under 'top' (it is now kept apart, as 'folded', so a strapless top is not refused for it).
+Map<String, String> keptIssues(Map<String, String> m) {
+  final top = m['top'];
+  if (top == null || !top.startsWith('it looks folded')) return m;
+  return {...m}
+    ..remove('top')
+    ..['folded'] = top;
+}
+
 /// The verdict for a garment of category [c] and [style] (see [straightIssues]); null when it is
 /// straight, not known, or not fitted at all (shoes, accessories).
 String? straightIssueFor(Map<String, String>? issues, Category c, [String? style]) => issues == null
     ? null
     : switch (c) {
-        Category.top || Category.outer => _topIssue(issues, style),
+        Category.top => _topIssue(issues, style),
+        Category.outer => _topIssue(issues, null), // (a jacket is never strapless)
         Category.bottom => issues['bottom'],
         Category.dress => issues['full'],
         _ => null,

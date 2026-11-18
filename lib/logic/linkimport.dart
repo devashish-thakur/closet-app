@@ -357,8 +357,12 @@ String? accessoryKindFromTitle(String title) {
 
 /// Whether a shop page's title names a strapless top ("Ribbed bandeau top", "Women tube top",
 /// "Strapless crop top"): laid flat it looks folded, and it is worn across the chest, so it is
-/// kept with that style. Only the product's own part of the title counts (before "|" or " - ").
+/// kept with that style. Only the product's own part of the title counts (before "|" or " - "). A
+/// bandeau is a top; "tube" or "strapless" only with a top named ("tube skirt", "tube socks",
+/// "strapless bodysuit" are not), and never a dress, a bra or a swimsuit.
 bool titleNamesStrapless(String title) {
   final product = title.toLowerCase().split(RegExp(r'\s*\|\s*|\s+[\-–—]\s+')).first;
-  return RegExp(r'\b(tube|bandeau|strapless)\b').hasMatch(product) && !RegExp(r'\b(dress|gown|bra|jumpsuit)\b').hasMatch(product);
+  if (RegExp(r'\b(dress|dresses|gown|bra|bras|jumpsuit|playsuit|romper|skirt|skirts|socks?|bodysuit|swimsuit|leggings|pants|trousers|shorts)\b').hasMatch(product)) return false;
+  if (RegExp(r'\bbandeau\b').hasMatch(product)) return true;
+  return RegExp(r'\b(tube|strapless)\b').hasMatch(product) && RegExp(r'\b(top|tops|crop|corset|bustier|blouse|bralette)\b').hasMatch(product);
 }

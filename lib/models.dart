@@ -1,6 +1,6 @@
 // Data the app keeps on the phone, and the shop feed format.
 import 'engine/colors.dart';
-import 'tryon/straight.dart' show straightIssueFor;
+import 'tryon/straight.dart' show keptIssues, straightIssueFor;
 
 enum Category { top, bottom, dress, outer, shoes, accessory }
 
@@ -148,7 +148,7 @@ class Item {
 /// the first version that kept it).
 Map<String, String>? _issues(Map<String, dynamic> j) {
   final m = j['straight'];
-  if (m is Map) return {for (final e in m.entries) '${e.key}': '${e.value}'};
+  if (m is Map) return keptIssues({for (final e in m.entries) '${e.key}': '${e.value}'});
   final old = j['notStraight'];
   if (old is! String) return null;
   return switch (j['category']) {

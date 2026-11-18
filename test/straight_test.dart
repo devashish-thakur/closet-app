@@ -204,6 +204,12 @@ void main() {
     expect(it.notStraight, contains('folded'));
     it.style = 'tube top';
     expect(it.notStraight, isNull);
+    // a jacket is never strapless; and a folded verdict kept by an older version (under 'top')
+    // is read as one
+    expect(straightIssueFor(issues, Category.outer, 'tube top'), contains('folded'));
+    final old = Item.fromJson({'id': 'o', 'createdAt': 1, 'name': 'Top', 'category': 'top', 'style': 'tube top', 'colours': [], 'straight': {'top': 'it looks folded, or its sleeves are tucked in'}});
+    expect(old.straightIssues!.containsKey('folded'), isTrue);
+    expect(old.notStraight, isNull);
     // (one at an angle is not straight whatever its style)
     expect(straightIssueFor(straightIssues(tee(angle: 0.35), null), Category.top, 'tube top'), contains('not photographed straight'));
     // the tee laid out with its sleeves; a cami (straps above its body)

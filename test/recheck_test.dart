@@ -38,4 +38,24 @@ void main() {
     });
     await t.runAsync(s.flush);
   });
+
+  test('a closet item marked strapless says so on the look it came from too; a restored backup is checked again', () async {
+    final s = AppStore(storage: MemStorage());
+    await s.load();
+    final png = await s.putBlob(teePng(40, 48, 240, 200, 40), 'png');
+    const folded = {'folded': 'it looks folded'};
+    s.putLook(SavedLook(id: 'l', createdAt: 1, name: 'Beach', pieces: [LookPiece(image: png, w: 40, h: 48, category: Category.top, name: 'Yellow top', colours: [], straightIssues: folded)..itemId = 'i']));
+    s.putItems([Item(id: 'i', createdAt: 1, name: 'Yellow top', category: Category.top, colours: [], image: png, straightIssues: folded)]);
+    expect(s.looks.single.pieces.single.notStraight, isNotNull);
+    final x = s.item('i')!.copy()..style = 'tube top';
+    s.putItems([x]);
+    s.syncLookPieces(x);
+    expect(s.looks.single.pieces.single.style, 'tube top');
+    expect(s.looks.single.pieces.single.notStraight, isNull);
+    // a restore: what was checked before is checked again
+    s.setSetting('straightCheck', straightCheckVersion);
+    await s.importAll(await s.exportAll());
+    expect(s.setting<int>('straightCheck', 0), 0);
+    await s.flush();
+  });
 }
