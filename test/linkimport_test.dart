@@ -37,6 +37,10 @@ void main() {
     expect(accessoryKindFromTitle('Belted Midi Dress'), isNull);
     expect(accessoryKindFromTitle('Anarkali Kurta with Dupatta'), isNull);
     expect(accessoryKindFromTitle('Summer look'), isNull);
+    // things near a kind that are not it
+    for (final t in ['Gold-Plated Ear Cuff for Women', 'Men Silver-Toned Cuff Links', 'Men Joggers with Elastic Cuff', 'Pack of 3 Anklet Socks', 'Watch Box Organiser', 'Watch Winder', 'Bangle Box']) {
+      expect(accessoryKindFromTitle(t), isNull, reason: t);
+    }
   });
 
   test('finds the link in shared text', () {

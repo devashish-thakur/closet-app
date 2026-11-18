@@ -288,13 +288,14 @@ const _kindWords = {
     'chandbalis', 'bali', 'balis',
   },
   'jewellery': {'jewellery', 'jewelry'},
-  'bracelet': {'bangle', 'bangles', 'bracelet', 'bracelets', 'kada', 'kadas', 'cuff'},
+  'bracelet': {'bangle', 'bangles', 'bracelet', 'bracelets', 'kada', 'kadas'},
   'watch': {'watch', 'watches', 'smartwatch'},
   'anklet': {'anklet', 'anklets', 'payal', 'payals', 'pajeb'},
   // worn on a finger or on the back, or carried: not placed by the try-on; and
   // clothes (a page selling a "cap sleeve top" does not sell a cap)
   '': {
-    'ring', 'rings', 'backpack', 'backpacks', 'wallet', 'wallets', //
+    'ring', 'rings', 'backpack', 'backpacks', 'wallet', 'wallets', 'cuff', 'cuffs', 'links', 'socks', 'sock', 'stockings', //
+    'box', 'boxes', 'winder', 'charger', 'cable', 'organiser', 'organizer', 'case', 'stand', 'holder', 'joggers', 'trackpants', //
     'top', 'tops', 'tee', 'tshirt', 'shirt', 'shirts', 'blouse', 'kurta', 'kurti', 'kurtas', 'kurtis', 'dress', 'dresses', //
     'gown', 'saree', 'sari', 'jeans', 'trousers', 'pants', 'skirt', 'skirts', 'shorts', 'leggings', 'palazzo', 'jacket', 'coat', 'blazer', //
     'sweater', 'hoodie', 'cardigan',

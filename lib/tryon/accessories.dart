@@ -25,6 +25,16 @@ List<(Rect, int)> _parts(GarmentMask m) {
     out.add((Rect.fromLTRB(comp.x0[l].toDouble(), comp.y0[l].toDouble(), comp.x1[l] + 1.0, comp.y1[l] + 1.0), comp.area[l]));
   }
   out.sort((a, b) => b.$2.compareTo(a.$2));
+  if (out.isEmpty) {
+    // nothing that big: a thin piece (a wire bangle, a fine chain) is still the piece
+    var best = 0;
+    for (var l = 1; l < comp.n; l++) {
+      if (comp.area[l] > (best == 0 ? 0 : comp.area[best])) best = l;
+    }
+    if (best > 0 && comp.area[best] >= 20) {
+      out.add((Rect.fromLTRB(comp.x0[best].toDouble(), comp.y0[best].toDouble(), comp.x1[best] + 1.0, comp.y1[best] + 1.0), comp.area[best]));
+    }
+  }
   return out;
 }
 
@@ -397,13 +407,16 @@ List<Placement> jewelPlacements(GarmentMask m, List<V2> body, List<V2>? head, {S
 ///
 /// [shows]: whether the person's left and right hands (ankles, for an anklet) can be seen in
 /// the photo (see [handShows], [ankleShows]); one that is hidden (arms crossed, a hand in a
-/// pocket, trousers to the floor) gets nothing.
+/// pocket, trousers to the floor) gets nothing. [covered]: whether the new clothes cover a wrist
+/// or ankle (its joint, and the point on it): a long sleeve, trousers to the floor. Nothing goes
+/// there either.
 List<Placement> wristPlacements(
   GarmentMask m,
   List<V2> body, {
   String? form,
   ({bool left, bool right}) shows = (left: true, right: true),
   LimbFit? fit,
+  bool Function(Offset at, int joint)? covered,
 }) {
   final parts = _parts(m);
   if (parts.isEmpty) return const [];
@@ -439,10 +452,16 @@ List<Placement> wristPlacements(
   }
   if (form == 'watch') {
     final band = shows.left ? at(jLE, jLW) : null;
-    if (band == null) return const [];
-    // the face and the start of the strap: the middle half along the strap
-    final upright = all.height >= all.width;
+    if (band == null || (covered?.call(band.c, jLW) ?? false)) return const [];
     final len = 1.1 * band.width;
+    // just the face (or the strap closed round it): all of it, about as wide as the wrist
+    final aspect = all.height / all.width;
+    if (aspect > 0.6 && aspect < 1.6) {
+      final w = 0.95 * band.width;
+      return [Placement(all, Rect.fromCenter(center: band.c, width: w, height: w * aspect), angle: band.angle)];
+    }
+    // the face and the start of the strap: the middle half along the strap
+    final upright = aspect >= 1;
     if (upright) {
       final src = Rect.fromLTRB(all.left, all.center.dy - 0.25 * all.height, all.right, all.center.dy + 0.25 * all.height);
       final thick = math.min(len * src.width / src.height, 1.0 * band.width);
@@ -467,7 +486,7 @@ List<Placement> wristPlacements(
   final out = <Placement>[];
   for (final (j0, j1, k) in limbs) {
     final band = ankle ? atAnkle(j0, j1) : at(j0, j1);
-    if (band != null) _round(m, pieces[k], band, out);
+    if (band != null && !(covered?.call(band.c, j1) ?? false)) _round(m, pieces[k], band, out);
   }
   return out;
 }
@@ -488,14 +507,58 @@ void _round(GarmentMask m, Rect r, ({Offset c, double width, double angle}) band
     return;
   }
   // a ring: its front is seen face on, a band across the limb, curving away at the ends. That is
-  // the bottom of the ring in the photo (its middle, where it runs nearly level), as deep on the
-  // limb as the ring is thick for its size (never under two pixels: a small person's anklet still
-  // shows)
-  final t = math.max(1.0, _bottomThickness(m, r)), d = r.width;
-  final strip = Rect.fromLTRB(r.left + 0.2 * d, math.max(r.top, r.bottom - t - 0.1 * d), r.right - 0.2 * d, r.bottom);
+  // the bottom of the ring in the photo (its middle, where it runs nearly level: as far out as it
+  // stays within twice its thickness of the bottom), as deep on the limb as the ring is thick for
+  // its size, never under two pixels (a small person's anklet, a wire bangle still show). An open
+  // ring (a cuff, a kada) with its gap at the bottom shows its top, turned over.
+  final d = r.width, rad = d / 2;
+  final atBottom = _gapAt(m, r, bottom: true) == false;
+  final t = math.max(1.0, _edgeThickness(m, r, bottom: atBottom));
+  final half = math.min(0.3 * d, math.sqrt(2 * rad * t));
+  final strip = atBottom
+      ? Rect.fromLTRB(r.center.dx - half, math.max(r.top, r.bottom - 2 * t), r.center.dx + half, r.bottom)
+      : Rect.fromLTRB(r.center.dx - half, r.top, r.center.dx + half, math.min(r.bottom, r.top + 2 * t));
   final depth = math.max(2.0, 1.25 * band.width * t / d);
   final h = math.min(strip.height * depth / t, 0.5 * band.width);
-  out.add(Placement(strip, Rect.fromCenter(center: band.c, width: 1.15 * band.width, height: h), angle: band.angle));
+  out.add(
+    Placement(
+      strip,
+      Rect.fromCenter(center: band.c, width: 1.15 * band.width, height: h),
+      // (turned over: half a turn and flipped left to right)
+      angle: atBottom ? band.angle : band.angle + math.pi,
+      mirror: !atBottom,
+    ),
+  );
+}
+
+/// Is there a gap in the ring in [r] at its bottom (or top), in the middle (an open cuff)? Null
+/// when there is no ring there at all.
+bool? _gapAt(GarmentMask m, Rect r, {required bool bottom}) {
+  final x = r.center.dx.round().clamp(0, m.w - 1);
+  final reach = (0.15 * r.height).round().clamp(1, m.h);
+  for (var k = 0; k < reach; k++) {
+    final y = bottom ? r.bottom.round() - 1 - k : r.top.round() + k;
+    if (y < 0 || y >= m.h) continue;
+    if (m.a[y * m.w + x] != 0) return false;
+  }
+  return true;
+}
+
+/// How thick the ring in [r] is at the bottom (or top), in the middle (pixels of [m]).
+double _edgeThickness(GarmentMask m, Rect r, {required bool bottom}) {
+  final x = r.center.dx.round().clamp(0, m.w - 1);
+  var y = bottom ? math.min(m.h - 1, r.bottom.round() - 1) : math.max(0, r.top.round());
+  final step = bottom ? -1 : 1;
+  bool inside(int y) => y >= 0 && y < m.h && y >= r.top && y < r.bottom;
+  while (inside(y) && m.a[y * m.w + x] == 0) {
+    y += step;
+  }
+  var n = 0;
+  while (inside(y) && m.a[y * m.w + x] != 0) {
+    n++;
+    y += step;
+  }
+  return n.toDouble();
 }
 
 /// Can the person's hand at the end of this forearm be seen in the photo ([rgba]: its pixels)?
@@ -570,6 +633,9 @@ LimbFit limbFit(Uint8List rgba, int w, int h, List<V2>? head) {
       }
     }
     if (best == null || bestD * step > 0.5 * guess) return null;
+    // a run reaching the end of where it looked runs on into something else (a bare thigh
+    // beside the wrist): not this limb
+    if (best.$1 == 0 || best.$2 >= n - 1) return null;
     // (the shaded side of a limb is darker and greyer than the face: a little more than the
     // skin found is limb)
     final width = 1.15 * (best.$2 - best.$1 + 1) * step;
@@ -615,16 +681,3 @@ void _disc(int w, int h, V2 c, double r, void Function(int i) f) {
   }
 }
 
-/// How thick the ring in [r] is at the bottom, in the middle (pixels of [m]).
-double _bottomThickness(GarmentMask m, Rect r) {
-  final x = r.center.dx.round().clamp(0, m.w - 1);
-  var y = math.min(m.h - 1, r.bottom.round() - 1), n = 0;
-  while (y >= 0 && y >= r.top && m.a[y * m.w + x] == 0) {
-    y--;
-  }
-  while (y >= 0 && y >= r.top && m.a[y * m.w + x] != 0) {
-    n++;
-    y--;
-  }
-  return n.toDouble();
-}

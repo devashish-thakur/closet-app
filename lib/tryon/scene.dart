@@ -13,6 +13,7 @@ import '../models.dart';
 import 'accessories.dart';
 import 'compose.dart';
 import 'fit.dart';
+import 'pose.dart' show BodyPose, tryOnPoseProblem;
 import 'straight.dart';
 
 /// One thing to put on: a cutout and what it is.
@@ -401,6 +402,8 @@ Future<TryOnScene> buildTryOn(
     }
   }
   final ordered = [...pieces]..sort((a, b) => a.kind.compareTo(b.kind));
+  // a photo in the try-on pose (every photo taken now is)
+  final inPose = tryOnPoseProblem(BodyPose(joints, List.filled(jointCount, 1.0), 1, w, h)) == null;
   final layers = <ComposeLayer>[];
   // what each new garment should cover: the person's own top / bottoms; an outer layer also
   // covers the new tops under it
@@ -448,8 +451,25 @@ Future<TryOnScene> buildTryOn(
             form: p.style,
             shows: p.style == 'anklet'
                 ? (left: ankleShows(photoPx, w, h, joints, jLK, jLA, head), right: ankleShows(photoPx, w, h, joints, jRK, jRA, head))
+                // in the try-on pose the hands are out at the sides, in view; an older photo is checked
+                : inPose
+                ? (left: true, right: true)
                 : (left: handShows(photoPx, w, h, joints, jLE, jLW, head), right: handShows(photoPx, w, h, joints, jRE, jRW, head)),
             fit: limbFit(photoPx, w, h, head),
+            covered: (c, joint) {
+              if (joint == jLW || joint == jRW) {
+                // a wrist: covered when a new sleeve reaches it (a top drawn under the arm beside
+                // the body does not count: the arm comes in front of it)
+                final side = joint == jLW ? 0 : 1;
+                final (s0, e0) = side == 0 ? (jLS, jLE) : (jRS, jRE);
+                final upper = (joints[e0] - joints[s0]).len, fore = (joints[joint] - joints[e0]).len;
+                return layers.any((l) => isTopKind(l.kind) && l.sleeve[side] >= upper + 0.9 * fore);
+              }
+              final x = c.dx.round(), y = c.dy.round();
+              if (x < 0 || y < 0 || x >= w || y >= h) return false;
+              final i = (y * w + x) * 4 + 3;
+              return layers.any((l) => isClothesKind(l.kind) && l.rgba[i] > 127);
+            },
           ),
           _ => [?bagPlacement(mask, joints)],
         };

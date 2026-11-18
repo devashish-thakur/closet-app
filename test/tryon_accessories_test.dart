@@ -375,9 +375,9 @@ void main() {
       expect(one.dst.width, closeTo(1.15 * wristW, 0.5));
       // its front, face on: the middle of the bottom of the ring, a band across the wrist as deep
       // as the ring is thick for its size
-      expect(one.src, const Rect.fromLTRB(20, 78, 80, 100));
+      expect(one.src, const Rect.fromLTRB(20, 76, 80, 100));
       final depth = 1.25 * wristW * 12 / 100;
-      expect(one.dst.height, closeTo(22 * depth / 12, 0.5));
+      expect(one.dst.height, closeTo(2 * depth, 0.5));
       final pair = wristPlacements(mask(250, 100, [
         [0, 0, 100, 100],
         [150, 0, 250, 100],
@@ -494,6 +494,59 @@ void main() {
         [0, 70, 60, 130],
       ]), body, form: 'watch', fit: fit).single;
       expect(p.dst.center.dx, closeTo(198, 1.5));
+    });
+
+    test('review fixes: a wire bangle shows; an open cuff shows its top; covered limbs and a face-only watch', () {
+      // a wire bangle 3 px thick on a 300 px ring, alone in its cutout (smaller than the usual
+      // smallest piece): placed, at least two pixels deep, from a shallow strip
+      final wire = <List<int>>[];
+      for (var a = 0; a < 360; a += 1) {
+        final x = (150 + 148 * math.cos(a * math.pi / 180)).round(), y = (150 + 148 * math.sin(a * math.pi / 180)).round();
+        wire.add([x - 1, y - 1, x + 2, y + 2]);
+      }
+      final thin = wristPlacements(mask(600, 600, wire), body, form: 'bracelet').single;
+      expect(thin.dst.height, greaterThanOrEqualTo(2 * 0.99));
+      expect(thin.src.height, lessThan(12));
+      // an open cuff with its gap at the bottom: its top, turned over
+      final cuff = wristPlacements(mask(100, 100, [
+        [0, 0, 100, 12],
+        [0, 0, 12, 100],
+        [88, 0, 100, 100],
+        [0, 88, 35, 100],
+        [65, 88, 100, 100],
+      ]), body, form: 'bracelet').single;
+      expect(cuff.src.top, 0);
+      expect(cuff.mirror, isTrue);
+      // the new clothes cover the wrist: nothing there
+      final ring = mask(100, 100, [
+        [0, 0, 100, 12],
+        [0, 88, 100, 100],
+        [0, 0, 12, 100],
+        [88, 0, 100, 100],
+      ]);
+      expect(wristPlacements(ring, body, form: 'bracelet', covered: (_, _) => true), isEmpty);
+      expect(wristPlacements(ring, body, form: 'anklet', covered: (_, _) => true), isEmpty);
+      expect(wristPlacements(ring, body, form: 'bracelet', covered: (_, j) => j == jLA), isNotEmpty);
+      // a watch photographed face on (no strap above and below): all of it, not half
+      final face = wristPlacements(mask(100, 110, [
+        [0, 0, 100, 110],
+      ]), body, form: 'watch').single;
+      expect(face.src, const Rect.fromLTRB(0, 0, 100, 110));
+    });
+
+    test('review fix: a skin run that reaches the end of where it looked is another limb, not this one', () {
+      const w = 300, h = 600;
+      final px = Uint8List(w * h * 4);
+      for (var i = 0; i < w * h; i++) {
+        px.setRange(i * 4, i * 4 + 4, [120, 120, 120, 255]);
+      }
+      // a bare thigh starting just beside the (sleeved) wrist and running on past where it looks
+      for (var y = 250; y < 320; y++) {
+        for (var x = 211; x < 300; x++) {
+          px.setRange((y * w + x) * 4, (y * w + x) * 4 + 4, [205, 150, 120, 255]);
+        }
+      }
+      expect(limbFit(px, w, h, null)(const V2(205, 280), const V2(1, 0), 14), isNull);
     });
   });
 }
