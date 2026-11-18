@@ -53,7 +53,7 @@ Future<void> keepBody(AppStore s, BodyRead r) async {
   final rgb = crop.rgb;
   final jpg = kIsWeb ? _jpg(w, h, rgb) : await Isolate.run(() => _jpg(w, h, rgb));
   final key = await s.putBlob(jpg, 'jpg');
-  final head = r.pose!.head;
+  final head = r.pose!.head, hands = r.pose!.hands;
   await s.setTryOnBody(
     TryOnBody(
       key,
@@ -61,6 +61,7 @@ Future<void> keepBody(AppStore s, BodyRead r) async {
       h,
       jointsToList([for (final p in joints) V2(p.x - x0, p.y - y0)]),
       head: head.length == 5 ? jointsToList([for (final p in head) V2(p.x - x0, p.y - y0)]) : null,
+      hands: hands.length == 6 ? jointsToList([for (final p in hands) V2(p.x - x0, p.y - y0)]) : null,
     ),
   );
   // phones do this in the background straight away; a browser has one thread, so the try-on
@@ -592,7 +593,7 @@ class _TryOnScreenState extends State<TryOnScreen> {
             Banner2("${p.name} can't be tried on: its photo is not straight — ${sc!.notStraight[p.image]}. $straightFix", tone: Tone.warn, icon: I.info),
           if (notShown.any((p) => !sc!.notStraight.containsKey(p.image)))
             Text(
-              'Not shown: ${notShown.where((p) => !sc!.notStraight.containsKey(p.image)).map((p) => p.name).join(', ')} (an accessory needs its kind set on the item; a hat or earrings need a try-on photo taken in this version)',
+              'Not shown: ${notShown.where((p) => !sc!.notStraight.containsKey(p.image)).map((p) => p.name).join(', ')} (an accessory needs its kind set on the item; a hat, earrings or a ring need a try-on photo taken in this version)',
               style: T.tinyMuted,
             ),
           if (body.loose)

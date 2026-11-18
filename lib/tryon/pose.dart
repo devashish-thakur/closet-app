@@ -23,7 +23,11 @@ class BodyPose {
 
   /// The head: nose, the person's left ear, right ear, left eye, right eye (photo pixels).
   final List<V2> head;
-  BodyPose(this.joints, this.seen, this.score, this.w, this.h, {this.next, this.head = const []});
+
+  /// The hands: the person's left pinky, index and thumb, then the right ones (photo pixels; the
+  /// network's rough points round the knuckles).
+  final List<V2> hands;
+  BodyPose(this.joints, this.seen, this.score, this.w, this.h, {this.next, this.head = const [], this.hands = const []});
 
   Map<String, dynamic> toJson() => {'joints': jointsToList(joints), 'seen': seen, 'score': score, 'w': w, 'h': h};
   static BodyPose? fromJson(Object? j) {
@@ -122,11 +126,14 @@ Future<BodyPose?> estimatePose(RGBImage img, PoseNet net, {int passes = 8, (doub
     img.h,
     next: next,
     head: [for (final k in _headPoints) V2(found[k * 5], found[k * 5 + 1])],
+    hands: [for (final k in _handPoints) V2(found[k * 5], found[k * 5 + 1])],
   );
 }
 
 // the network's points for the nose, left ear, right ear, left eye, right eye
 const _headPoints = [0, 7, 8, 2, 5];
+// and for the left pinky, index, thumb, then the right ones
+const _handPoints = [17, 19, 21, 18, 20, 22];
 
 /// What stops a photo from working as a try-on photo, in words for the person; null when it is fine.
 /// The try-on takes one pose only, the one garments are fitted for: the whole body, facing the

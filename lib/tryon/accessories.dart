@@ -512,7 +512,9 @@ void _round(GarmentMask m, Rect r, ({Offset c, double width, double angle}) band
   // its size, never under two pixels (a small person's anklet, a wire bangle still show). An open
   // ring (a cuff, a kada) with its gap at the bottom shows its top, turned over.
   final d = r.width, rad = d / 2;
-  final atBottom = _gapAt(m, r, bottom: true) == false;
+  // (the bottom, unless there is a gap there or the top is much the heavier: a ring's stone)
+  final heavyTop = _gapAt(m, r, bottom: false) == false && _edgeThickness(m, r, bottom: false) > 1.5 * _edgeThickness(m, r, bottom: true);
+  final atBottom = _gapAt(m, r, bottom: true) == false && !heavyTop;
   final t = math.max(1.0, _edgeThickness(m, r, bottom: atBottom));
   final half = math.min(0.3 * d, math.sqrt(2 * rad * t));
   final strip = atBottom
@@ -681,3 +683,32 @@ void _disc(int w, int h, V2 c, double r, void Function(int i) f) {
   }
 }
 
+
+/// A ring on the ring finger of the person's left hand (the right when the left cannot be told):
+/// a band across the finger, a little beyond the knuckles, as wide as a finger; its heavier side
+/// (the stone) showing. [hands]: the left pinky, index and thumb, then the right ones (see
+/// BodyPose.hands); without them nothing is placed.
+List<Placement> ringPlacements(GarmentMask m, List<V2> body, List<V2>? hands) {
+  if (hands == null || hands.length < 6) return const [];
+  final parts = _parts(m);
+  if (parts.isEmpty) return const [];
+  var all = parts.first.$1;
+  for (final p in parts.skip(1)) {
+    all = all.expandToInclude(p.$1);
+  }
+  for (final (wr, pinky, index) in [(jLW, hands[0], hands[1]), (jRW, hands[3], hands[4])]) {
+    final w = body[wr];
+    final span = (index - pinky).len, knuckles = (index + pinky) / 2;
+    final palm = (knuckles - w).len;
+    if (palm < 3) continue; // (this hand's points are not to be trusted)
+    final dir = (knuckles - w).unit;
+    // index, middle, ring, little finger: the ring finger two thirds of the way to the little one
+    final knuckle = index + (pinky - index) * 0.67;
+    final at = knuckle + dir * (0.35 * palm);
+    final finger = math.max(2.0, math.max(0.22 * span, 0.18 * palm));
+    final out = <Placement>[];
+    _round(m, all, (c: Offset(at.x, at.y), width: finger, angle: math.atan2(dir.y, dir.x) - math.pi / 2), out);
+    return out;
+  }
+  return const [];
+}

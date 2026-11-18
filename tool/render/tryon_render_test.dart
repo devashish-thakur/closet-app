@@ -100,6 +100,7 @@ void main() {
       (meta['joints'] as List).map((e) => (e as num).toDouble()).toList(),
       clothes: key,
       head: (meta['head'] as List?)?.map((e) => (e as num).toDouble()).toList(),
+      hands: (meta['hands'] as List?)?.map((e) => (e as num).toDouble()).toList(),
     );
   }
 
@@ -133,6 +134,8 @@ void main() {
     final bangle = TryPiece(name: 'Bangle', image: 'bangle.png', category: Category.accessory, style: 'bracelet');
     blobs['anklet.png'] = File('$dir/tryon/anklet.png').readAsBytesSync();
     final anklet = TryPiece(name: 'Anklet', image: 'anklet.png', category: Category.accessory, style: 'anklet');
+    blobs['ring.png'] = File('$dir/tryon/ring.png').readAsBytesSync();
+    final ring = TryPiece(name: 'Ring', image: 'ring.png', category: Category.accessory, style: 'ring');
     final raised = TryPiece(name: 'Polo', image: polo.image, category: Category.top, joints: polo.joints, w: polo.w, h: polo.h, adjust: const FitAdjust(up: 3, size: 2, length: -3));
     final looks = {
       'polo_adjusted': [raised],
@@ -144,6 +147,7 @@ void main() {
       'blouse_jewellery': [blouse, floral, necklace, earrings, sneaker],
       'tee_wrist': [tee, chinos, watch, bangle, sneaker],
       'anklet': [tee, anklet, bangle, watch],
+      'ring': [tee, ring],
       'tee': [tee],
       'blouse': [blouse],
       'polo': [polo],

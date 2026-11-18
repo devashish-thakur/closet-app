@@ -291,10 +291,11 @@ const _kindWords = {
   'bracelet': {'bangle', 'bangles', 'bracelet', 'bracelets', 'kada', 'kadas'},
   'watch': {'watch', 'watches', 'smartwatch'},
   'anklet': {'anklet', 'anklets', 'payal', 'payals', 'pajeb'},
-  // worn on a finger or on the back, or carried: not placed by the try-on; and
+  'ring': {'ring', 'rings'},
+  // worn on the back or carried: not placed by the try-on; and
   // clothes (a page selling a "cap sleeve top" does not sell a cap)
   '': {
-    'ring', 'rings', 'backpack', 'backpacks', 'wallet', 'wallets', 'cuff', 'cuffs', 'links', 'socks', 'sock', 'stockings', //
+    'backpack', 'backpacks', 'wallet', 'wallets', 'cuff', 'cuffs', 'links', 'socks', 'sock', 'stockings', 'keyring', 'keyrings', //
     'box', 'boxes', 'winder', 'charger', 'cable', 'organiser', 'organizer', 'case', 'stand', 'holder', 'joggers', 'trackpants', //
     'top', 'tops', 'tee', 'tshirt', 'shirt', 'shirts', 'blouse', 'kurta', 'kurti', 'kurtas', 'kurtis', 'dress', 'dresses', //
     'gown', 'saree', 'sari', 'jeans', 'trousers', 'pants', 'skirt', 'skirts', 'shorts', 'leggings', 'palazzo', 'jacket', 'coat', 'blazer', //
@@ -310,10 +311,10 @@ const _shoeWords = {
 };
 
 /// The kind of accessory a shop page sells, from its title: 'bag', 'belt', 'scarf', 'hat',
-/// 'necklace', 'earrings', 'jewellery' (a set of both), 'bracelet', 'watch' or 'anklet'. The product is named in the first part
+/// 'necklace', 'earrings', 'jewellery' (a set of both), 'bracelet', 'watch', 'anklet' or 'ring'. The product is named in the first part
 /// of the title (not the shop's department after it), before "for …" or "with …"; the last kind
 /// named there wins ("Chain strap sling bag" is a bag). Null when it names none, or names shoes,
-/// clothes, or something the try-on does not place (a ring, a backpack, a wallet).
+/// clothes, or something the try-on does not place (a backpack, a wallet).
 String? accessoryKindFromTitle(String title) {
   String? kindOf(String w) {
     for (final e in _kindWords.entries) {

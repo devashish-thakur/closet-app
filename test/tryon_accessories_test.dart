@@ -548,5 +548,27 @@ void main() {
       }
       expect(limbFit(px, w, h, null)(const V2(205, 280), const V2(1, 0), 14), isNull);
     });
+
+    test('a ring goes on the ring finger of the left hand, its stone showing; without the hands, nowhere', () {
+      // the left hand hangs below the left wrist (205, 285): little finger, index, thumb knuckles
+      final hands = [const V2(214, 318), const V2(198, 318), const V2(195, 305), const V2(86, 318), const V2(102, 318), const V2(105, 305)];
+      // a gold ring with a stone at the top (heavier there)
+      final ring = mask(100, 110, [
+        [0, 10, 100, 22],
+        [0, 98, 100, 110],
+        [0, 10, 12, 110],
+        [88, 10, 100, 110],
+        [35, 0, 65, 30],
+      ]);
+      final p = ringPlacements(ring, body, hands).single;
+      // two thirds of the way from the index knuckle to the little one, a little further down
+      expect(p.dst.center.dx, closeTo(198 + 0.67 * 16, 1.5));
+      expect(p.dst.center.dy, greaterThan(318));
+      expect(p.dst.center.dy, lessThan(330));
+      // its top (the stone), turned over
+      expect(p.src.top, 0); // (the stone is the top of it)
+      expect(p.mirror, isTrue);
+      expect(ringPlacements(ring, body, null), isEmpty);
+    });
   });
 }

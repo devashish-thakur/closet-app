@@ -30,7 +30,7 @@ const stylesByCategory = {
   Category.dress: ['dress', 'jumpsuit'],
   Category.outer: ['jacket', 'overshirt', 'blazer', 'cardigan', 'coat'],
   Category.shoes: ['sneakers', 'loafers', 'boots', 'sandals', 'heels'],
-  Category.accessory: ['bag', 'belt', 'scarf', 'hat', 'necklace', 'earrings', 'bracelet', 'watch', 'anklet', 'jewellery'],
+  Category.accessory: ['bag', 'belt', 'scarf', 'hat', 'necklace', 'earrings', 'bracelet', 'watch', 'anklet', 'ring', 'jewellery'],
 };
 
 List<String> _strs(Object? v) => v == null ? <String>[] : (v as List).map((e) => e.toString()).toList();
@@ -156,8 +156,12 @@ class TryOnBody {
   /// The head (nose, left ear, right ear, left eye, right eye: x, y pairs), for a hat; null for
   /// photos kept before it was noted.
   final List<double>? head;
-  TryOnBody(this.photo, this.w, this.h, this.joints, {this.clothes, this.loose = false, this.head});
-  TryOnBody withClothes(String? key, {bool loose = false}) => TryOnBody(photo, w, h, joints, clothes: key, loose: loose, head: head);
+
+  /// The hands (left pinky, index, thumb, then the right ones: x, y pairs), for a ring; null for
+  /// photos kept before they were noted.
+  final List<double>? hands;
+  TryOnBody(this.photo, this.w, this.h, this.joints, {this.clothes, this.loose = false, this.head, this.hands});
+  TryOnBody withClothes(String? key, {bool loose = false}) => TryOnBody(photo, w, h, joints, clothes: key, loose: loose, head: head, hands: hands);
   Map<String, dynamic> toJson() => {
     'photo': photo,
     'w': w,
@@ -166,6 +170,7 @@ class TryOnBody {
     'clothes': ?clothes,
     if (loose) 'loose': true,
     'head': ?head,
+    'hands': ?hands,
   };
   static TryOnBody? fromJson(Object? j) {
     if (j is! Map || j['photo'] is! String) return null;
@@ -179,6 +184,7 @@ class TryOnBody {
       clothes: j['clothes'] as String?,
       loose: j['loose'] as bool? ?? false,
       head: _nums(j['head'])?.length == 10 ? _nums(j['head']) : null,
+      hands: _nums(j['hands'])?.length == 12 ? _nums(j['hands']) : null,
     );
   }
 }

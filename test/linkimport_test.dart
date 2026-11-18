@@ -22,7 +22,8 @@ void main() {
     expect(accessoryKindFromTitle('Printed Cotton Dupatta'), 'scarf');
     expect(accessoryKindFromTitle('Unisex Baseball Cap'), 'hat');
     // not placed by the try-on, shoes, or not an accessory at all
-    expect(accessoryKindFromTitle('Silver-plated ring'), isNull);
+    expect(accessoryKindFromTitle('Silver-plated ring'), 'ring');
+    expect(accessoryKindFromTitle('Necklace Set with Earrings and Ring'), 'jewellery'); // the set, not the ring
     expect(accessoryKindFromTitle('Fossil Analog Watch'), 'watch');
     expect(accessoryKindFromTitle('Sonata Analog Watch with Leather Belt'), 'watch');
     expect(accessoryKindFromTitle('Set of 12 Gold-Plated Bangles'), 'bracelet');

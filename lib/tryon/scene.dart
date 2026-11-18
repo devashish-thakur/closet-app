@@ -126,7 +126,7 @@ class FitAdjust {
 }
 
 /// How a piece is put on (see the kinds in compose.dart), in drawing order: shoes, bottoms, tops
-/// and dresses, a belt, outer layers, a scarf, a bag, a hat, jewellery, a bracelet, watch or anklet. -1
+/// and dresses, a belt, outer layers, a scarf, a bag, a hat, jewellery, a bracelet, watch, anklet or ring. -1
 /// for an accessory whose kind is not known.
 int tryOnLayer(Category c, [String? style]) => switch (c) {
   Category.shoes => kindShoes,
@@ -139,7 +139,7 @@ int tryOnLayer(Category c, [String? style]) => switch (c) {
     'hat' => kindHat,
     'scarf' => kindScarf,
     'jewellery' || 'necklace' || 'earrings' => kindJewel,
-    'bracelet' || 'watch' || 'anklet' => kindWrist,
+    'bracelet' || 'watch' || 'anklet' || 'ring' => kindWrist,
     _ => -1,
   },
 };
@@ -392,6 +392,7 @@ Future<TryOnScene> buildTryOn(
   final kx = w / body.w, ky = h / body.h;
   final joints = [for (final j in jointsFromList(body.joints)) V2(j.x * kx, j.y * ky)];
   final head = body.head == null ? null : [for (final j in jointsFromList(body.head!)) V2(j.x * kx, j.y * ky)];
+  final hands = body.hands == null ? null : [for (final j in jointsFromList(body.hands!)) V2(j.x * kx, j.y * ky)];
   Uint8List? clothes;
   if (body.clothes != null) {
     final c = await blob(body.clothes!);
@@ -445,6 +446,7 @@ Future<TryOnScene> buildTryOn(
           kindHat => [if (head != null) ?hatPlacement(mask, joints, head)],
           kindScarf => [?scarfPlacement(mask, joints)],
           kindJewel => jewelPlacements(mask, joints, head, form: p.style),
+          kindWrist when p.style == 'ring' => ringPlacements(mask, joints, hands),
           kindWrist => wristPlacements(
             mask,
             joints,
