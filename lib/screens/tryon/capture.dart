@@ -522,7 +522,7 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(0, pad.top + 76, 0, pad.bottom + 150),
                   child: CustomPaint(
-                    painter: _GuidePainter(
+                    painter: PoseFigurePainter(
                       warn
                           ? const Color(0xFFFFC46B)
                           : (step == _Step.counting || (step == _Step.live && problem == null && _frame != null) ? const Color(0xFF7CE0A3) : Colors.white),
@@ -615,50 +615,4 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
       ),
     );
   }
-}
-
-/// A standing figure to line up with: head, shoulders, arms a little out, legs slightly apart.
-class _GuidePainter extends CustomPainter {
-  final Color color;
-  _GuidePainter(this.color);
-  @override
-  void paint(Canvas canvas, Size size) {
-    // the figure is 0.42 wide for 1.0 tall, centred
-    final h = size.height, w = h * 0.42 > size.width * 0.9 ? size.width * 0.9 : h * 0.42;
-    final ox = (size.width - w) / 2, k = w / 0.42;
-    Offset p(double x, double y) => Offset(ox + (x + 0.21) * k, y * k);
-    final line = Paint()
-      ..color = color.withValues(alpha: 0.9)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final shade = Paint()
-      ..color = const Color(0x55000000)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final pts = [
-      // left side, from the neck down the arm and back up to the armpit
-      (-0.035, 0.155), (-0.12, 0.185), (-0.185, 0.47), (-0.145, 0.475), (-0.085, 0.26),
-      // down the side, the leg, across the foot, up the inside leg
-      (-0.085, 0.5), (-0.09, 0.97), (-0.03, 0.97), (0.0, 0.56),
-      // and the right side, mirrored
-      (0.03, 0.97), (0.09, 0.97), (0.085, 0.5), (0.085, 0.26), (0.145, 0.475), (0.185, 0.47), (0.12, 0.185), (0.035, 0.155),
-    ];
-    final body = Path()..moveTo(p(pts[0].$1, pts[0].$2).dx, p(pts[0].$1, pts[0].$2).dy);
-    for (final (x, y) in pts.skip(1)) {
-      final q = p(x, y);
-      body.lineTo(q.dx, q.dy);
-    }
-    final head = Rect.fromCenter(center: p(0, 0.085), width: 0.11 * k, height: 0.14 * k);
-    for (final paint in [shade, line]) {
-      canvas.drawPath(body, paint);
-      canvas.drawOval(head, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_GuidePainter old) => old.color != color;
 }

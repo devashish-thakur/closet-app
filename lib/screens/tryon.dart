@@ -22,6 +22,7 @@ import '../tryon/live.dart';
 import '../tryon/pose.dart';
 import '../tryon/scene.dart';
 import '../tryon/straight.dart' show straightFix;
+import '../ui/pose_figure.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import 'outfits.dart' show logOutfit;
@@ -154,7 +155,14 @@ Future<bool> chooseBodyPhoto(BuildContext context) async {
       builder: (c) => AlertDialog(
         backgroundColor: T.card,
         title: Text('This photo is not in the try-on pose', style: T.h2.copyWith(fontSize: 20)),
-        content: Text('${r.problem}.\n\n$tryOnPoseSteps', style: T.small),
+        content: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            PoseFigure(color: T.accent, height: 104),
+            const SizedBox(width: 14),
+            Expanded(child: Text('${r.problem}.\n\n$tryOnPoseSteps', style: T.small)),
+          ],
+        ),
         actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Choose another'))],
       ),
     );
@@ -432,19 +440,19 @@ class _TryOnScreenState extends State<TryOnScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(Icons.accessibility_new_rounded, size: 44, color: T.accent),
+                Center(child: PoseFigure(color: T.accent, height: 112)),
                 const SizedBox(height: 10),
                 Text('See it on you', style: T.h2, textAlign: TextAlign.center),
                 const SizedBox(height: 6),
                 Text(
-                  'Take one full-body photo. Fitted places your clothes on it, in layers. It is done on your phone — the photo never leaves it.',
+                  'Take one full-body photo, standing like this. Every piece is fitted to this one pose, so a photo in any other is not used. Fitted places your clothes on it, in layers, on your phone — the photo never leaves it.',
                   style: T.smallMuted,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
                 for (final (icon, text) in const [
                   (Icons.stay_current_portrait_rounded, 'Prop the phone up about waist high, two to three steps away'),
-                  (Icons.accessibility_rounded, 'Stand straight, facing it, arms a little away from your sides'),
+                  (Icons.accessibility_rounded, 'Stand straight, facing it: arms straight and a little away from your sides, legs straight, feet a little apart'),
                   (Icons.checkroom_rounded, 'Wear something close-fitting, so it does not show around the clothes'),
                 ])
                   Padding(

@@ -184,6 +184,7 @@ void main() {
     await settle(t);
     expect(find.text('Try it on'), findsWidgets); // the try-on screen's title
     expect(find.text('See it on you'), findsOneWidget); // no photo of the person yet
+    expect(find.bySemanticsLabel(RegExp('^The try-on pose')), findsOneWidget); // the one pose, drawn
     // the picture had a top and trousers: only the top (the product) is kept
     expect(s.looks.single.name, p.title);
     expect(s.looks.single.pieces.map((x) => x.category), [Category.top]);
