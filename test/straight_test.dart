@@ -174,6 +174,34 @@ void main() {
     expect(straightIssues(trousers(side: true), null)['bottom'], contains('on its side or upside down'));
     expect(straightIssues(trousers(flip: true), null)['bottom'], contains('on its side or upside down'));
   });
+
+  test('a folded top, or one with its sleeves tucked behind, is not straight; a cami is', () {
+    GarmentMask draw(bool Function(int x, int y) inside) {
+      const w = 300, h = 320;
+      final a = Uint8List(w * h);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          if (inside(x, y)) a[y * w + x] = 1;
+        }
+      }
+      return GarmentMask(w, h, a);
+    }
+
+    // a shirt folded as shops stack them: a block with its collar on top
+    final folded = draw((x, y) => (y >= 50 && y < 300 && x >= 40 && x < 260) || (y >= 25 && y < 50 && x >= 110 && x < 190));
+    expect(flatSymmetry(folded), greaterThan(0.95)); // (the same on both sides)
+    final issues = straightIssues(folded, null);
+    expect(issues['top'], contains('folded'));
+    // a pencil skirt or a sheath dress is such a block too
+    expect(issues['bottom'], isNull);
+    expect(issues['full'], isNull);
+    // the tee laid out with its sleeves; a cami (straps above its body)
+    expect(straightIssues(m, null), isEmpty);
+    final cami = draw((x, y) => (y >= 120 && y < 300 && x >= 100 && x < 200) || (y >= 60 && y < 120 && ((x >= 105 && x < 115) || (x >= 185 && x < 195))));
+    expect(straightIssues(cami, null)['top'], isNull);
+    // worn, it is fitted from the person's joints: not looked at this way
+    expect(straightIssues(folded, standing())['top'], isNull);
+  });
 }
 
 extension<T> on T {
