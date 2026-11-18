@@ -89,6 +89,29 @@ void main() {
     expect(topAt(fitGarment(m, body, lower: false)), lessThan(0.05));
   });
 
+  test('a shirt on a hanger, sleeves hanging against its sides: its body is told from its sleeves, which follow the arms', () {
+    final body = pts((ref['bodies'] as Map)['straight']);
+    final f = BodyFrame(body);
+    const w = 300, h = 320;
+    final a = Uint8List(w * h);
+    for (var y = 20; y < 300; y++) {
+      a.fillRange(y * w + 90, y * w + 210, 1); // the body
+      if (y >= 30 && y < 258) {
+        a.fillRange(y * w + 60, y * w + 90, 1); // the sleeves, against it
+        a.fillRange(y * w + 210, y * w + 240, 1);
+      }
+    }
+    final mesh = fitGarment(GarmentMask(w, h, a), body, lower: false);
+    final sk = mesh.skeleton;
+    // the body is the part below the cuffs, so the shirt is its own size (not as wide as body
+    // and sleeves together)
+    expect(sk.bodyR! - sk.bodyL!, closeTo(120, 4));
+    expect(sk.s, closeTo(f.shW * 1.24 / 120, 0.02));
+    // the sleeves point down, along the arms
+    final dir = sk.g[jLE] - sk.g[jLS];
+    expect(dir.y, greaterThan(2 * dir.x.abs()));
+  });
+
   test('odd cutouts do not break the fit: a top with nothing in its lower middle, bottoms with an empty waist row', () {
     final body = pts((ref['bodies'] as Map)['straight']);
     // a top whose lower rows are empty in the middle, with a detached speck far below

@@ -223,6 +223,18 @@ void main() {
     // cap sleeves, only a little past the body
     final caps = draw((x, y) => ((x >= 60 && x < 240 && y >= 30 && y < 280) || (y >= 30 && y < 67 && ((x >= 51 && x < 60) || (x >= 240 && x < 249)))) && !(y < 45 && (x - 150).abs() < 30));
     expect(straightIssue(caps, kindTop, null), isNull);
+    // a long-sleeve shirt on a hanger, its sleeves hanging against its sides down to above the
+    // hem: below the cuffs the body shows alone, so the sleeves are told apart (and fitted)
+    bool hanger(int x, int y, {int cuff = 258}) {
+      final body = x >= 90 && x < 210 && y >= 20 && y < 300;
+      final sleeves = y >= 30 && y < cuff && ((x >= 60 && x < 90) || (x >= 210 && x < 240));
+      final slope = y < 50 && ((x < 90 && y < 30 + (90 - x) * 0.6) || (x >= 210 && y < 30 + (x - 210) * 0.6));
+      return (body || sleeves) && !slope && !(y < 35 && (x - 150).abs() < 25);
+    }
+
+    expect(straightIssue(draw(hanger), kindTop, null), isNull);
+    // sleeves right down to the hem: no telling them from the body
+    expect(straightIssue(draw((x, y) => hanger(x, y, cuff: 300)), kindTop, null), contains('folded'));
     // a speck of background left beside the folded one does not hide it
     final speck = draw((x, y) => (y >= 50 && y < 300 && x >= 40 && x < 260) || (y >= 25 && y < 50 && x >= 110 && x < 190) || (x >= 290 && x < 293 && y >= 150 && y < 153));
     expect(straightIssue(speck, kindTop, null), contains('folded'));

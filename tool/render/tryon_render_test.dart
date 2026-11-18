@@ -119,6 +119,9 @@ void main() {
     // a cami crop top (thin straps) and the same with its straps cut off: a strapless bandeau
     blobs['cami.png'] = File('$dir/tryon/cami.png').readAsBytesSync();
     blobs['tube.png'] = File('$dir/tryon/tube.png').readAsBytesSync();
+    // a long-sleeve shirt on a hanger, its sleeves hanging against its sides (drawn, in a real fabric)
+    blobs['hanger.png'] = File('$dir/tryon/hanger.png').readAsBytesSync();
+    final hanger = TryPiece(name: 'Shirt', image: 'hanger.png', category: Category.top, style: 'shirt');
     final cami = TryPiece(name: 'Cami', image: 'cami.png', category: Category.top, style: 'tank');
     final tube = TryPiece(name: 'Bandeau', image: 'tube.png', category: Category.top, style: 'tube top');
     final sneaker = TryPiece(name: 'Sneakers', image: 'sneaker.png', category: Category.shoes, style: 'sneakers');
@@ -145,6 +148,8 @@ void main() {
     final looks = {
       'polo_adjusted': [raised],
       'cami': [cami],
+      'hanger': [hanger],
+      'hanger_chinos': [hanger, chinos, sneaker],
       'tube': [tube],
       'tube_chinos': [tube, chinos, sneaker],
       'polo_chinos_shoes_bag': [polo, chinos, sneaker, tote],

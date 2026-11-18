@@ -52,8 +52,9 @@ Map<String, String> straightIssues(GarmentMask m, List<V2>? wearer) {
   return out;
 }
 
-/// A top folded (as shops stack them) or with its sleeves tucked behind or lying against its
-/// sides (on a hanger): a plain block, its sides straight from the shoulders down. A top laid out
+/// A top folded (as shops stack them) or with its sleeves tucked behind, or lying against its
+/// sides right down to its hem: a plain block, its sides straight from the shoulders down. (On a
+/// hanger with the sleeves ending above the hem, the body shows below them: that is fitted.) A top laid out
 /// flat or on a hanger shows its sleeves past its body, or its armholes cutting into it at the
 /// top; then it can be fitted. (A strapless tube top looks the same and is taken for folded:
 /// photographed worn, it is fine.) Real product photos of tops fill at most 0.84 of their box
@@ -96,6 +97,11 @@ bool looksFolded(GarmentMask whole) {
     }
   }
   if (out > 0.05 * (0.45 * hh) || cut > 0.15 * n) return false;
+  // sleeves hanging against its sides (on a hanger) that end above its hem: below their cuffs it
+  // is the body alone, much narrower; then the sleeves can be told apart and it is not folded
+  final r75 = (y0 + 0.75 * hh).round();
+  final cx = first[r75] < 0 ? m.w / 2 : (first[r75] + last[r75]) / 2;
+  if (sleevesAlongBody(m, y0, y1, cx, body.toDouble()) != null) return false;
   // below the collar it fills its box: no gaps between sleeves and body
   var x0 = m.w, x1 = -1;
   for (var y = from; y <= y1; y++) {
