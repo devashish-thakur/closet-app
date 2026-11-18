@@ -140,6 +140,8 @@ void pasteParse(List<Float32List> P, int w, List<int> rect, List<Float32List> p)
   }
 }
 
+const wholeObjectNote = 'no clothing recognised; whole object';
+
 // ============================================================== splitting
 double _interfaceSimilarity(Int32List idx, Mask ra, Mask rb, int w, int h, int width) {
   var sa = and(ra, dilate(rb, w, h, width)), sb = and(rb, dilate(ra, w, h, width));
@@ -1337,7 +1339,7 @@ ExtractResult postProcess(RGBImage img, List<Float32List> P, Float32List F, [Ext
       for (var l = 1; l < c.n; l++) {
         if (c.area[l] >= 0.06 * w * h) {
           garments.add(
-            Garment(label: 'item', mask: labelMask(c, (k) => k == l), score: 0.5, subject: l, person: false, notes: ['no clothing recognised; whole object']),
+            Garment(label: 'item', mask: labelMask(c, (k) => k == l), score: 0.5, subject: l, person: false, notes: [wholeObjectNote]),
           );
         }
       }
@@ -1454,4 +1456,14 @@ List<Garment> joinPairs(List<Garment> gs, Uint8List lab, int w, int h) {
     for (final g in gs)
       if (!gone.contains(g)) g,
   ];
+}
+
+/// Is [g] a whole person kept as one object because no clothes were recognised on them (its box
+/// holds the shoulders and hips of the person the pose finder saw; [joints]: x, y pairs, shoulders
+/// first, hips 7th and 8th)?
+bool isUnreadPerson(Garment g, List<double> joints) {
+  final b = g.bbox;
+  if (g.label != 'item' || b == null || joints.length < 16 || !g.notes.contains(wholeObjectNote)) return false;
+  bool inside(int k) => joints[2 * k] >= b[0] && joints[2 * k] < b[2] && joints[2 * k + 1] >= b[1] && joints[2 * k + 1] < b[3];
+  return inside(0) && inside(1) && inside(6) && inside(7);
 }

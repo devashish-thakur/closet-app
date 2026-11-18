@@ -296,6 +296,12 @@ CutoutResult _finish(RGBImage img, List<Float32List> P, Float32List F, Progress 
   say('Saving cutouts', 0.95);
   final garments = <CutoutGarment>[];
   for (final g in r.garments) {
+    // a person was found, but no clothes the parser could tell apart (a far-off or blurred
+    // figure): the whole person is not an item to keep
+    if (joints != null && isUnreadPerson(g, joints)) {
+      r.skipped.add('a person whose clothes could not be told apart');
+      continue;
+    }
     final b = g.bbox!;
     final cw = b[2] - b[0], ch = b[3] - b[1];
     final rgba = Uint8List(cw * ch * 4);

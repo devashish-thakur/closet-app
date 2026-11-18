@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:fitted/engine/pipeline.dart' show Garment, joinPairs;
+import 'package:fitted/engine/pipeline.dart' show Garment, isUnreadPerson, joinPairs, wholeObjectNote;
 import 'package:flutter_test/flutter_test.dart';
 
 const w = 200, h = 100;
@@ -65,5 +65,21 @@ void main() {
   test('three earrings: one pair is joined, the third stays', () {
     final out = joinPairs([item(5, 10, 35, 90), item(60, 10, 90, 90), item(115, 10, 145, 90)], lab(), w, h);
     expect(out, hasLength(2));
+  });
+
+  test('a person kept whole because no clothes were recognised on them is not an item', () {
+    // shoulders, elbows, wrists, hips (x, y pairs) of a person standing in the middle
+    const joints = <double>[110, 30, 90, 30, 115, 50, 85, 50, 118, 70, 82, 70, 106, 70, 94, 70, 106, 85, 94, 85, 106, 98, 94, 98];
+    Garment whole() => item(70, 10, 130, 100)
+      ..notes.add(wholeObjectNote)
+      ..bbox = [70, 10, 130, 100];
+    expect(isUnreadPerson(whole(), joints), isTrue);
+    // a bag beside the person, kept whole: still an item
+    final bag = item(150, 40, 190, 90)
+      ..notes.add(wholeObjectNote)
+      ..bbox = [150, 40, 190, 90];
+    expect(isUnreadPerson(bag, joints), isFalse);
+    // an object cut from a product shot (not the "whole object" fallback)
+    expect(isUnreadPerson(item(70, 10, 130, 100)..bbox = [70, 10, 130, 100], joints), isFalse);
   });
 }

@@ -144,7 +144,11 @@ class _AddLookScreenState extends State<AddLookScreen> {
         },
       );
       if (!mounted || ask != _ask) return;
-      if (r.garments.isEmpty) return _fail('No clothes found in that picture — try one that shows the outfit clearly');
+      if (r.garments.isEmpty) {
+        // a person was seen, but their clothes could not be told apart (far off, blurred)
+        final unread = r.skipped.any((x) => x.startsWith('a person whose clothes'));
+        return _fail(unread ? 'Could not tell the clothes apart in that picture — try a closer, sharper one of the outfit' : 'No clothes found in that picture — try one that shows the outfit clearly');
+      }
       final look = await saveLook(store, r, link: link, title: title ?? widget.title, only: widget.only, style: widget.style);
       if (!mounted || ask != _ask) return;
       unawaited(nav.pushReplacementNamed(widget.tryOn ? '/tryon?look=${look.id}' : '/looks/${look.id}'));
