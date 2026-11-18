@@ -157,4 +157,15 @@ void main() {
       expect(sent!['User-Agent'], contains('Mobile'));
     });
   });
+
+  test('a title that names a strapless top: kept as a tube top', () {
+    expect(titleNamesStrapless('Women Yellow Ribbed Bandeau Crop Top'), isTrue);
+    expect(titleNamesStrapless('Tube top for women | Myntra'), isTrue);
+    expect(titleNamesStrapless('Strapless Ruched Top - Buy online'), isTrue);
+    // a strapless dress or bra is not a top; the shop's own words after the product do not count
+    expect(titleNamesStrapless('Strapless bodycon dress'), isFalse);
+    expect(titleNamesStrapless('Padded strapless bra'), isFalse);
+    expect(titleNamesStrapless('Cotton round neck T-shirt | Tops, tubes & more'), isFalse);
+    expect(titleNamesStrapless('YouTube merch tee'), isFalse);
+  });
 }

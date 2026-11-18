@@ -26,7 +26,7 @@ const occasionsAll = ['Office', 'College', 'Casual', 'Weekend', 'Evenings out', 
 const seasonsAll = ['Summer', 'Monsoon', 'Winter', 'All year'];
 
 const stylesByCategory = {
-  Category.top: ['tee', 'long sleeve', 'polo', 'shirt', 'blouse', 'sweater', 'tank', 'hoodie'],
+  Category.top: ['tee', 'long sleeve', 'polo', 'shirt', 'blouse', 'sweater', 'tank', 'tube top', 'hoodie'],
   Category.bottom: ['jeans', 'chinos', 'trousers', 'skirt', 'shorts', 'joggers'],
   Category.dress: ['dress', 'jumpsuit'],
   Category.outer: ['jacket', 'overshirt', 'blazer', 'cardigan', 'coat'],
@@ -62,7 +62,7 @@ class Item {
 
   /// Why it cannot be tried on as what it is now: its photo is not straight (null: it can, or it
   /// is not known, for pieces from before this was checked).
-  String? get notStraight => straightIssueFor(straightIssues, category);
+  String? get notStraight => straightIssueFor(straightIssues, category, style);
 
   Item({
     required this.id,
@@ -222,7 +222,7 @@ class LookPiece {
   final bool patterned;
   final List<double>? joints;
   Map<String, String>? straightIssues; // why it cannot be tried on, for each way it could be worn (worked out again when the check changes)
-  String? get notStraight => straightIssueFor(straightIssues, category);
+  String? get notStraight => straightIssueFor(straightIssues, category, style);
   String? itemId; // the closet item made from it, once added
   LookPiece({
     required this.image,

@@ -291,6 +291,40 @@ void main() {
     await t.runAsync(s.flush);
   });
 
+  testWidgets('a strapless top from a plain picture looks folded: the person says it is strapless, then it can be tried on', (t) async {
+    pageGet = (url, headers) async => http.Response.bytes(Uint8List(5000), 200, headers: {'content-type': 'image/jpeg'});
+    ColourInfo c(String n, String hex) => ColourInfo(hex: hex, name: n, share: 1, lab: hexToLab(hex), neutral: true);
+    const why = 'it looks folded, or its sleeves are tucked in or lie against its sides';
+    cutoutProcessor = (bytes, {onProgress}) async => CutoutResult(
+      'product',
+      false,
+      [
+        CutoutGarment('upper', _png(60, 30, 240, 200, 40), _png(60, 30, 240, 200, 40), 60, 30, [c('Yellow', '#f0c828')], [], straightIssues: const {'folded': why}),
+      ],
+      [],
+      _jpg(30, 40),
+      {},
+    );
+    final s = await _app(t);
+    navigatorKey.currentState!.pushNamed('/looks?link=${Uri.encodeQueryComponent('https://cdn.shop.in/y.jpg')}&name=Beach');
+    await settle(t);
+    await settle(t);
+    final piece = s.looks.single.pieces.single;
+    expect(piece.notStraight, contains('folded'));
+    await _until(t, find.text('It is strapless'));
+    expect(find.text('Not straight — not tried on'), findsOneWidget);
+    await t.ensureVisible(find.text('It is strapless'));
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -300)); // (clear of the bar at the bottom)
+    await t.pump();
+    await t.tap(find.text('It is strapless'));
+    await settle(t);
+    expect(piece.style, 'tube top');
+    expect(piece.notStraight, isNull);
+    expect(find.text('Not straight — not tried on'), findsNothing);
+    expect(find.text('Not strapless'), findsOneWidget); // (and back, if that was a mistake)
+    await t.runAsync(s.flush);
+  });
+
   test('an accessory whose kind is not known is not guessed (no bag in the hand)', () {
     expect(tryOnLayer(Category.accessory), -1);
     expect(tryOnLayer(Category.accessory, 'bag'), kindBag);

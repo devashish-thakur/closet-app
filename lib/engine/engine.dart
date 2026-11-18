@@ -53,7 +53,7 @@ class CutoutGarment {
   });
 
   /// Why it cannot be tried on as [c]; null when it can (or is not fitted at all).
-  String? notStraightAs(Category c) => straightIssueFor(straightIssues, c);
+  String? notStraightAs(Category c) => straightIssueFor(straightIssues, c, style);
 }
 
 class CutoutResult {

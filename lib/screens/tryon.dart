@@ -611,6 +611,14 @@ class _TryOnScreenState extends State<TryOnScreen> {
               icon: I.info,
               trailing: Btn('New photo', kind: BtnKind.link, small: true, onTap: _newPhoto),
             ),
+          // a strapless or cropped top over the person's own T-shirt: the T-shirt still shows
+          if (sc != null && sc.ownTopShows)
+            Banner2(
+              'Your own top shows where the new one leaves you bare. For tops that show your shoulders or middle, take your try-on photo in a fitted tank top.',
+              tone: Tone.warn,
+              icon: I.info,
+              trailing: Btn('New photo', kind: BtnKind.link, small: true, onTap: _newPhoto),
+            ),
           Text('A preview: your clothes are placed on your photo. They do not drape or fold the way fabric does on you.', style: T.tinyMuted),
         ],
       ],

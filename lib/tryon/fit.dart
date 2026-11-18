@@ -262,8 +262,10 @@ class Skeleton {
   Skeleton(this.g, this.t, this.s, {this.skirt = false, this.bodyL, this.bodyR, this.armpitY});
 }
 
-/// Skeleton for a top, dress or outer layer.
-Skeleton topSkeleton(GarmentMask m, List<V2> body, [List<V2>? wearer]) {
+/// Skeleton for a top, dress or outer layer. [strapless]: a flat top with nothing over the
+/// shoulders (a tube top): its top edge goes across the chest, under the arms, not at the
+/// shoulders.
+Skeleton topSkeleton(GarmentMask m, List<V2> body, [List<V2>? wearer, bool strapless = false]) {
   final f = BodyFrame(body);
   final t = [...body];
   if (wearer != null) {
@@ -281,12 +283,15 @@ Skeleton topSkeleton(GarmentMask m, List<V2> body, [List<V2>? wearer]) {
   final (top, bot, xl, xr, sleeveDirs, armpit) = m._keep('flatTop', () => _flatTop(m));
   final hh = (bot - top).toDouble();
   final cols = m.columns;
-  final cx = (xl + xr) / 2, shY = top + 0.09 * hh;
+  final cx = (xl + xr) / 2;
   const wide = 1.24; // shoulder seams sit outside the joint centres
   t[jLS] = f.ms + f.across * (f.shW * wide / 2);
   t[jRS] = f.ms - f.across * (f.shW * wide / 2);
   var s = f.shW * wide / math.max(1.0, xr - xl);
   s = math.min(s, 2.6 * f.shW / math.max(1, cols.last - cols.first)); // never wider than a body with its arms out
+  // where the shoulder line falls on the garment: just below its top (the collar and shoulder
+  // slope above it); a strapless top's top edge is a fifth of the torso below the shoulders
+  final shY = strapless ? top - 0.2 * f.torso / s : top + 0.09 * hh;
   final g = List<V2>.filled(jointCount, const V2(0, 0));
   g[jLS] = V2(xr, shY);
   g[jRS] = V2(xl, shY);
@@ -508,9 +513,9 @@ double _sleeveReach(GarmentMask m, List<V2> g, List<V2> t, int sh, int el, int w
 ///
 /// [widen] and [lengthen] make the garment's body a little bigger than its own proportions (to
 /// cover clothes the person is wearing in the photo); 1 keeps it as it is.
-FitMesh fitGarment(GarmentMask m, List<V2> body, {required bool lower, List<V2>? wearer, int cells = 26, double widen = 1, double lengthen = 1}) {
+FitMesh fitGarment(GarmentMask m, List<V2> body, {required bool lower, List<V2>? wearer, int cells = 26, double widen = 1, double lengthen = 1, bool strapless = false}) {
   final w = m.w, h = m.h;
-  final sk = lower ? bottomSkeleton(m, body) : topSkeleton(m, body, wearer);
+  final sk = lower ? bottomSkeleton(m, body) : topSkeleton(m, body, wearer, strapless);
   final g = sk.g, t = sk.t, s = sk.s;
   final step = math.max(w, h) / cells;
   final nx = (w / step).ceil() + 1, ny = (h / step).ceil() + 1;

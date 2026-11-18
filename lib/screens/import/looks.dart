@@ -277,9 +277,15 @@ Future<SavedLook> saveLook(AppStore store, CutoutResult r, {Uri? link, String? t
   Category catOf(CutoutGarment g) => only != null && keep != r.garments ? only : (_labelToCat[g.label] ?? Category.top);
   // one accessory in the picture: the page's title can say what it is ("… jhumka earrings")
   final named = keep.where((g) => catOf(g) == Category.accessory).length == 1 && title != null ? accessoryKindFromTitle(title) : null;
+  // one top, and the title names a strapless one ("… bandeau top"): it is worn across the chest
+  final strapless = keep.where((g) => catOf(g) == Category.top).length == 1 && title != null && titleNamesStrapless(title);
   for (final g in keep) {
     final cat = catOf(g);
-    final st = (only != null && cat == only ? style : null) ?? g.style ?? (cat == Category.accessory ? named : null) ?? _defaultStyle[cat];
+    final st = (cat == Category.top && strapless ? 'tube top' : null) ??
+        (only != null && cat == only ? style : null) ??
+        g.style ??
+        (cat == Category.accessory ? named : null) ??
+        _defaultStyle[cat];
     pieces.add(
       LookPiece(
         image: await store.putBlob(g.png, 'png'),
@@ -412,6 +418,21 @@ class LookScreen extends StatelessWidget {
                         if (p.notStraight != null && tryOnLayer(p.category, p.style) >= 0)
                           Text('Not straight — not tried on', style: T.tinyMuted.copyWith(color: T.warnInk)),
                         const SizedBox(height: 6),
+                        // a strapless top laid flat looks folded: the person can say which it is
+                        if (p.category == Category.top &&
+                            (p.itemId == null || s.item(p.itemId!) == null) &&
+                            (isStrapless(p.style) || (p.notStraight != null && straightIssueFor(p.straightIssues, Category.top, 'tube top') == null))) ...[
+                          Btn(
+                            isStrapless(p.style) ? 'Not strapless' : 'It is strapless',
+                            small: true,
+                            kind: BtnKind.ghost,
+                            onTap: () {
+                              p.style = isStrapless(p.style) ? 'tee' : 'tube top';
+                              s.lookPieceChanged();
+                            },
+                          ),
+                          const SizedBox(height: 6),
+                        ],
                         // an accessory's kind decides where it is tried on; a picture alone does not say
                         if (p.category == Category.accessory && (p.itemId == null || s.item(p.itemId!) == null)) ...[
                           Btn(p.style == null ? 'What is it?' : 'Change kind', small: true, kind: p.style == null ? BtnKind.accent : BtnKind.ghost, onTap: () => _pickKind(context, s, p)),

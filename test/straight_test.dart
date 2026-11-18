@@ -191,14 +191,25 @@ void main() {
     final folded = draw((x, y) => (y >= 50 && y < 300 && x >= 40 && x < 260) || (y >= 25 && y < 50 && x >= 110 && x < 190));
     expect(flatSymmetry(folded), greaterThan(0.95)); // (the same on both sides)
     final issues = straightIssues(folded, null);
-    expect(issues['top'], contains('folded'));
+    expect(straightIssueFor(issues, Category.top), contains('folded'));
+    expect(straightIssueFor(issues, Category.outer), contains('folded'));
+    expect(straightIssue(folded, kindTop, null), contains('folded'));
     // a pencil skirt or a sheath dress is such a block too
-    expect(issues['bottom'], isNull);
-    expect(issues['full'], isNull);
+    expect(straightIssueFor(issues, Category.bottom), isNull);
+    expect(straightIssueFor(issues, Category.dress), isNull);
+    // so is a strapless tube top: its style tells them apart
+    expect(straightIssueFor(issues, Category.top, 'tube top'), isNull);
+    expect(straightIssue(folded, kindTop, null, style: 'Bandeau'), isNull);
+    final it = Item(id: 't', createdAt: 1, name: 'Yellow top', category: Category.top, colours: [], straightIssues: issues);
+    expect(it.notStraight, contains('folded'));
+    it.style = 'tube top';
+    expect(it.notStraight, isNull);
+    // (one at an angle is not straight whatever its style)
+    expect(straightIssueFor(straightIssues(tee(angle: 0.35), null), Category.top, 'tube top'), contains('not photographed straight'));
     // the tee laid out with its sleeves; a cami (straps above its body)
     expect(straightIssues(m, null), isEmpty);
     final cami = draw((x, y) => (y >= 120 && y < 300 && x >= 100 && x < 200) || (y >= 60 && y < 120 && ((x >= 105 && x < 115) || (x >= 185 && x < 195))));
-    expect(straightIssues(cami, null)['top'], isNull);
+    expect(straightIssue(cami, kindTop, null), isNull);
     // a sleeveless shell top (small armholes, high neck) fills its box as much as a folded one,
     // but its armholes cut into its sides
     final shell = draw((x, y) {
@@ -208,15 +219,15 @@ void main() {
       final neck = v < 0.08 ? 0.15 * (1 - (v / 0.08) * (v / 0.08)) : 0.0;
       return math.min(u, 1 - u) >= arm && (u - 0.5).abs() >= neck;
     });
-    expect(straightIssues(shell, null)['top'], isNull);
+    expect(straightIssue(shell, kindTop, null), isNull);
     // cap sleeves, only a little past the body
     final caps = draw((x, y) => ((x >= 60 && x < 240 && y >= 30 && y < 280) || (y >= 30 && y < 67 && ((x >= 51 && x < 60) || (x >= 240 && x < 249)))) && !(y < 45 && (x - 150).abs() < 30));
-    expect(straightIssues(caps, null)['top'], isNull);
+    expect(straightIssue(caps, kindTop, null), isNull);
     // a speck of background left beside the folded one does not hide it
     final speck = draw((x, y) => (y >= 50 && y < 300 && x >= 40 && x < 260) || (y >= 25 && y < 50 && x >= 110 && x < 190) || (x >= 290 && x < 293 && y >= 150 && y < 153));
-    expect(straightIssues(speck, null)['top'], contains('folded'));
+    expect(straightIssue(speck, kindTop, null), contains('folded'));
     // worn, it is fitted from the person's joints: not looked at this way
-    expect(straightIssues(folded, standing())['top'], isNull);
+    expect(straightIssue(folded, kindTop, standing()), isNull);
   });
 }
 

@@ -67,6 +67,28 @@ void main() {
     expect((tip.y - root.y).abs(), greaterThan((tip.x - root.x).abs()));
   });
 
+  test('a strapless top goes across the chest, under the arms, not up at the shoulders', () {
+    final body = pts((ref['bodies'] as Map)['straight']);
+    final f = BodyFrame(body);
+    // a bandeau laid flat: a plain band, wider than tall
+    const w = 200, h = 90;
+    final a = Uint8List(w * h);
+    for (var y = 10; y < 80; y++) {
+      a.fillRange(y * w + 20, y * w + 180, 1);
+    }
+    final m = GarmentMask(w, h, a);
+    // where the garment's top edge lands on the body, below the shoulder line, as a share of the torso
+    double topAt(FitMesh mesh) {
+      final sk = mesh.skeleton;
+      final torso = Affine.frame(f.across, f.dn, sk.s, (sk.g[jLS] + sk.g[jRS]) / 2, f.ms);
+      return (torso.apply(const V2(100, 10)) - f.ms).dot(f.dn) / f.torso;
+    }
+
+    expect(topAt(fitGarment(m, body, lower: false, strapless: true)), closeTo(0.2, 0.01));
+    // fitted as any other top, its top edge would sit at the shoulders
+    expect(topAt(fitGarment(m, body, lower: false)), lessThan(0.05));
+  });
+
   test('odd cutouts do not break the fit: a top with nothing in its lower middle, bottoms with an empty waist row', () {
     final body = pts((ref['bodies'] as Map)['straight']);
     // a top whose lower rows are empty in the middle, with a detached speck far below

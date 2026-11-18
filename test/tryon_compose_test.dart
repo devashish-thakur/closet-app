@@ -382,4 +382,34 @@ void main() {
     expect(e[420 * w + 150], closeTo(1, 0.05));
     expect(math.max(1, 0), 1);
   });
+
+  test('a new top that leaves a wide part of the body bare where the old top shows: noted, not painted over', () {
+    // the person's own red tee over the torso (shoulders 150 to hips 290)
+    final photo = canvas(120, 120, 120), clothes = canvas(0, 0, 0);
+    rect(photo, 108, 140, 192, 290, red);
+    rect(clothes, 108, 140, 192, 290, [255, 0, 255, 255]);
+    ComposeJob job(List<ComposeLayer> layers) => ComposeJob(w, h, photo, clothes, joints, layers);
+    // a strapless top across the chest only: the tee shows above it
+    final band = canvas(0, 0, 0, 0);
+    rect(band, 106, 185, 194, 240, navy);
+    final strapless = job([ComposeLayer(band, kindTop)]);
+    final out = composeTryOn(strapless);
+    expect(strapless.ownTopShows, isTrue);
+    expect(at(out, 150, 165), [200, 30, 30]); // (left as it was: one skin colour over it looks painted on)
+    // a top over all of it: nothing to say
+    final tee = canvas(0, 0, 0, 0);
+    rect(tee, 104, 136, 196, 292, navy);
+    final covered = job([ComposeLayer(tee, kindTop, sleeve: [60, 60])]);
+    composeTryOn(covered);
+    expect(covered.ownTopShows, isFalse);
+    // an open jacket over the person's own top is meant to show it
+    final jacket = canvas(0, 0, 0, 0);
+    rect(jacket, 104, 136, 125, 292, navy);
+    rect(jacket, 175, 136, 196, 292, navy);
+    final open = job([ComposeLayer(jacket, kindOuter, sleeve: [60, 60])]);
+    composeTryOn(open);
+    expect(open.ownTopShows, isFalse);
+    // and the note comes back from a background run too
+    expect(composeTryOnNoting(job([ComposeLayer(band, kindTop)])).$2, isTrue);
+  });
 }

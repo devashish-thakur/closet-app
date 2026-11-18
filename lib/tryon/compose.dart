@@ -46,6 +46,10 @@ class ComposeJob {
   /// Put the person on a plain studio background (needs [clothes], which says where they are).
   final bool plain;
   ComposeJob(this.w, this.h, this.photo, this.clothes, this.joints, this.layers, {this.plain = false});
+
+  /// Set by [composeTryOn]: a new top leaves a wide part of the body bare where the person's own
+  /// top shows in the photo, so it shows there (see [ownTopShowing]).
+  bool ownTopShows = false;
 }
 
 /// The studio background: warm light grey, a little darker toward the floor.
@@ -332,6 +336,12 @@ double? topLooseness(int w, int h, Uint8List clothes, List<V2> j) {
   return (math.sqrt(dx * dx + dy * dy), t);
 }
 
+/// [composeTryOn], and whether the person's own top shows where a new top leaves them bare.
+(Uint8List, bool) composeTryOnNoting(ComposeJob job) {
+  final out = composeTryOn(job);
+  return (out, job.ownTopShows);
+}
+
 Uint8List composeTryOn(ComposeJob job) {
   final w = job.w, h = job.h, n = w * h;
   final out = Uint8List.fromList(job.photo);
@@ -498,6 +508,11 @@ Uint8List composeTryOn(ComposeJob job) {
   if (clothes != null) _hemDown(out, job, owner, allAlpha, topAlpha, j, f, armZone);
   // 2b. the person's own sleeves where the new top leaves the arm bare: a bare arm instead
   if (armZone != null) paintBareArms(out, job, owner, allAlpha, armZone, f);
+  // 2c. the person's own top showing over a wide part of the body a new top leaves bare (above
+  // a strapless top, below a crop top): noted, so the person can be told. (Only under a new top:
+  // an open jacket over the person's own top is meant to show it.) A tenth of the torso's box is
+  // more than an old collar or the edge by a strap.
+  if (clothes != null && job.layers.any((l) => l.kind == kindTop) && ownTopShowing(job, owner, j, f, armZone) > 0.1) job.ownTopShows = true;
   // 3. hands, and arms below a sleeve, in front of the clothes (each garment's own sleeve)
   final front = Float32List(n);
   for (final (side, sh, el, wr) in const [(0, jLS, jLE, jLW), (1, jRS, jRE, jRW)]) {
@@ -732,6 +747,64 @@ BareArmZone? bareArmZone(ComposeJob job, Uint8List owner, List<V2> j, BodyFrame 
     any = true;
   }
   return any ? BareArmZone(arm, round, skin) : null;
+}
+
+/// How much of the body a new top leaves bare where the person's own top still shows in the
+/// photo (above a strapless top or round a cami's straps, below a crop top), as a share of the
+/// torso's box: within the body's own outline (an old top looser than the body is another
+/// matter) and outside the arms ([arms]: drawn bare). Only wide parts count: an old collar inside
+/// a V-neck or a strip by a strap reads as layering. Such parts are not drawn as bare skin (one
+/// skin colour over a chest looks painted on, and so does it over a collar); the person is told
+/// their own top shows. Worked out after the new garments are continued over thin slivers of the
+/// old ones.
+double ownTopShowing(ComposeJob job, Uint8List owner, List<V2> j, BodyFrame f, BareArmZone? arms) {
+  final w = job.w, h = job.h, clothes = job.clothes!;
+  final t = f.torso, sw = f.shW;
+  // the body's half-width down from the shoulder line (d, as a share of the torso): the neck,
+  // the slope to the shoulders, the shoulder caps, under the arms, the waist, the hips
+  const ds = [-0.16, -0.05, 0.0, 0.3, 0.65, 1.0, 1.08];
+  final hws = [0.2 * sw, 0.45 * sw, 0.56 * sw, 0.5 * sw, 0.42 * sw, math.max(0.45 * sw, 0.5 * f.waistW), math.max(0.45 * sw, 0.5 * f.waistW)];
+  double half(double d) {
+    if (d <= ds.first || d >= ds.last) return -1;
+    for (var k = 1; k < ds.length; k++) {
+      if (d <= ds[k]) return hws[k - 1] + (hws[k] - hws[k - 1]) * (d - ds[k - 1]) / (ds[k] - ds[k - 1]);
+    }
+    return -1;
+  }
+
+  final dn = f.dn, ax = f.across;
+  // the body's middle drifts from between the shoulders to between the hips
+  final drift = (f.mh - f.ms).dot(ax);
+  final shows = Uint8List(w * h);
+  var count = 0;
+  final corners = [for (final d in [ds.first, ds.last]) for (final a in [-0.6 * f.waistW - sw, 0.6 * f.waistW + sw]) f.ms + dn * (d * t) + ax * a];
+  final x0 = corners.map((c) => c.x).reduce(math.min), x1 = corners.map((c) => c.x).reduce(math.max);
+  final y0 = corners.map((c) => c.y).reduce(math.min), y1 = corners.map((c) => c.y).reduce(math.max);
+  for (var y = math.max(0, y0.floor()); y < math.min(h, y1.ceil()); y++) {
+    for (var x = math.max(0, x0.floor()); x < math.min(w, x1.ceil()); x++) {
+      final i = y * w + x;
+      if (owner[i] != 0 || clothes[i * 4] <= 127) continue; // a new garment, or not the old top
+      if (arms != null && arms.arm[i] != 0) continue;
+      final p = V2(x + .5, y + .5) - f.ms;
+      final d = p.dot(dn) / t;
+      final hw = half(d);
+      if (hw <= 0 || (p.dot(ax) - drift * d.clamp(0.0, 1.0)).abs() >= hw) continue;
+      shows[i] = 1;
+      count++;
+    }
+  }
+  if (count == 0) return 0;
+  // wide parts only: those with anything left after wearing them away by r
+  final core = erode(shows, w, h, math.max(2.0, 0.07 * sw)), parts = components(shows, w, h);
+  final wide = Uint8List(parts.n);
+  for (var i = 0; i < w * h; i++) {
+    if (core[i] != 0) wide[parts.labels[i]] = 1;
+  }
+  var area = 0;
+  for (var i = 0; i < w * h; i++) {
+    if (shows[i] != 0 && wide[parts.labels[i]] != 0) area++;
+  }
+  return area / math.max(1.0, sw * t);
 }
 
 /// Draw the bare arm: the person's skin colour, shaded by the light on the sleeve it replaces

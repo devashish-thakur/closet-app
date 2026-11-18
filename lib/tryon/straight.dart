@@ -13,16 +13,25 @@ import 'fit.dart';
 /// is. [wearer]: the joints of whoever wore it in the photo (cutout pixels), when it was cut from
 /// a worn photo; else it was laid flat or shot on its own. Only clothes are checked: shoes, bags
 /// and jewellery are placed whole, not fitted.
-/// [full]: a dress or jumpsuit (worn on the legs too).
-String? straightIssue(GarmentMask m, int kind, List<V2>? wearer, {bool full = false}) {
+/// [full]: a dress or jumpsuit (worn on the legs too). [style]: a top's style (a strapless one
+/// is not taken for folded).
+String? straightIssue(GarmentMask m, int kind, List<V2>? wearer, {bool full = false, String? style}) {
   if (!isClothesKind(kind)) return null;
-  final as = full ? 'full' : (kind == kindBottom ? 'bottom' : 'top');
-  return straightIssues(m, wearer)[as];
+  final issues = straightIssues(m, wearer);
+  if (full) return issues['full'];
+  return kind == kindBottom ? issues['bottom'] : _topIssue(issues, style);
 }
 
+/// A top that is a plain band round the chest, nothing over the shoulders: laid flat it is the
+/// same block as a folded top, so its style tells them apart.
+bool isStrapless(String? style) => style != null && RegExp('tube|strapless|bandeau').hasMatch(style.toLowerCase());
+
+String? _topIssue(Map<String, String> issues, String? style) => issues['top'] ?? (isStrapless(style) ? null : issues['folded']);
+
 /// [straightIssue] for each way the garment could be worn ('top' for a top or outer layer,
-/// 'bottom', 'full' for a dress): only those that are not straight are in it. Worked out once,
-/// when it is cut out, so the verdict follows whatever category the person then gives it.
+/// 'bottom', 'full' for a dress; 'folded' for a top that looks folded, which a strapless one
+/// also does): only those that are not straight are in it. Worked out once, when it is cut out,
+/// so the verdict follows whatever category (and style) the person then gives it.
 Map<String, String> straightIssues(GarmentMask m, List<V2>? wearer) {
   final out = <String, String>{};
   if (wearer != null && wearer.length == jointCount) {
@@ -39,7 +48,7 @@ Map<String, String> straightIssues(GarmentMask m, List<V2>? wearer) {
   // the same on both sides, but on its side or upside down (trousers laid across a bed)
   if (_bottomTurned(m) case final why?) out['bottom'] = why;
   // the same on both sides, but folded: a top is fitted by its sleeves (or armholes) and shoulders
-  if (looksFolded(m)) out['top'] = 'it looks folded, or its sleeves are tucked in or lie against its sides (lay it out with the sleeves out)';
+  if (looksFolded(m)) out['folded'] = 'it looks folded, or its sleeves are tucked in or lie against its sides (lay it out with the sleeves out; a strapless top: set its style to tube top)';
   return out;
 }
 
@@ -98,12 +107,12 @@ bool looksFolded(GarmentMask whole) {
   return below / ((y1 - from + 1) * (x1 - x0 + 1)) >= 0.9;
 }
 
-/// The verdict for a garment of category [c] (see [straightIssues]); null when it is straight,
-/// not known, or not fitted at all (shoes, accessories).
-String? straightIssueFor(Map<String, String>? issues, Category c) => issues == null
+/// The verdict for a garment of category [c] and [style] (see [straightIssues]); null when it is
+/// straight, not known, or not fitted at all (shoes, accessories).
+String? straightIssueFor(Map<String, String>? issues, Category c, [String? style]) => issues == null
     ? null
     : switch (c) {
-        Category.top || Category.outer => issues['top'],
+        Category.top || Category.outer => _topIssue(issues, style),
         Category.bottom => issues['bottom'],
         Category.dress => issues['full'],
         _ => null,

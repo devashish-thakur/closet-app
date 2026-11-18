@@ -116,6 +116,11 @@ void main() {
     // drawn test pictures (the photos here have no usable shoe or bag)
     blobs['sneaker.png'] = File('$dir/tryon/sneaker.png').readAsBytesSync();
     blobs['tote.png'] = File('$dir/tryon/tote.png').readAsBytesSync();
+    // a cami crop top (thin straps) and the same with its straps cut off: a strapless bandeau
+    blobs['cami.png'] = File('$dir/tryon/cami.png').readAsBytesSync();
+    blobs['tube.png'] = File('$dir/tryon/tube.png').readAsBytesSync();
+    final cami = TryPiece(name: 'Cami', image: 'cami.png', category: Category.top, style: 'tank');
+    final tube = TryPiece(name: 'Bandeau', image: 'tube.png', category: Category.top, style: 'tube top');
     final sneaker = TryPiece(name: 'Sneakers', image: 'sneaker.png', category: Category.shoes, style: 'sneakers');
     final tote = TryPiece(name: 'Tote', image: 'tote.png', category: Category.accessory, style: 'bag');
     blobs['belt.png'] = File('$dir/tryon/belt.png').readAsBytesSync();
@@ -139,6 +144,9 @@ void main() {
     final raised = TryPiece(name: 'Polo', image: polo.image, category: Category.top, joints: polo.joints, w: polo.w, h: polo.h, adjust: const FitAdjust(up: 3, size: 2, length: -3));
     final looks = {
       'polo_adjusted': [raised],
+      'cami': [cami],
+      'tube': [tube],
+      'tube_chinos': [tube, chinos, sneaker],
       'polo_chinos_shoes_bag': [polo, chinos, sneaker, tote],
       'mesh_skirt_shoes': [mesh, skirt, sneaker],
       'blouse_floral_belt': [blouse, floral, belt, sneaker],
@@ -167,7 +175,7 @@ void main() {
           final scene = await buildTryOn(bd, e.value, blob, plain: Platform.environment['PLAIN'] == '1' && tag == 'new');
           File('$dir/render/${b}__${e.key}__$tag.png').writeAsBytesSync(await scene.png());
           // ignore: avoid_print
-          print('$b ${e.key} $tag ${sw.elapsedMilliseconds} ms');
+          print('$b ${e.key} $tag ${sw.elapsedMilliseconds} ms${scene.ownTopShows ? ' (own top shows)' : ''}');
           scene.dispose();
         }
       }

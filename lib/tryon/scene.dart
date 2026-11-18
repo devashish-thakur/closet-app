@@ -149,7 +149,11 @@ class TryOnScene {
   final List<TryPiece> shown;
   final List<TryPiece> left; // pieces that could not be shown (shoes, accessories, no cutout)
   final Map<String, String> notStraight; // of those, the ones whose photo is not straight (by image key): why
-  TryOnScene(this.picture, this.shown, this.left, [this.notStraight = const {}]);
+
+  /// A new top leaves a wide part of the body bare where the person's own top shows in the photo
+  /// (a strapless or cropped top over a T-shirt): their own top still shows there.
+  final bool ownTopShows;
+  TryOnScene(this.picture, this.shown, this.left, [this.notStraight = const {}, this.ownTopShows = false]);
 
   Size get size => Size(picture.width.toDouble(), picture.height.toDouble());
 
@@ -298,7 +302,7 @@ class PreparedPiece {
   PreparedPiece(this.piece, this.image, this.mask, this.wearer, this.kind, [this.notStraight]);
   bool get lower => piece.category == Category.bottom;
   FitMesh fit(List<V2> body, {double widen = 1, double lengthen = 1}) =>
-      fitGarment(mask, body, lower: lower, wearer: wearer, widen: widen, lengthen: lengthen);
+      fitGarment(mask, body, lower: lower, wearer: wearer, widen: widen, lengthen: lengthen, strapless: piece.category == Category.top && isStrapless(piece.style));
   bool _disposed = false;
   void dispose() {
     if (_disposed) return;
@@ -358,7 +362,7 @@ Future<PreparedPiece?> preparePiece(TryPiece p, Future<Uint8List?> Function(Stri
     img.dispose();
     return null;
   }
-  return PreparedPiece(p, img, mask, wearer, kind, straightIssue(mask, kind, wearer, full: p.category == Category.dress));
+  return PreparedPiece(p, img, mask, wearer, kind, straightIssue(mask, kind, wearer, full: p.category == Category.dress, style: p.style));
 }
 
 /// The fitted garment as triangles to draw (dispose after drawing).
@@ -545,8 +549,8 @@ Future<TryOnScene> buildTryOn(
     }
   }
   final job = ComposeJob(w, h, photoPx, clothes, jointsToList(joints), layers, plain: plain);
-  final out = await _bg(() => composeTryOn(job));
-  return TryOnScene(await _image(out, w, h), shown, left, notStraight);
+  final (out, ownTopShows) = await _bg(() => composeTryOnNoting(job));
+  return TryOnScene(await _image(out, w, h), shown, left, notStraight, ownTopShows);
 }
 
 /// Draws a scene to fit its box.

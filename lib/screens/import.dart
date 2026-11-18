@@ -19,6 +19,7 @@ import '../models.dart';
 import '../nav.dart';
 import '../store/app_store.dart';
 import '../tryon/scene.dart' show tryOnLayer;
+import '../tryon/straight.dart' show isStrapless, straightIssueFor;
 import '../ui/pose_figure.dart' show StraightPhotoGuide;
 import '../ui/theme.dart';
 import '../ui/widgets.dart';

@@ -9,8 +9,9 @@ import 'package:flutter/foundation.dart' show debugPrint, mapEquals;
 import '../store/app_store.dart';
 import 'scene.dart' show straightIssuesOfCutout;
 
-/// Bump when `straightIssues` changes what it refuses (2: folded tops).
-const straightCheckVersion = 2;
+/// Bump when `straightIssues` changes what it refuses or how it keeps it (2: folded tops; 3:
+/// kept apart, for strapless tops).
+const straightCheckVersion = 3;
 
 Future<void> recheckStraight(AppStore s) async {
   if (s.setting<int>('straightCheck', 0) >= straightCheckVersion) return;

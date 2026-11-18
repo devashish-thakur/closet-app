@@ -18,6 +18,7 @@ class SilShape {
 const _box = Rect.fromLTWH(0, 0, 100, 100);
 const _shapes = {
   'tee': SilShape('M30 18 L42 12 Q50 19 58 12 L70 18 L86 32 L76 42 L70 38 L70 88 L30 88 L30 38 L24 42 L14 32 Z', _box),
+  'tube': SilShape('M30 30 Q50 34 70 30 L72 82 Q50 86 28 82 Z', Rect.fromLTWH(0, 15, 100, 80)),
   'shirt': SilShape('M32 14 L44 10 Q50 17 56 10 L68 14 L80 30 L90 74 L80 77 L70 42 L70 90 L30 90 L30 42 L20 77 L10 74 L20 30 Z', _box),
   'pants': SilShape('M30 10 L70 10 L74 90 L57 90 L50 36 L43 90 L26 90 Z', _box),
   'skirt': SilShape('M34 18 L66 18 L80 84 L20 84 Z', _box),
@@ -34,6 +35,7 @@ const _shapes = {
 SilShape shapeFor(String? style, Category category) {
   final s = (style ?? '').toLowerCase();
   if (RegExp('jean|chino|trouser|pant|jogger').hasMatch(s)) return _shapes['pants']!;
+  if (RegExp('tube|strapless|bandeau').hasMatch(s)) return _shapes['tube']!;
   if (s.contains('skirt')) return _shapes['skirt']!;
   if (s.contains('short')) return _shapes['shorts']!;
   if (s.contains('dress')) return _shapes['dress']!;
