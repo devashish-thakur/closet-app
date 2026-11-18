@@ -17,8 +17,8 @@ import 'accessories.dart' show floorOf;
 import 'fit.dart';
 
 /// Layer kinds, in the order they are drawn: shoes (under trouser hems), bottoms, tops and
-/// dresses, a belt, outer layers, a scarf, a bag (in front), a hat.
-const kindShoes = 0, kindBottom = 1, kindTop = 2, kindBelt = 3, kindOuter = 4, kindScarf = 5, kindBag = 6, kindHat = 7;
+/// dresses, a belt, outer layers, a scarf, a bag (in front), a hat, jewellery.
+const kindShoes = 0, kindBottom = 1, kindTop = 2, kindBelt = 3, kindOuter = 4, kindScarf = 5, kindBag = 6, kindHat = 7, kindJewel = 8;
 
 /// A top, dress or outer layer: what has sleeves and a hem.
 bool isTopKind(int kind) => kind == kindTop || kind == kindOuter;

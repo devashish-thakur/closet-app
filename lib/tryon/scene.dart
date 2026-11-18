@@ -124,7 +124,8 @@ class FitAdjust {
 }
 
 /// How a piece is put on (see the kinds in compose.dart), in drawing order: shoes, bottoms, tops
-/// and dresses, a belt, outer layers, a scarf, a bag, a hat. -1 for what is not placed (jewellery).
+/// and dresses, a belt, outer layers, a scarf, a bag, a hat, jewellery. -1 for an accessory whose
+/// kind is not known.
 int tryOnLayer(Category c, [String? style]) => switch (c) {
   Category.shoes => kindShoes,
   Category.bottom => kindBottom,
@@ -135,6 +136,7 @@ int tryOnLayer(Category c, [String? style]) => switch (c) {
     'belt' => kindBelt,
     'hat' => kindHat,
     'scarf' => kindScarf,
+    'jewellery' => kindJewel,
     _ => -1,
   },
 };
@@ -425,6 +427,7 @@ Future<TryOnScene> buildTryOn(
           kindBelt => [?beltPlacement(mask, joints)],
           kindHat => [if (head != null) ?hatPlacement(mask, joints, head)],
           kindScarf => [?scarfPlacement(mask, joints)],
+          kindJewel => jewelPlacements(mask, joints, head),
           _ => [?bagPlacement(mask, joints)],
         };
         if (places.isEmpty) {

@@ -67,9 +67,13 @@ void main() {
     person(110, 100, 190, 560); // feet reach down to row 559
     expect(floorOf(w, h, clothes, body), 559);
     // a floor lower than the ankles suggest is used for the shoes
-    final p = shoePlacements(mask(200, 80, [
-      [0, 0, 200, 80],
-    ]), body, floor: 559);
+    final p = shoePlacements(
+      mask(200, 80, [
+        [0, 0, 200, 80],
+      ]),
+      body,
+      floor: 559,
+    );
     expect(p.first.dst.bottom, 559);
   });
 
@@ -102,9 +106,12 @@ void main() {
     expect(p.dst.center.dy, lessThan((tilted[jLH].y + tilted[jRH].y) / 2)); // a little above the hip joints
     expect(p.angle, greaterThan(0)); // turned with the hips
     // a coiled belt (about as tall as wide) is shown as it is, smaller, not stretched
-    final coiled = beltPlacement(mask(100, 90, [
-      [0, 0, 100, 90],
-    ]), body)!;
+    final coiled = beltPlacement(
+      mask(100, 90, [
+        [0, 0, 100, 90],
+      ]),
+      body,
+    )!;
     expect(coiled.angle, 0);
     expect(coiled.dst.width / coiled.dst.height, closeTo(100 / 90, 0.05));
   });
@@ -112,36 +119,56 @@ void main() {
   test('a hat sits on the head: centred between the ears, its brim above the eyes, wider than the head', () {
     // nose, left ear, right ear, left eye, right eye
     final head = jointsFromList(const <double>[150, 95, 172, 90, 128, 90, 160, 85, 140, 85]);
-    final p = hatPlacement(mask(300, 150, [
-      [0, 100, 300, 150],
-      [70, 20, 230, 110],
-    ]), body, head)!;
+    final p = hatPlacement(
+      mask(300, 150, [
+        [0, 100, 300, 150],
+        [70, 20, 230, 110],
+      ]),
+      body,
+      head,
+    )!;
     expect(p.dst.center.dx, closeTo(150, 2));
     expect(p.dst.bottom, lessThan(85)); // above the eyes
     expect(p.dst.width, greaterThan((head[1] - head[2]).len * 1.25));
     expect(p.angle, 0); // eyes level
-    expect(hatPlacement(mask(10, 10, [
-      [0, 0, 10, 10],
-    ]), body, const []), isNull); // a photo without the head noted
+    expect(
+      hatPlacement(
+        mask(10, 10, [
+          [0, 0, 10, 10],
+        ]),
+        body,
+        const [],
+      ),
+      isNull,
+    ); // a photo without the head noted
   });
 
   test('a long scarf hangs from the neck down the front; a folded one sits at the neck', () {
     final f = BodyFrame(body);
-    final laidAcross = scarfPlacement(mask(400, 60, [
-      [0, 0, 400, 60],
-    ]), body)!;
+    final laidAcross = scarfPlacement(
+      mask(400, 60, [
+        [0, 0, 400, 60],
+      ]),
+      body,
+    )!;
     expect(laidAcross.angle, closeTo(1.5708, 0.05)); // turned to hang down
     expect(laidAcross.dst.width, closeTo(0.85 * f.torso, 0.5)); // its length (before turning)
     expect(laidAcross.dst.center.dy, greaterThan(f.ms.y)); // below the shoulders
     expect(laidAcross.dst.center.dy, lessThan(f.mh.y));
-    final hanging = scarfPlacement(mask(60, 400, [
-      [0, 0, 60, 400],
-    ]), body)!;
+    final hanging = scarfPlacement(
+      mask(60, 400, [
+        [0, 0, 60, 400],
+      ]),
+      body,
+    )!;
     expect(hanging.angle.abs(), lessThan(0.05));
     expect(hanging.dst.height, closeTo(0.85 * f.torso, 0.5));
-    final folded = scarfPlacement(mask(100, 90, [
-      [0, 0, 100, 90],
-    ]), body)!;
+    final folded = scarfPlacement(
+      mask(100, 90, [
+        [0, 0, 100, 90],
+      ]),
+      body,
+    )!;
     expect(folded.dst.width, closeTo(0.6 * f.shW, 0.5));
   });
 
@@ -151,10 +178,14 @@ void main() {
     final eyeL = V2(150 + 10 * math.cos(t), 85 + 10 * math.sin(t)), eyeR = V2(150 - 10 * math.cos(t), 85 - 10 * math.sin(t));
     final earL = V2(150 + 22 * math.cos(t), 90 + 22 * math.sin(t)), earR = V2(150 - 22 * math.cos(t), 90 - 22 * math.sin(t));
     final head = [const V2(150, 95), earL, earR, eyeL, eyeR];
-    final p = hatPlacement(mask(300, 150, [
-      [0, 100, 300, 150],
-      [70, 20, 230, 110],
-    ]), body, head)!;
+    final p = hatPlacement(
+      mask(300, 150, [
+        [0, 100, 300, 150],
+        [70, 20, 230, 110],
+      ]),
+      body,
+      head,
+    )!;
     expect(p.angle, closeTo(t, 0.01));
     // the hat's middle is up the head's own axis from the eyes: to the right of the eyes when the
     // head leans that way, not straight up
@@ -166,10 +197,101 @@ void main() {
 
   test('a belt photographed upright is turned to go round the waist too', () {
     final f = BodyFrame(body);
-    final p = beltPlacement(mask(30, 400, [
-      [0, 0, 30, 400],
-    ]), body)!;
+    final p = beltPlacement(
+      mask(30, 400, [
+        [0, 0, 30, 400],
+      ]),
+      body,
+    )!;
     expect(p.dst.height, closeTo(0.95 * f.waistW, 0.5)); // its length, before turning
     expect(p.angle, closeTo(math.pi / 2, 0.05));
+  });
+
+  group('jewellery', () {
+    // nose, left ear, right ear, left eye, right eye
+    final head = jointsFromList(const <double>[150, 95, 172, 90, 128, 90, 160, 85, 140, 85]);
+    const headW = 44 * 1.25; // ears 44 apart
+
+    test('a necklace laid out as a U hangs from the sides of the neck onto the chest', () {
+      final f = BodyFrame(body);
+      final p = jewelPlacements(
+        mask(200, 160, [
+          [0, 0, 30, 160],
+          [170, 0, 200, 160],
+          [0, 130, 200, 160],
+        ]),
+        body,
+        null,
+      );
+      expect(p, hasLength(1));
+      expect(p.single.src, const Rect.fromLTRB(0, 0, 200, 160)); // the whole of it
+      expect(p.single.dst.center.dx, closeTo(f.ms.x, 0.5));
+      expect(p.single.dst.width, closeTo(0.42 * f.shW, 0.5));
+      expect(p.single.dst.top, closeTo(f.ms.y - 0.07 * f.torso, 0.5)); // its open top at the neck
+      expect(p.single.dst.bottom, lessThan(f.mh.y)); // on the chest
+      expect(p.single.angle, 0);
+    });
+
+    test('a necklace photographed as a closed ring loses its back (hidden behind the neck)', () {
+      final p = jewelPlacements(
+        mask(200, 200, [
+          [0, 0, 200, 20],
+          [0, 180, 200, 200],
+          [0, 0, 20, 200],
+          [180, 0, 200, 200],
+        ]),
+        body,
+        null,
+      );
+      expect(p.single.src.top, closeTo(60, 0.5));
+      expect(p.single.src.bottom, 200);
+    });
+
+    test('a pair of earrings: one at each ear, hanging from the lobe', () {
+      final m = mask(200, 120, [
+        [10, 0, 50, 120],
+        [150, 0, 190, 120],
+      ]);
+      final p = jewelPlacements(m, body, head);
+      expect(p, hasLength(2));
+      expect(p.map((x) => x.src.left), [10, 150]); // the photo's left one on the photo's left ear
+      expect(p[0].dst.center.dx, closeTo(128 + 0.04 * headW, 0.5)); // a little in from the ear
+      expect(p[1].dst.center.dx, closeTo(172 - 0.04 * headW, 0.5));
+      expect(p[0].dst.top, closeTo(95 + 0.05 * headW, 0.5)); // below the ear, at the nose tip's height
+      // a head bent forward (the nose well below the ears): the lobes are lower too
+      final bent = jewelPlacements(m, body, [const V2(150, 102), ...head.skip(1)]);
+      expect(bent[0].dst.top, closeTo(102 + 0.05 * headW, 0.5));
+      expect(p[0].dst.height, closeTo(0.36 * headW, 0.5)); // a drop earring
+      expect(p.every((x) => !x.mirror), isTrue);
+      // without the head (an older try-on photo) earrings are not placed
+      expect(jewelPlacements(m, body, null), isEmpty);
+      // the head turned to the photo's left (the nose out by that ear): that ear is hidden
+      final turned = [const V2(125, 95), ...head.skip(1)];
+      final one = jewelPlacements(m, body, turned);
+      expect(one, hasLength(1));
+      expect(one.single.dst.center.dx, greaterThan(150));
+    });
+
+    test('one drop earring is used for both ears, mirrored on one; studs are small', () {
+      final one = jewelPlacements(
+        mask(30, 120, [
+          [0, 0, 30, 120],
+        ]),
+        body,
+        head,
+      );
+      expect(one, hasLength(2));
+      expect(one.map((x) => x.mirror), [false, true]);
+      final studs = jewelPlacements(
+        mask(200, 40, [
+          [10, 0, 50, 40],
+          [150, 0, 190, 40],
+        ]),
+        body,
+        head,
+      );
+      expect(studs, hasLength(2));
+      expect(studs[0].dst.width, closeTo(0.16 * headW, 0.5));
+    });
   });
 }

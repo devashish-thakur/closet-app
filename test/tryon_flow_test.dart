@@ -12,7 +12,7 @@ import 'package:fitted/screens/import.dart';
 import 'package:fitted/screens/onboarding.dart';
 import 'package:fitted/screens/tryon.dart';
 import 'package:fitted/store/app_store.dart';
-import 'package:fitted/tryon/compose.dart' show kindBag, kindShoes;
+import 'package:fitted/tryon/compose.dart' show kindBag, kindJewel, kindShoes;
 import 'package:fitted/tryon/scene.dart';
 import 'package:fitted/ui/widgets.dart' show FChip;
 import 'package:flutter_test/flutter_test.dart';
@@ -101,7 +101,11 @@ void main() {
     pageGet = (url, headers) async {
       asked.add(url.toString());
       if (url.path.endsWith('.jpg')) return http.Response.bytes(Uint8List(4000), 200, headers: {'content-type': 'image/jpeg'});
-      return http.Response('<meta property="og:title" content="Navy polo with jeans"><meta property="og:image" content="https://cdn.shop.in/look.jpg">', 200, headers: {'content-type': 'text/html; charset=utf-8'});
+      return http.Response(
+        '<meta property="og:title" content="Navy polo with jeans"><meta property="og:image" content="https://cdn.shop.in/look.jpg">',
+        200,
+        headers: {'content-type': 'text/html; charset=utf-8'},
+      );
     };
     cutoutProcessor = (bytes, {onProgress}) async => _twoPieces();
     final s = await _app(t);
@@ -218,10 +222,36 @@ void main() {
     await t.runAsync(s.flush);
   });
 
+  testWidgets('a shop page that names its accessory: the accessory in the picture is kept as that kind', (t) async {
+    pageGet = (url, headers) async => http.Response.bytes(Uint8List(5000), 200, headers: {'content-type': 'image/jpeg'});
+    ColourInfo c(String n, String hex) => ColourInfo(hex: hex, name: n, share: 1, lab: hexToLab(hex), neutral: true);
+    cutoutProcessor = (bytes, {onProgress}) async => CutoutResult(
+      'worn',
+      true,
+      [
+        CutoutGarment('upper', _png(40, 48, 35, 48, 79), _png(40, 48, 35, 48, 79), 40, 48, [c('Navy', '#23304f')], []),
+        CutoutGarment('item', _png(30, 24, 220, 180, 60), _png(30, 24, 220, 180, 60), 30, 24, [c('Gold', '#dcb43c')], []),
+      ],
+      [],
+      _jpg(30, 40),
+      {},
+    );
+    final s = await _app(t);
+    navigatorKey.currentState!.pushNamed('/looks?link=${Uri.encodeQueryComponent('https://cdn.shop.in/j.jpg')}&name=${Uri.encodeQueryComponent('Women Gold-Toned Jhumkas | Nykaa Fashion')}');
+    await settle(t);
+    await settle(t);
+    final pieces = s.looks.single.pieces;
+    final jewel = pieces.singleWhere((p) => p.category == Category.accessory);
+    expect(jewel.style, 'jewellery');
+    expect(tryOnLayer(jewel.category, jewel.style), kindJewel);
+    expect(pieces.singleWhere((p) => p.category == Category.top).style, isNot('jewellery'));
+    await t.runAsync(s.flush);
+  });
+
   test('an accessory whose kind is not known is not guessed (no bag in the hand)', () {
     expect(tryOnLayer(Category.accessory), -1);
     expect(tryOnLayer(Category.accessory, 'bag'), kindBag);
-    expect(tryOnLayer(Category.accessory, 'jewellery'), -1);
+    expect(tryOnLayer(Category.accessory, 'jewellery'), kindJewel);
   });
 
   testWidgets('a page that will not open says why, and a picture can be chosen instead', (t) async {
@@ -236,8 +266,26 @@ void main() {
 
   testWidgets('try-on: first asks for a photo; with one, the outfit is drawn on it and pieces can be taken off', (t) async {
     final s = await _app(t);
-    final top = Item(id: 'top1', createdAt: 1, name: 'Navy polo', category: Category.top, colours: [], image: await t.runAsync(() => s.putBlob(_png(80, 90, 35, 48, 79), 'png')), imageW: 80, imageH: 90);
-    final jeans = Item(id: 'jeans1', createdAt: 2, name: 'Blue jeans', category: Category.bottom, colours: [], image: await t.runAsync(() => s.putBlob(_png(60, 120, 60, 90, 140), 'png')), imageW: 60, imageH: 120);
+    final top = Item(
+      id: 'top1',
+      createdAt: 1,
+      name: 'Navy polo',
+      category: Category.top,
+      colours: [],
+      image: await t.runAsync(() => s.putBlob(_png(80, 90, 35, 48, 79), 'png')),
+      imageW: 80,
+      imageH: 90,
+    );
+    final jeans = Item(
+      id: 'jeans1',
+      createdAt: 2,
+      name: 'Blue jeans',
+      category: Category.bottom,
+      colours: [],
+      image: await t.runAsync(() => s.putBlob(_png(60, 120, 60, 90, 140), 'png')),
+      imageW: 60,
+      imageH: 120,
+    );
     final shoes = Item(id: 'shoes1', createdAt: 3, name: 'White sneakers', category: Category.shoes, colours: [], image: await t.runAsync(() => s.putBlob(_png(40, 30, 240, 240, 240), 'png')));
     s.putItems([top, jeans, shoes]);
     navigatorKey.currentState!.pushNamed('/tryon?ids=top1,jeans1,shoes1');
@@ -309,11 +357,14 @@ void main() {
         TryPiece(name: 'Belt', image: await s.putBlob(_png(60, 8, 1, 1, 1), 'png'), category: Category.accessory, style: 'belt'),
         TryPiece(name: 'Hat', image: await s.putBlob(_png(40, 30, 1, 1, 1), 'png'), category: Category.accessory, style: 'hat'),
         TryPiece(name: 'Shoes', image: await s.putBlob(_png(80, 30, 200, 30, 30), 'png'), category: Category.shoes, style: 'sneakers'),
+        TryPiece(name: 'Necklace', image: await s.putBlob(_png(40, 30, 30, 210, 30), 'png'), category: Category.accessory, style: 'jewellery'),
+        TryPiece(name: 'Earring', image: await s.putBlob(_png(10, 40, 1, 1, 1), 'png'), category: Category.accessory, style: 'jewellery'),
       ];
       final scene = await buildTryOn(body, pieces, s.blob);
-      // shoes under trouser hems, then bottoms, tops, outer layers, and the bag in front
-      expect(scene.shown.map((p) => p.name), ['Shoes', 'Jeans', 'Tee', 'Belt', 'Jacket', 'Bag']);
-      expect(scene.left.single.name, 'Hat'); // hats, scarves, jewellery: not placed
+      // shoes under trouser hems, then bottoms, tops, outer layers, the bag in front, jewellery last
+      expect(scene.shown.map((p) => p.name), ['Shoes', 'Jeans', 'Tee', 'Belt', 'Jacket', 'Bag', 'Necklace']);
+      // a hat and earrings need the head, which this body (an older photo) does not note
+      expect(scene.left.map((p) => p.name), ['Hat', 'Earring']);
       // drawn: the chest shows the jacket (dark), the thigh shows the jeans (blue), beside the body is the photo (grey)
       final png = await scene.png();
       final img = im.decodePng(png)!;
@@ -325,6 +376,9 @@ void main() {
       // the shoes on the floor below the ankles (red), under nothing
       final foot = img.getPixel(124, 525);
       expect(foot.r, greaterThan(foot.g + 60));
+      // the necklace (green) just below the neck, over the jacket
+      final neck = img.getPixel(150, 152);
+      expect(neck.g, greaterThan(neck.r + 60));
       scene.dispose();
     });
   });
@@ -358,7 +412,10 @@ void main() {
       }
 
       final cache = PieceCache();
-      final both = await Future.wait([buildTryOn(body, [tee], blob, cache: cache), buildTryOn(body, [tee], blob, cache: cache)]);
+      final both = await Future.wait([
+        buildTryOn(body, [tee], blob, cache: cache),
+        buildTryOn(body, [tee], blob, cache: cache),
+      ]);
       expect(reads, 1);
       for (final sc in both) {
         expect(sc.shown.single.name, 'Tee');
@@ -405,7 +462,10 @@ void main() {
     await s.load();
     final img = await s.putBlob(_png(10, 10, 1, 2, 3), 'png');
     s.putItems([Item(id: 'i', createdAt: 1, name: 'Top', category: Category.top, colours: [], image: img)]);
-    s.setSetting('tryOnAdjust', {img: [1, 0, 0], 'gone.png': [2, 0, 0]});
+    s.setSetting('tryOnAdjust', {
+      img: [1, 0, 0],
+      'gone.png': [2, 0, 0],
+    });
     await s.flush();
     final again = AppStore(storage: s.storage);
     await again.load();
@@ -418,7 +478,15 @@ void main() {
     await s.load();
     final photo = await s.putBlob(_jpg(30, 40), 'jpg'), piece = await s.putBlob(_png(10, 10, 1, 2, 3), 'png'), bodyPhoto = await s.putBlob(_jpg(30, 60), 'jpg');
     final stray = await s.putBlob(_png(5, 5, 9, 9, 9), 'png');
-    s.putLook(SavedLook(id: 'l1', createdAt: 1, name: 'Look', photo: photo, pieces: [LookPiece(image: piece, w: 10, h: 10, category: Category.top, name: 'Top', colours: [])]));
+    s.putLook(
+      SavedLook(
+        id: 'l1',
+        createdAt: 1,
+        name: 'Look',
+        photo: photo,
+        pieces: [LookPiece(image: piece, w: 10, h: 10, category: Category.top, name: 'Top', colours: [])],
+      ),
+    );
     await s.setTryOnBody(TryOnBody(bodyPhoto, 30, 60, _joints));
     await s.flush();
     // a fresh start: unused pictures go, the look's and the body photo stay

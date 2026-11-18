@@ -231,7 +231,11 @@ class _AddLookScreenState extends State<AddLookScreen> {
                           url,
                           fit: BoxFit.cover,
                           cacheWidth: 360,
-                          errorBuilder: (_, _, _) => Container(color: T.fill, alignment: Alignment.center, child: Icon(I.photo, color: T.muted)),
+                          errorBuilder: (_, _, _) => Container(
+                            color: T.fill,
+                            alignment: Alignment.center,
+                            child: Icon(I.photo, color: T.muted),
+                          ),
                           loadingBuilder: (c, child, p) => p == null ? child : Container(color: T.fill),
                         ),
                       ),
@@ -261,8 +265,11 @@ Future<SavedLook> saveLook(AppStore store, CutoutResult r, {Uri? link, String? t
   }
 
   final keep = only != null && r.garments.any(fits) ? r.garments.where(fits).toList() : r.garments;
+  Category catOf(CutoutGarment g) => only != null && keep != r.garments ? only : (_labelToCat[g.label] ?? Category.top);
+  // one accessory in the picture: the page's title can say what it is ("… jhumka earrings")
+  final named = keep.where((g) => catOf(g) == Category.accessory).length == 1 && title != null ? accessoryKindFromTitle(title) : null;
   for (final g in keep) {
-    final cat = only != null && keep != r.garments ? only : (_labelToCat[g.label] ?? Category.top);
+    final cat = catOf(g);
     pieces.add(
       LookPiece(
         image: await store.putBlob(g.png, 'png'),
@@ -271,7 +278,7 @@ Future<SavedLook> saveLook(AppStore store, CutoutResult r, {Uri? link, String? t
         h: g.h,
         category: cat,
         name: defaultName(cat, g.colours.map((c) => c.name).toList(), patterned: g.patterned, style: g.style),
-        style: (only != null && cat == only ? style : null) ?? g.style ?? _defaultStyle[cat],
+        style: (only != null && cat == only ? style : null) ?? g.style ?? (cat == Category.accessory ? named : null) ?? _defaultStyle[cat],
         colours: g.colours,
         patterned: g.patterned,
         joints: g.joints,
@@ -281,14 +288,7 @@ Future<SavedLook> saveLook(AppStore store, CutoutResult r, {Uri? link, String? t
   var name = (title ?? '').trim();
   if (name.length > 60) name = '${name.substring(0, 57).trimRight()}…';
   if (name.isEmpty) name = link != null ? 'Look from ${siteName(link)}' : 'Look from a picture';
-  final look = SavedLook(
-    id: uid(),
-    createdAt: DateTime.now().millisecondsSinceEpoch,
-    name: name,
-    link: link?.toString(),
-    photo: await store.putBlob(r.thumb, 'jpg'),
-    pieces: pieces,
-  );
+  final look = SavedLook(id: uid(), createdAt: DateTime.now().millisecondsSinceEpoch, name: name, link: link?.toString(), photo: await store.putBlob(r.thumb, 'jpg'), pieces: pieces);
   store.putLook(look);
   return look;
 }
@@ -376,13 +376,7 @@ class LookScreen extends StatelessWidget {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(18),
-                    child: Container(
-                      color: T.card,
-                      height: 170,
-                      padding: const EdgeInsets.all(10),
-                      alignment: Alignment.center,
-                      child: BlobImage(p.image, decodeWidth: 400),
-                    ),
+                    child: Container(color: T.card, height: 170, padding: const EdgeInsets.all(10), alignment: Alignment.center, child: BlobImage(p.image, decodeWidth: 400)),
                   ),
                   const SizedBox(height: 8),
                   Padding(
@@ -430,7 +424,10 @@ class _Recreate extends StatelessWidget {
     final matches = recreateLook(look, s.items);
     final yours = matches.map((m) => m.item).whereType<Item>().toList();
     final products = s.catalog?.products ?? const <Product>[];
-    final shop = {for (final m in matches) if (m.item == null) m.piece: closestProduct(m.piece, products)};
+    final shop = {
+      for (final m in matches)
+        if (m.item == null) m.piece: closestProduct(m.piece, products),
+    };
     if (yours.isEmpty && shop.values.every((p) => p == null)) return const SizedBox.shrink();
     final wearable = yours.where((it) => it.image != null && tryOnLayer(it.category, it.style) >= 0).toList();
     Widget thumb(Widget child) => Container(
@@ -464,9 +461,15 @@ class _Recreate extends StatelessWidget {
                   child: Row(
                     children: [
                       thumb(BlobImage(m.piece.image, decodeWidth: 160)),
-                      Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Icon(Icons.arrow_forward_rounded, size: 18, color: T.muted)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Icon(Icons.arrow_forward_rounded, size: 18, color: T.muted),
+                      ),
                       if (m.item != null)
-                        Pressable(onTap: () => context.go('/item/${m.item!.id}'), child: thumb(ItemArt(item: m.item!, size: 56)))
+                        Pressable(
+                          onTap: () => context.go('/item/${m.item!.id}'),
+                          child: thumb(ItemArt(item: m.item!, size: 56)),
+                        )
                       else
                         thumb(Icon(Icons.help_outline_rounded, color: T.muted)),
                       const SizedBox(width: 12),
@@ -477,12 +480,7 @@ class _Recreate extends StatelessWidget {
                             Text(m.item?.name ?? m.piece.name, style: T.b14, maxLines: 2, overflow: TextOverflow.ellipsis),
                             Text(m.how, style: T.tinyMuted),
                             if (shop[m.piece] case final p?)
-                              Btn(
-                                'Shop similar · ${money(p.offers.map((o) => o.price).reduce(math.min))}',
-                                kind: BtnKind.link,
-                                small: true,
-                                onTap: () => context.go('/product/${p.id}'),
-                              ),
+                              Btn('Shop similar · ${money(p.offers.map((o) => o.price).reduce(math.min))}', kind: BtnKind.link, small: true, onTap: () => context.go('/product/${p.id}')),
                           ],
                         ),
                       ),
@@ -494,13 +492,7 @@ class _Recreate extends StatelessWidget {
         ),
         if (wearable.isNotEmpty) ...[
           const SizedBox(height: 10),
-          Btn(
-            'Try your version on',
-            kind: BtnKind.ghost,
-            block: true,
-            icon: Icons.accessibility_new_rounded,
-            onTap: () => context.go('/tryon?ids=${wearable.map((it) => it.id).join(',')}'),
-          ),
+          Btn('Try your version on', kind: BtnKind.ghost, block: true, icon: Icons.accessibility_new_rounded, onTap: () => context.go('/tryon?ids=${wearable.map((it) => it.id).join(',')}')),
         ],
       ],
     );

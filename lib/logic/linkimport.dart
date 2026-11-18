@@ -85,8 +85,7 @@ PagePictures picturesIn(String html, Uri page) {
   }
 
   String? attr(String tag, String name) =>
-      RegExp('$name\\s*=\\s*"([^"]*)"', caseSensitive: false).firstMatch(tag)?.group(1) ??
-      RegExp("$name\\s*=\\s*'([^']*)'", caseSensitive: false).firstMatch(tag)?.group(1);
+      RegExp('$name\\s*=\\s*"([^"]*)"', caseSensitive: false).firstMatch(tag)?.group(1) ?? RegExp("$name\\s*=\\s*'([^']*)'", caseSensitive: false).firstMatch(tag)?.group(1);
 
   // 1. what the page declares for sharing
   String? title;
@@ -259,7 +258,16 @@ Future<Uint8List> fetchPicture(String url, {Uri? page}) async {
 
 String _site(Uri u) {
   final h = u.host.replaceFirst(RegExp(r'^(www|m|dl)\.'), '');
-  const names = {'myntra.com': 'Myntra', 'nykaafashion.com': 'Nykaa', 'nykaa.com': 'Nykaa', 'amazon.in': 'Amazon', 'amazon.com': 'Amazon', 'flipkart.com': 'Flipkart', 'instagram.com': 'Instagram', 'ajio.com': 'Ajio'};
+  const names = {
+    'myntra.com': 'Myntra',
+    'nykaafashion.com': 'Nykaa',
+    'nykaa.com': 'Nykaa',
+    'amazon.in': 'Amazon',
+    'amazon.com': 'Amazon',
+    'flipkart.com': 'Flipkart',
+    'instagram.com': 'Instagram',
+    'ajio.com': 'Ajio',
+  };
   for (final e in names.entries) {
     if (h == e.key || h.endsWith('.${e.key}')) return e.value;
   }
@@ -268,3 +276,35 @@ String _site(Uri u) {
 
 /// A short name for where a link goes ("Myntra", "example.com").
 String siteName(Uri u) => _site(u);
+
+const _accessoryWords = {
+  'bag': ['bag', 'bags', 'handbag', 'handbags', 'tote', 'totes', 'sling', 'slings', 'clutch', 'clutches', 'purse', 'purses', 'satchel', 'hobo', 'potli'],
+  'belt': ['belt', 'belts'],
+  'scarf': ['scarf', 'scarves', 'stole', 'stoles', 'dupatta', 'dupattas', 'shawl', 'shawls', 'muffler', 'mufflers'],
+  'hat': ['hat', 'hats', 'cap', 'caps', 'beanie', 'beanies', 'fedora', 'fedoras', 'beret', 'berets'],
+  'jewellery': [
+    'necklace', 'necklaces', 'earring', 'earrings', 'jhumka', 'jhumkas', 'jhumki', 'jhumkis', 'studs', 'choker', 'chokers', //
+    'pendant', 'pendants', 'mangalsutra', 'hoops', 'danglers', 'drops', 'chandbali', 'chandbalis', 'jewellery', 'jewelry',
+  ],
+  // worn on the wrist, finger or ankle, or on the back: not placed by the try-on; and clothes and
+  // shoes (a page selling a "cap sleeve top" does not sell a cap)
+  '': [
+    'bangle', 'bangles', 'bracelet', 'bracelets', 'kada', 'ring', 'rings', 'watch', 'watches', 'anklet', 'anklets', 'backpack', 'backpacks', //
+    'top', 'tops', 'tee', 'tshirt', 'shirt', 'shirts', 'blouse', 'kurta', 'kurti', 'kurtas', 'kurtis', 'dress', 'dresses', 'gown', 'saree', 'sari', //
+    'jeans', 'trousers', 'pants', 'skirt', 'skirts', 'shorts', 'leggings', 'palazzo', 'jacket', 'coat', 'blazer', 'sweater', 'hoodie', 'cardigan', //
+    'shoes', 'sneakers', 'heels', 'sandals', 'boots', 'flats', 'loafers', 'slippers',
+  ],
+};
+
+/// The kind of accessory a shop page sells, from its title: the last one it names ("Chain strap
+/// sling bag" is a bag; "Gold-plated kundan necklace with earrings" jewellery). Null when it names
+/// none, or something the try-on does not place (a bracelet, a watch, a backpack).
+String? accessoryKindFromTitle(String title) {
+  final words = title.toLowerCase().split(RegExp(r'[^a-z]+'));
+  for (var i = words.length - 1; i >= 0; i--) {
+    for (final e in _accessoryWords.entries) {
+      if (e.value.contains(words[i])) return e.key.isEmpty ? null : e.key;
+    }
+  }
+  return null;
+}

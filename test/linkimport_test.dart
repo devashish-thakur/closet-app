@@ -5,6 +5,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
 void main() {
+  test('the kind of accessory a shop page sells, from its title', () {
+    expect(accessoryKindFromTitle('Women Gold-Toned Jhumkas | Nykaa Fashion'), 'jewellery');
+    expect(accessoryKindFromTitle('Zaveri Pearls Gold Tone Necklace & Earring Set For Women-ZPFK9369'), 'jewellery');
+    expect(accessoryKindFromTitle("Lavie Women's Tote Bag with Chain strap (Black)"), 'bag');
+    expect(accessoryKindFromTitle('Buy Caprese Brown Sling Bag Online at Best Price | Myntra'), 'bag');
+    expect(accessoryKindFromTitle('Roadster Men Black Solid Belt'), 'belt');
+    expect(accessoryKindFromTitle('Printed Cotton Dupatta'), 'scarf');
+    expect(accessoryKindFromTitle('Unisex Baseball Cap'), 'hat');
+    // not placed by the try-on, or not an accessory at all
+    expect(accessoryKindFromTitle('Silver-plated ring'), isNull);
+    expect(accessoryKindFromTitle('Fossil Analog Watch'), isNull);
+    expect(accessoryKindFromTitle('Cap Sleeve Top'), isNull);
+    expect(accessoryKindFromTitle('Belted Midi Dress'), isNull);
+    expect(accessoryKindFromTitle('Summer look'), isNull);
+  });
+
   test('finds the link in shared text', () {
     expect(linkIn('Check out this Roadster shirt on Myntra! https://www.myntra.com/shirts/roadster/123/buy.')!.toString(), 'https://www.myntra.com/shirts/roadster/123/buy');
     expect(linkIn('https://amzn.in/d/abc123')!.host, 'amzn.in');
@@ -48,10 +64,16 @@ void main() {
     expect(amazon.images, contains('https://m.media-amazon.com/images/I/71big._SX900_.jpg'));
     expect(amazon.images, isNot(contains('https://m.media-amazon.com/images/I/71small._SX300_.jpg')));
     // Myntra: escaped slashes inside the page's data
-    final myntra = picturesIn(r'<script>window.__myx = {"pdpData":{"media":{"albums":[{"images":[{"imageURL":"http:\u002F\u002Fassets.myntassets.com\u002Fv1\u002Fa.jpg?x=1\u0026y=2"},{"imageURL":"http:\/\/assets.myntassets.com\/v1\/b.jpg"}]}]}}}</script>', Uri.parse('https://www.myntra.com/1'));
+    final myntra = picturesIn(
+      r'<script>window.__myx = {"pdpData":{"media":{"albums":[{"images":[{"imageURL":"http:\u002F\u002Fassets.myntassets.com\u002Fv1\u002Fa.jpg?x=1\u0026y=2"},{"imageURL":"http:\/\/assets.myntassets.com\/v1\/b.jpg"}]}]}}}</script>',
+      Uri.parse('https://www.myntra.com/1'),
+    );
     expect(myntra.images, ['http://assets.myntassets.com/v1/a.jpg?x=1&y=2', 'http://assets.myntassets.com/v1/b.jpg']);
     // Flipkart: picture addresses with size placeholders
-    final flipkart = picturesIn(r'<script>window.__INITIAL_STATE__={"pageDataV4":{"images":[{"url":"https://rukminim2.flixcart.com/image/{@width}/{@height}/xif0q/shirt/a/b/c.jpeg?q={@quality}"}]}}</script>', Uri.parse('https://www.flipkart.com/x/p/itm1'));
+    final flipkart = picturesIn(
+      r'<script>window.__INITIAL_STATE__={"pageDataV4":{"images":[{"url":"https://rukminim2.flixcart.com/image/{@width}/{@height}/xif0q/shirt/a/b/c.jpeg?q={@quality}"}]}}</script>',
+      Uri.parse('https://www.flipkart.com/x/p/itm1'),
+    );
     expect(flipkart.images, ['https://rukminim2.flixcart.com/image/832/832/xif0q/shirt/a/b/c.jpeg?q=90']);
   });
 
@@ -85,10 +107,7 @@ void main() {
 
     test('a store that refuses the app says so, with what to do instead', () async {
       pageGet = (url, headers) async => http.Response('denied', 403);
-      expect(
-        () => fetchLink(Uri.parse('https://www.myntra.com/x')),
-        throwsA(isA<LinkImportError>().having((e) => e.message, 'message', allOf(contains('Myntra'), contains('screenshot')))),
-      );
+      expect(() => fetchLink(Uri.parse('https://www.myntra.com/x')), throwsA(isA<LinkImportError>().having((e) => e.message, 'message', allOf(contains('Myntra'), contains('screenshot')))));
     });
 
     test('an Instagram post that answers with a sign-in page: its picture is asked for directly', () async {
