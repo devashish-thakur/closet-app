@@ -437,7 +437,9 @@ List<Garment> _productGarments(RGBImage img, List<Float32List> P, Float32List F,
   final w = img.w, h = img.h, n = w * h;
   final G = threshold(clothSum(P), 0.5);
   final B = backdropMask(img, lab);
-  final fb = threshold(F, 0.5);
+  // on an empty backdrop the saliency map is stretched from almost nothing and comes out as a
+  // spray of specks; closed up, they would make an object of the backdrop. Only real blobs count.
+  final fb = keepMajor(threshold(F, 0.5), w, h, 0.01, 0.0005 * n);
   var E = or(G, fb);
   if (B.ok) E = or(E, not(B.bd));
   E = closeMask(E, w, h, math.max(3, (0.02 * math.max(w, h)).round()));
@@ -1378,6 +1380,7 @@ ExtractResult postProcess(RGBImage img, List<Float32List> P, Float32List F, [Ext
       lap('complete');
     }
   }
+  if (!info.person) garments = joinPairs(garments, lab, w, h);
   say('Refining edges', 0.86);
   for (final g in garments) {
     final r = matteGarment(g.image ?? img.rgb, w, h, g.mask, scale, g.never);
@@ -1390,4 +1393,65 @@ ExtractResult postProcess(RGBImage img, List<Float32List> P, Float32List F, [Ext
   // order: per subject, top to bottom
   garments.sort((a, b) => a.subject != b.subject ? a.subject - b.subject : a.bbox![1] - b.bbox![1]);
   return ExtractResult(w, h, mode, info.person, garments, skipped, timings, {'merges': info.merges, 'fOk': info.fOk});
+}
+
+/// A pair photographed apart (two earrings, two shoes side by side) is found as two separate
+/// objects, but it is one thing to keep and try on: each such pair of items (about the same size
+/// and colour, side by side, close together) becomes one item. [lab]: the photo in 8-bit Lab.
+List<Garment> joinPairs(List<Garment> gs, Uint8List lab, int w, int h) {
+  final items = [
+    for (final g in gs)
+      if (g.label == 'item') g,
+  ];
+  if (items.length < 2) return gs;
+  final box = {for (final g in items) g: maskBox(g.mask, w, h)};
+  final area = {for (final g in items) g: count(g.mask)};
+  final colour = <Garment, List<double>>{};
+  for (final g in items) {
+    final sum = [0.0, 0.0, 0.0];
+    var n = 0;
+    for (var i = 0; i < w * h; i++) {
+      if (g.mask[i] == 0) continue;
+      sum[0] += lab[i * 3] * 100 / 255;
+      sum[1] += lab[i * 3 + 1] - 128.0;
+      sum[2] += lab[i * 3 + 2] - 128.0;
+      n++;
+    }
+    colour[g] = [for (final v in sum) v / math.max(1, n)];
+  }
+  bool pair(Garment a, Garment b) {
+    final ba = box[a], bb = box[b];
+    if (ba == null || bb == null) return false;
+    final wa = ba[2] - ba[0] + 1.0, ha = ba[3] - ba[1] + 1.0, wb = bb[2] - bb[0] + 1.0, hb = bb[3] - bb[1] + 1.0;
+    bool near(double p, double q) => math.max(p, q) <= 1.4 * math.min(p, q);
+    if (!near(wa, wb) || !near(ha, hb) || !near(area[a]!.toDouble(), area[b]!.toDouble())) return false;
+    // side by side: overlapping in height, and close (narrow drop earrings are often laid out
+    // further apart than they are wide)
+    final overlapY = math.min(ba[3], bb[3]) - math.max(ba[1], bb[1]) + 1;
+    if (overlapY < 0.5 * math.min(ha, hb)) return false;
+    final gap = math.max(ba[0], bb[0]) - math.min(ba[2], bb[2]) - 1;
+    if (gap > math.max(1.5 * math.max(wa, wb), 0.8 * math.max(ha, hb))) return false;
+    final ca = colour[a]!, cb = colour[b]!;
+    return _hyp3(ca[0] - cb[0], ca[1] - cb[1], ca[2] - cb[2]) < 18;
+  }
+
+  final gone = <Garment>{};
+  for (var i = 0; i < items.length; i++) {
+    final a = items[i];
+    if (gone.contains(a)) continue;
+    for (var k = i + 1; k < items.length; k++) {
+      final b = items[k];
+      if (gone.contains(b) || !pair(a, b)) continue;
+      a.mask = or(a.mask, b.mask);
+      final nb = b.never;
+      if (nb != null) a.never = a.never == null ? nb : or(a.never!, nb);
+      a.notes.add('a pair: two matching objects side by side, kept as one');
+      gone.add(b);
+      break;
+    }
+  }
+  return [
+    for (final g in gs)
+      if (!gone.contains(g)) g,
+  ];
 }

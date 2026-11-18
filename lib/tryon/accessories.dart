@@ -320,7 +320,7 @@ List<Placement> jewelPlacements(GarmentMask m, List<V2> body, List<V2>? head) {
       if (k == 0 ? t < 0.2 : t > 0.8) continue;
       final r = shape.parts.length == 2 ? shape.parts[k] : shape.parts[0];
       // a drop earring about a third of the head's width long; a stud or hoop smaller
-      final drop = r.height / r.width > 1.5;
+      final drop = r.height / r.width > 1.25;
       var h = drop ? 0.36 * headW : 0.16 * headW * r.height / r.width;
       var w = r.width * h / r.height;
       if (w > 0.24 * headW) {

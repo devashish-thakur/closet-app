@@ -199,6 +199,9 @@ class AppStore extends ChangeNotifier {
     _changed();
   }
 
+  /// A look's piece was changed (an accessory's kind picked): saved, the look keeps its place.
+  void lookPieceChanged() => _changed();
+
   /// Forget a look; its pictures go too, except cutouts that became closet items.
   Future<void> deleteLook(String id) async {
     final l = look(id);

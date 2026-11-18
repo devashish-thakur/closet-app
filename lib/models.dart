@@ -186,7 +186,7 @@ class LookPiece {
   final int w, h;
   Category category;
   String name;
-  final String? style;
+  String? style; // an accessory's kind can be picked after it is cut out
   final List<ColourInfo> colours;
   final bool patterned;
   final List<double>? joints;

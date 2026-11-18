@@ -248,6 +248,40 @@ void main() {
     await t.runAsync(s.flush);
   });
 
+  testWidgets('an accessory from a plain picture: its kind is picked on the look, then it can be tried on', (t) async {
+    pageGet = (url, headers) async => http.Response.bytes(Uint8List(5000), 200, headers: {'content-type': 'image/jpeg'});
+    ColourInfo c(String n, String hex) => ColourInfo(hex: hex, name: n, share: 1, lab: hexToLab(hex), neutral: true);
+    cutoutProcessor = (bytes, {onProgress}) async => CutoutResult(
+      'product',
+      false,
+      [
+        CutoutGarment('item', _png(30, 24, 220, 180, 60), _png(30, 24, 220, 180, 60), 30, 24, [c('Gold', '#dcb43c')], []),
+      ],
+      [],
+      _jpg(30, 40),
+      {},
+    );
+    final s = await _app(t);
+    navigatorKey.currentState!.pushNamed('/looks?link=${Uri.encodeQueryComponent('https://cdn.shop.in/x.jpg')}&name=Summer%20look');
+    await settle(t);
+    await settle(t);
+    final piece = s.looks.single.pieces.single;
+    expect(piece.style, isNull);
+    expect(piece.name, 'Gold item');
+    await _until(t, find.text('What is it?'));
+    await t.ensureVisible(find.text('What is it?'));
+    await t.tap(find.text('What is it?'));
+    await settle(t);
+    await t.tap(find.text('Jewellery'));
+    await settle(t);
+    expect(piece.style, 'jewellery');
+    expect(piece.name, 'Gold jewellery');
+    expect(find.text('Change kind'), findsOneWidget);
+    expect(find.text('Accessory · jewellery'), findsOneWidget);
+    expect(tryOnLayer(piece.category, piece.style), kindJewel);
+    await t.runAsync(s.flush);
+  });
+
   test('an accessory whose kind is not known is not guessed (no bag in the hand)', () {
     expect(tryOnLayer(Category.accessory), -1);
     expect(tryOnLayer(Category.accessory, 'bag'), kindBag);

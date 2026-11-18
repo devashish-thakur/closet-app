@@ -20,7 +20,7 @@ String defaultName(Category cat, List<String> colours, {bool patterned = false, 
     final s = '${c ?? ''} long-sleeve top'.trim();
     return s[0].toUpperCase() + s.substring(1);
   }
-  if (cat == Category.bottom && style != null) {
+  if ((cat == Category.bottom || cat == Category.accessory) && style != null) {
     final s = '${c ?? ''} $style'.trim();
     return s[0].toUpperCase() + s.substring(1);
   }

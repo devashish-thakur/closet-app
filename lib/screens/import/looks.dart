@@ -385,8 +385,13 @@ class LookScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(p.name, style: T.b14, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        Text(catInfo(p.category).label, style: T.tinyMuted),
+                        Text(p.category == Category.accessory && p.style != null ? 'Accessory · ${p.style}' : catInfo(p.category).label, style: T.tinyMuted),
                         const SizedBox(height: 6),
+                        // an accessory's kind decides where it is tried on; a picture alone does not say
+                        if (p.category == Category.accessory && p.itemId == null) ...[
+                          Btn(p.style == null ? 'What is it?' : 'Change kind', small: true, kind: p.style == null ? BtnKind.accent : BtnKind.ghost, onTap: () => _pickKind(context, s, p)),
+                          const SizedBox(height: 6),
+                        ],
                         if (p.itemId != null && s.item(p.itemId!) != null)
                           Btn('In your closet', small: true, kind: BtnKind.done, icon: I.check, onTap: () => context.go('/item/${p.itemId}'))
                         else
@@ -411,6 +416,39 @@ class LookScreen extends StatelessWidget {
       ],
     );
   }
+}
+
+/// What an accessory cut from a look is (a bag, a belt…), which decides where it is tried on.
+void _pickKind(BuildContext context, AppStore s, LookPiece p) {
+  const where = {'bag': 'Hangs from a hand', 'belt': 'Round the waist', 'scarf': 'From the neck', 'hat': 'On the head', 'jewellery': 'A necklace at the neck, or earrings at the ears'};
+  showFSheet(
+    context,
+    (c) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('What is it?', style: T.h2),
+        const SizedBox(height: 4),
+        Text('So it is put in the right place when you try the look on.', style: T.smallMuted),
+        const SizedBox(height: 12),
+        for (final k in stylesByCategory[Category.accessory]!)
+          ListRow(
+            title: k[0].toUpperCase() + k.substring(1),
+            subtitle: where[k],
+            trailing: p.style == k ? Icon(I.check, color: T.ink) : null,
+            onTap: () {
+              Navigator.pop(c);
+              final names = p.colours.map((c) => c.name).toList();
+              // a name the app gave it follows the new kind; one the person typed stays
+              if (p.name == defaultName(p.category, names, patterned: p.patterned, style: p.style)) {
+                p.name = defaultName(p.category, names, patterned: p.patterned, style: k);
+              }
+              p.style = k;
+              s.lookPieceChanged();
+            },
+          ),
+      ],
+    ),
+  );
 }
 
 /// "Recreate it with your closet": for each piece of the look, the closest piece you own.
