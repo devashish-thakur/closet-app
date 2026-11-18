@@ -111,8 +111,8 @@ class ItemDetail extends StatelessWidget {
                 top: top + 16,
                 child: Row(
                   children: [
-                    // clothes with a cutout can be tried on (not shoes or accessories)
-                    if (item.image != null && tryOnLayer(item.category, item.style) >= 0) ...[
+                    // pieces with a cutout from a straight photo can be tried on
+                    if (item.image != null && item.notStraight == null && tryOnLayer(item.category, item.style) >= 0) ...[
                       IconBtn(Icons.accessibility_new_rounded, label: 'Try it on', glass: true, onTap: () => context.go('/tryon?ids=${item.id}')),
                       const SizedBox(width: 8),
                     ],
@@ -242,6 +242,31 @@ class ItemDetail extends StatelessWidget {
                             ),
                           ),
                           Icon(I.chevron, color: T.accentText),
+                        ],
+                      ),
+                    ),
+                  ],
+                  // a photo that is not straight: it cannot be tried on until there is a straight one
+                  if (item.image != null && item.notStraight != null && tryOnLayer(item.category, item.style) >= 0) ...[
+                    const SizedBox(height: 16),
+                    FCard(
+                      color: T.warnSoft,
+                      radius: 18,
+                      onTap: () => addPhotoToItem(context, item),
+                      child: Row(
+                        children: [
+                          Icon(Icons.accessibility_new_rounded, color: T.warnInk),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text("Can't be tried on yet", style: T.b14.copyWith(color: T.warnInk)),
+                                Text('Its photo is not straight: ${item.notStraight}. Add a straight one — from the front, laid flat, or worn standing straight.', style: TextStyle(fontSize: 12, color: T.warnInk)),
+                              ],
+                            ),
+                          ),
+                          Icon(I.chevron, color: T.warnInk),
                         ],
                       ),
                     ),

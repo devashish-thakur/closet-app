@@ -9,9 +9,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 import 'package:image/image.dart' as im;
 
-import '../tryon/compose.dart' show clearWornArms;
-import '../tryon/fit.dart' show jointsFromList;
+import '../tryon/compose.dart' show clearWornArms, kindBottom, kindTop;
+import '../tryon/fit.dart' show GarmentMask, jointsFromList;
 import '../tryon/pose.dart';
+import '../tryon/straight.dart';
 import 'colors.dart';
 import 'imageops.dart';
 import 'pipeline.dart';
@@ -30,7 +31,24 @@ class CutoutGarment {
   /// For a garment cut from a photo of someone wearing it: where that person's joints are, in
   /// cutout pixels (x, y pairs; see tryon/fit.dart). The try-on uses them to fit the garment.
   List<double>? joints;
-  CutoutGarment(this.label, this.png, this.src, this.w, this.h, this.colours, this.notes, {this.patterned = false, this.style, this.ox = 0, this.oy = 0, this.joints});
+
+  /// Why it cannot be tried on (its photo is not straight: see tryon/straight.dart); null when it can.
+  final String? notStraight;
+  CutoutGarment(
+    this.label,
+    this.png,
+    this.src,
+    this.w,
+    this.h,
+    this.colours,
+    this.notes, {
+    this.patterned = false,
+    this.style,
+    this.ox = 0,
+    this.oy = 0,
+    this.joints,
+    this.notStraight,
+  });
 }
 
 class CutoutResult {
@@ -318,6 +336,13 @@ CutoutResult _finish(RGBImage img, List<Float32List> P, Float32List F, Progress 
     final local = r.person && joints != null ? [for (var k = 0; k + 1 < joints.length; k += 2) ...[joints[k] - b[0], joints[k + 1] - b[1]]] : null;
     if (local != null && g.label != 'lower') clearWornArms(rgba, cw, ch, jointsFromList(local));
     final png = im.encodePng(im.Image.fromBytes(width: cw, height: ch, bytes: rgba.buffer, numChannels: 4), level: 6);
+    // only garments photographed straight can be tried on
+    final kind = switch (g.label) {
+      'lower' => kindBottom,
+      'upper' || 'full' => kindTop,
+      _ => -1,
+    };
+    final notStraight = straightIssue(GarmentMask.fromRgba(cw, ch, rgba), kind, local == null ? null : jointsFromList(local), full: g.label == 'full');
     final srcRgb = g.image ?? img.rgb;
     final crop = Uint8List(cw * ch * 3);
     for (var y = 0; y < ch; y++) {
@@ -338,6 +363,7 @@ CutoutResult _finish(RGBImage img, List<Float32List> P, Float32List F, Progress 
         ox: b[0],
         oy: b[1],
         joints: local,
+        notStraight: notStraight,
         style: partial
             ? (g.label == 'full' ? 'dress' : null)
             : switch (g.label) {

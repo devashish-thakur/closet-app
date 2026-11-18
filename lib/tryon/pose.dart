@@ -129,7 +129,9 @@ Future<BodyPose?> estimatePose(RGBImage img, PoseNet net, {int passes = 8, (doub
 const _headPoints = [0, 7, 8, 2, 5];
 
 /// What stops a photo from working as a try-on photo, in words for the person; null when it is fine.
-/// The try-on needs the whole body, facing the camera, arms a little away from the sides.
+/// The try-on takes one pose only, the one garments are fitted for: the whole body, facing the
+/// camera, standing straight with the weight on both feet, arms straight and a little away from
+/// the sides, legs straight with the feet a little apart.
 String? tryOnPoseProblem(BodyPose? p) {
   if (p == null) return 'No one found in the photo — stand where the camera sees all of you';
   final j = p.joints;
@@ -143,12 +145,42 @@ String? tryOnPoseProblem(BodyPose? p) {
   if (j[jLS].x < j[jRS].x) return 'Turn to face the camera';
   if ((j[jLS].y - j[jRS].y).abs() > 0.22 * sh) return 'Stand up straight';
   if (j[jLK].y < j[jLH].y + 0.5 * f.torso || j[jRK].y < j[jRH].y + 0.5 * f.torso) return 'Stand up straight, legs under you';
+  // the one pose every garment is made for: upright, level, arms straight and a little out,
+  // legs straight under the hips, feet a little apart
+  final ms = (j[jLS] + j[jRS]) / 2, mh = (j[jLH] + j[jRH]) / 2;
+  if ((ms.x - mh.x).abs() > 0.12 * f.torso) return 'Stand up straight, not leaning';
+  if ((j[jLH].y - j[jRH].y).abs() > 0.1 * f.torso) return 'Stand with your weight on both feet';
   // arms: hands away from the body's middle (not folded, not in pockets) and below the shoulders
   if (j[jLW].y < j[jLS].y || j[jRW].y < j[jRS].y) return 'Lower your arms';
   final leftOut = j[jLW].x - j[jLH].x, rightOut = j[jRH].x - j[jRW].x;
   if (leftOut < 0.04 * sh || rightOut < 0.04 * sh) return 'Hold your arms a little away from your sides';
+  for (final (s, e, w) in const [(jLS, jLE, jLW), (jRS, jRE, jRW)]) {
+    if (_bend(j[s], j[e], j[w]) > 35) return 'Keep your arms straight, hanging down';
+    if (_fromVertical(j[w] - j[s]) > 40) return 'Lower your arms — just a little away from your sides';
+  }
+  for (final (h, k, a) in const [(jLH, jLK, jLA), (jRH, jRK, jRA)]) {
+    if (_bend(j[h], j[k], j[a]) > 20 || _fromVertical(j[a] - j[h]) > 15) return 'Stand with your legs straight, under your hips';
+  }
+  final hipW = (j[jLH] - j[jRH]).len, feet = j[jLA].x - j[jRA].x;
+  if (feet < 0.5 * hipW) return 'Stand with your feet a little apart';
+  if (feet > 2 * hipW) return 'Bring your feet in, under your hips';
   return null;
 }
+
+/// The try-on pose, in words for the person.
+const tryOnPoseSteps =
+    'The try-on takes one pose: the whole of you in the picture, head to feet, facing the camera; standing straight, weight on both feet; '
+    'arms straight and a little away from your sides; legs straight, feet a little apart.';
+
+/// How far a limb bends at its middle joint, in degrees (0 when straight).
+double _bend(V2 a, V2 b, V2 c) {
+  final u = b - a, v = c - b;
+  final cos = (u.x * v.x + u.y * v.y) / math.max(1e-6, u.len * v.len);
+  return math.acos(cos.clamp(-1.0, 1.0)) * 180 / math.pi;
+}
+
+/// How far a direction leans from straight down, in degrees.
+double _fromVertical(V2 d) => math.atan2(d.x.abs(), d.y) * 180 / math.pi;
 
 /// The part of a photo that holds the person (head to feet, with some room), as left, top,
 /// width, height: a try-on photo is kept cropped to this, so the person fills the picture.

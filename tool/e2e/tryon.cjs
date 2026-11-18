@@ -27,10 +27,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const [fc2] = await Promise.all([p.waitForEvent('filechooser'), p.getByText('Choose from your photos').click()]);
   await fc2.setFiles(body);
   t0 = Date.now();
-  const anyway = p.getByText('Use it anyway'), shown = p.getByRole('img', { name: /You wearing/ });
-  await Promise.race([anyway.waitFor({ timeout: 300000 }), shown.waitFor({ timeout: 300000 })]);
-  if (await anyway.count()) { console.log('pose note:', (await p.getByText(/Clothes sit best/).first().textContent().catch(() => '')) || ''); await p.screenshot({ path: `${OUT}/y5_note.png` }); await anyway.click(); }
-  await shown.waitFor({ timeout: 300000 });
+  // a photo not in the try-on pose is refused (one pose only): report it and stop
+  const refused = p.getByText('This photo is not in the try-on pose'), shown = p.getByRole('img', { name: /You wearing/ });
+  await Promise.race([refused.waitFor({ timeout: 300000 }), shown.waitFor({ timeout: 300000 })]);
+  if (await refused.count()) {
+    await p.screenshot({ path: `${OUT}/y5_refused.png` });
+    console.log('photo refused: not in the try-on pose'); console.log('errors', JSON.stringify(errs.slice(0, 8))); await b.close(); return;
+  }
   console.log('tried on in', Math.round((Date.now() - t0) / 1000), 's');
   await sleep(2500); await p.screenshot({ path: `${OUT}/y6_tryon.png` });
   await p.mouse.wheel(0, 700); await sleep(800); await p.screenshot({ path: `${OUT}/y7_tryon2.png` });

@@ -215,7 +215,8 @@ void _manage(BuildContext context, AppStore s, Outfit o) {
 /// Does an outfit have a piece with a real cutout (something to put on in a try-on)?
 bool _canTryOn(AppStore s, Outfit o) => o.itemIds.any((k) {
   final it = s.item(k);
-  return it?.image != null && isClothesKind(tryOnLayer(it!.category, it.style)); // something worn on the body, not only shoes or a bag
+  // something worn on the body (not only shoes or a bag), from a straight photo
+  return it?.image != null && it!.notStraight == null && isClothesKind(tryOnLayer(it.category, it.style));
 });
 
 /// A saved outfit on the try-on photo (made in the background; the collage shows meanwhile).

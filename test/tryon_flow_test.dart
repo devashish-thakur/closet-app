@@ -384,6 +384,30 @@ void main() {
     await t.runAsync(s.flush);
   });
 
+  testWidgets('a garment whose photo is not straight is not fitted: it is left out, with why', (t) async {
+    final s = AppStore(storage: MemStorage());
+    await t.runAsync(() async {
+      await s.load();
+      final body = TryOnBody(await s.putBlob(_jpg(300, 600), 'jpg'), 300, 600, _joints);
+      // a top photographed folded: one sleeve only (not the same on both sides)
+      final folded = im.Image(width: 100, height: 100, numChannels: 4);
+      for (var y = 0; y < 100; y++) {
+        for (var x = 0; x < 100; x++) {
+          if ((x >= 30 && x < 80) || (y < 30 && x < 30)) folded.setPixelRgba(x, y, 200, 30, 30, 255);
+        }
+      }
+      final pieces = [
+        TryPiece(name: 'Folded tee', image: await s.putBlob(im.encodePng(folded), 'png'), category: Category.top),
+        TryPiece(name: 'Jeans', image: await s.putBlob(_png(60, 120, 60, 90, 140), 'png'), category: Category.bottom),
+      ];
+      final scene = await buildTryOn(body, pieces, s.blob);
+      expect(scene.shown.map((p) => p.name), ['Jeans']);
+      expect(scene.left.single.name, 'Folded tee');
+      expect(scene.notStraight[pieces.first.image], contains('not photographed straight'));
+      scene.dispose();
+    });
+  });
+
   testWidgets('the scene puts bottoms under tops under outer layers, and lands them on the body', (t) async {
     final s = AppStore(storage: MemStorage());
     await t.runAsync(() async {

@@ -18,6 +18,7 @@ import '../logic/shop.dart' show money;
 import '../models.dart';
 import '../nav.dart';
 import '../store/app_store.dart';
+import '../tryon/compose.dart' show isClothesKind;
 import '../tryon/scene.dart' show tryOnLayer;
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
@@ -140,9 +141,17 @@ Future<void> addPhotoToItem(BuildContext context, Item item) async {
   if (g.colours.isNotEmpty) it.colours = g.colours;
   it.notes = g.notes;
   it.patterned = g.patterned;
+  it.joints = g.joints; // (the new photo's wearer, if any: not the old one's)
+  it.notStraight = g.notStraight;
   it.arriving = false;
   store.putItems([it]);
-  if (context.mounted) context.toast('Photo added — ${it.name} now has a real cutout');
+  if (context.mounted) {
+    context.toast(
+      g.notStraight == null || tryOnLayer(it.category, it.style) < 0
+          ? 'Photo added — ${it.name} now has a real cutout'
+          : 'Photo added, but it is not straight (${g.notStraight}), so ${it.name} cannot be tried on yet',
+    );
+  }
 }
 
 /// An item already in the closet that looks like a new cutout: same category and the same

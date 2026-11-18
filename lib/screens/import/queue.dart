@@ -254,6 +254,7 @@ class CutoutQueue extends ChangeNotifier {
           notes: f.g.notes,
           patterned: f.g.patterned,
           joints: f.g.joints,
+          notStraight: f.g.notStraight,
         ),
       );
     }

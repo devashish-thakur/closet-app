@@ -13,6 +13,7 @@ import '../models.dart';
 import 'accessories.dart';
 import 'compose.dart';
 import 'fit.dart';
+import 'straight.dart';
 
 /// One thing to put on: a cutout and what it is.
 class TryPiece {
@@ -146,7 +147,8 @@ class TryOnScene {
   final ui.Image picture;
   final List<TryPiece> shown;
   final List<TryPiece> left; // pieces that could not be shown (shoes, accessories, no cutout)
-  TryOnScene(this.picture, this.shown, this.left);
+  final Map<String, String> notStraight; // of those, the ones whose photo is not straight (by image key): why
+  TryOnScene(this.picture, this.shown, this.left, [this.notStraight = const {}]);
 
   Size get size => Size(picture.width.toDouble(), picture.height.toDouble());
 
@@ -289,7 +291,10 @@ class PreparedPiece {
   final GarmentMask mask;
   final List<V2>? wearer;
   final int kind;
-  PreparedPiece(this.piece, this.image, this.mask, this.wearer, this.kind);
+
+  /// Why it cannot be tried on: its photo is not straight (see straight.dart); null when it can.
+  final String? notStraight;
+  PreparedPiece(this.piece, this.image, this.mask, this.wearer, this.kind, [this.notStraight]);
   bool get lower => piece.category == Category.bottom;
   FitMesh fit(List<V2> body, {double widen = 1, double lengthen = 1}) =>
       fitGarment(mask, body, lower: lower, wearer: wearer, widen: widen, lengthen: lengthen);
@@ -352,7 +357,7 @@ Future<PreparedPiece?> preparePiece(TryPiece p, Future<Uint8List?> Function(Stri
     img.dispose();
     return null;
   }
-  return PreparedPiece(p, img, mask, wearer, kind);
+  return PreparedPiece(p, img, mask, wearer, kind, straightIssue(mask, kind, wearer, full: p.category == Category.dress));
 }
 
 /// The fitted garment as triangles to draw (dispose after drawing).
@@ -410,6 +415,7 @@ Future<TryOnScene> buildTryOn(
   }
   Uint8List? innerTops;
   final shown = <TryPiece>[], left = <TryPiece>[];
+  final notStraight = <String, String>{};
   for (final p in ordered) {
     PreparedPiece? prepared;
     ui.Vertices? vertices;
@@ -418,6 +424,13 @@ Future<TryOnScene> buildTryOn(
       prepared = cache == null ? await preparePiece(p, blob) : await cache.get(p, blob);
       if (prepared == null) {
         left.add(p);
+        continue;
+      }
+      // only garments photographed straight are fitted to the pose
+      final issue = prepared.notStraight;
+      if (issue != null) {
+        left.add(p);
+        notStraight[p.image] = issue;
         continue;
       }
       final kind = prepared.kind, mask = prepared.mask;
@@ -511,7 +524,7 @@ Future<TryOnScene> buildTryOn(
   }
   final job = ComposeJob(w, h, photoPx, clothes, jointsToList(joints), layers, plain: plain);
   final out = await _bg(() => composeTryOn(job));
-  return TryOnScene(await _image(out, w, h), shown, left);
+  return TryOnScene(await _image(out, w, h), shown, left, notStraight);
 }
 
 /// Draws a scene to fit its box.

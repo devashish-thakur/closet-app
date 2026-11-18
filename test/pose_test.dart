@@ -103,6 +103,36 @@ void main() {
     expect(tryOnPoseProblem(standing(change: (j) => j[jLW] = V2(j[jLW].x, 200))), contains('Lower your arms'));
     // hands in front of the body
     expect(tryOnPoseProblem(standing(change: (j) => j[jLW] = V2(300, 570))), contains('away from your sides'));
+    // the one pose garments are fitted for: anything else is refused, each with its fix
+    expect(tryOnPoseProblem(standing(change: (j) => j[jLE] = V2(470, 430))), contains('arms straight')); // an elbow bent out
+    expect(tryOnPoseProblem(standing(change: (j) => j[jLW] = V2(560, 470))), anyOf(contains('arms straight'), contains('Lower your arms'))); // an arm held out
+    expect(
+      tryOnPoseProblem(
+        standing(
+          change: (j) {
+            for (final k in [jLS, jRS, jLE, jRE, jLW, jRW]) {
+              j[k] = V2(j[k].x + 60, j[k].y);
+            }
+          },
+        ),
+      ),
+      contains('not leaning'),
+    );
+    expect(tryOnPoseProblem(standing(change: (j) => j[jLH] = V2(j[jLH].x, j[jLH].y + 40))), contains('both feet'));
+    expect(tryOnPoseProblem(standing(change: (j) => j[jLK] = V2(j[jLK].x + 70, j[jLK].y))), contains('legs straight')); // a knee bent
+    expect(
+      tryOnPoseProblem(
+        standing(
+          change: (j) {
+            j[jLA] = V2(305, 1010);
+            j[jRA] = V2(295, 1010);
+            j[jLK] = V2(320, 800);
+            j[jRK] = V2(280, 800);
+          },
+        ),
+      ),
+      anyOf(contains('feet a little apart'), contains('legs straight')),
+    );
   });
 
   test('the kept photo is cropped to the person: head to feet with room, never past the photo', () {

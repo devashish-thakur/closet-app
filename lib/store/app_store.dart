@@ -248,6 +248,7 @@ class AppStore extends ChangeNotifier {
       source: 'look',
       patterned: p.patterned,
       joints: p.joints,
+      notStraight: p.notStraight,
     );
     p.itemId = it.id;
     putItems([it]);

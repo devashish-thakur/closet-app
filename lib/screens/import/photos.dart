@@ -95,10 +95,16 @@ class FoundCard extends StatelessWidget {
                           ),
                         ),
                       if (note != null) Pill(note, tone: Tone.warn),
+                      // only straight photos can be tried on
+                      if (f.g.notStraight != null && isClothesKind(tryOnLayer(f.category))) Pill('Not straight: no try-on', tone: Tone.warn),
                       if (twin != null) Pill('Looks like your ${twin.name.toLowerCase()}', tone: Tone.accent, icon: I.layers),
                     ],
                   ),
                   if (cutoutTip(f.g.notes) case final tip?) ...[const SizedBox(height: 6), Text(tip, style: T.tinyMuted)],
+                  if (f.g.notStraight != null && isClothesKind(tryOnLayer(f.category))) ...[
+                    const SizedBox(height: 6),
+                    Text('It can go in your closet, but cannot be tried on: ${f.g.notStraight}. For the try-on, use a straight photo of it.', style: T.tinyMuted),
+                  ],
                 ],
               ),
             ),

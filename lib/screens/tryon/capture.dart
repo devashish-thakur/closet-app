@@ -72,7 +72,11 @@ class _BodyCaptureScreenState extends State<BodyCaptureScreen> with WidgetsBindi
     for (final p in widget.pieces) {
       try {
         final r = await preparePiece(p, store.blob);
-        if (r != null) out.add(r);
+        if (r != null && r.notStraight == null) {
+          out.add(r);
+        } else {
+          r?.dispose();
+        }
       } catch (e) {
         debugPrint('Could not prepare ${p.name} for the live preview: $e');
       }

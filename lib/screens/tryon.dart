@@ -21,6 +21,7 @@ import '../tryon/frames.dart';
 import '../tryon/live.dart';
 import '../tryon/pose.dart';
 import '../tryon/scene.dart';
+import '../tryon/straight.dart' show straightFix;
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import 'outfits.dart' show logOutfit;
@@ -146,8 +147,17 @@ Future<bool> chooseBodyPhoto(BuildContext context) async {
     return false;
   }
   if (r.problem != null) {
-    final use = await confirm(context, 'This photo may not fit well', '${r.problem}. Clothes sit best on a photo of you standing straight, facing the camera, head to feet.', ok: 'Use it anyway');
-    if (!use) return false;
+    // one pose only: the one every garment is fitted for. A photo in any other is not used.
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        backgroundColor: T.card,
+        title: Text('This photo is not in the try-on pose', style: T.h2.copyWith(fontSize: 20)),
+        content: Text('${r.problem}.\n\n$tryOnPoseSteps', style: T.small),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Choose another'))],
+      ),
+    );
+    return false;
   }
   await keepBody(store, r);
   return true;
@@ -577,7 +587,14 @@ class _TryOnScreenState extends State<TryOnScreen> {
                 ),
             ],
           ),
-          if (notShown.isNotEmpty) Text('Not shown: ${notShown.map((p) => p.name).join(', ')} (an accessory needs its kind set on the item; a hat or earrings need a try-on photo taken in this version)', style: T.tinyMuted),
+          // garments whose photo is not straight are not fitted: say why, and what to do
+          for (final p in notShown.where((p) => sc!.notStraight.containsKey(p.image)))
+            Banner2("${p.name} can't be tried on: its photo is not straight — ${sc!.notStraight[p.image]}. $straightFix", tone: Tone.warn, icon: I.info),
+          if (notShown.any((p) => !sc!.notStraight.containsKey(p.image)))
+            Text(
+              'Not shown: ${notShown.where((p) => !sc!.notStraight.containsKey(p.image)).map((p) => p.name).join(', ')} (an accessory needs its kind set on the item; a hat or earrings need a try-on photo taken in this version)',
+              style: T.tinyMuted,
+            ),
           if (body.loose)
             Banner2(
               'The top in your photo is loose, so it can show around the new clothes. A photo in a close-fitting top gives a cleaner picture.',

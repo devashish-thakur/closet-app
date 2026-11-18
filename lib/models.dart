@@ -56,6 +56,7 @@ class Item {
   bool inWash; // in the laundry: left out of outfit picks
   bool patterned; // stripes, checks, prints
   List<double>? joints; // cut from a worn photo: the wearer's joints in cutout pixels (for the try-on)
+  String? notStraight; // why it cannot be tried on: its photo is not straight (null: it can)
 
   Item({
     required this.id,
@@ -79,6 +80,7 @@ class Item {
     this.inWash = false,
     this.patterned = false,
     this.joints,
+    this.notStraight,
   }) : occasions = occasions ?? [],
        seasons = seasons ?? [],
        notes = notes ?? [];
@@ -107,6 +109,7 @@ class Item {
     'inWash': inWash,
     'patterned': patterned,
     'joints': ?joints,
+    'notStraight': ?notStraight,
   };
 
   factory Item.fromJson(Map<String, dynamic> j) => Item(
@@ -131,6 +134,7 @@ class Item {
     inWash: j['inWash'] as bool? ?? false,
     patterned: j['patterned'] as bool? ?? false,
     joints: _nums(j['joints']),
+    notStraight: j['notStraight'] as String?,
   );
 }
 
@@ -190,6 +194,7 @@ class LookPiece {
   final List<ColourInfo> colours;
   final bool patterned;
   final List<double>? joints;
+  final String? notStraight; // why it cannot be tried on: its photo is not straight
   String? itemId; // the closet item made from it, once added
   LookPiece({
     required this.image,
@@ -202,6 +207,7 @@ class LookPiece {
     required this.colours,
     this.patterned = false,
     this.joints,
+    this.notStraight,
     this.itemId,
   });
   Map<String, dynamic> toJson() => {
@@ -215,6 +221,7 @@ class LookPiece {
     'colours': colours.map((c) => c.toJson()).toList(),
     'patterned': patterned,
     'joints': ?joints,
+    'notStraight': ?notStraight,
     'itemId': ?itemId,
   };
   factory LookPiece.fromJson(Map<String, dynamic> j) => LookPiece(
@@ -228,6 +235,7 @@ class LookPiece {
     colours: ((j['colours'] as List?) ?? []).map((c) => ColourInfo.fromJson(Map<String, dynamic>.from(c as Map))).toList(),
     patterned: j['patterned'] as bool? ?? false,
     joints: _nums(j['joints']),
+    notStraight: j['notStraight'] as String?,
     itemId: j['itemId'] as String?,
   );
 }

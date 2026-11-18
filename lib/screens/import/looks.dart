@@ -288,6 +288,7 @@ Future<SavedLook> saveLook(AppStore store, CutoutResult r, {Uri? link, String? t
         colours: g.colours,
         patterned: g.patterned,
         joints: g.joints,
+        notStraight: g.notStraight,
       ),
     );
   }
@@ -317,7 +318,7 @@ class LookScreen extends StatelessWidget {
       );
     }
     final link = look.link == null ? null : Uri.tryParse(look.link!);
-    final wearable = look.pieces.where((p) => tryOnLayer(p.category, p.style) >= 0).isNotEmpty;
+    final wearable = look.pieces.where((p) => p.notStraight == null && tryOnLayer(p.category, p.style) >= 0).isNotEmpty;
     return Screen(
       bottom: ActionBar(
         children: [
@@ -392,6 +393,8 @@ class LookScreen extends StatelessWidget {
                       children: [
                         Text(p.name, style: T.b14, maxLines: 1, overflow: TextOverflow.ellipsis),
                         Text(p.category == Category.accessory && p.style != null ? 'Accessory · ${p.style}' : catInfo(p.category).label, style: T.tinyMuted),
+                        if (p.notStraight != null && tryOnLayer(p.category, p.style) >= 0)
+                          Text('Not straight — not tried on', style: T.tinyMuted.copyWith(color: T.warnInk)),
                         const SizedBox(height: 6),
                         // an accessory's kind decides where it is tried on; a picture alone does not say
                         if (p.category == Category.accessory && (p.itemId == null || s.item(p.itemId!) == null)) ...[
@@ -484,7 +487,7 @@ class _Recreate extends StatelessWidget {
         if (m.item == null) m.piece: closestProduct(m.piece, products),
     };
     if (yours.isEmpty && shop.values.every((p) => p == null)) return const SizedBox.shrink();
-    final wearable = yours.where((it) => it.image != null && tryOnLayer(it.category, it.style) >= 0).toList();
+    final wearable = yours.where((it) => it.image != null && it.notStraight == null && tryOnLayer(it.category, it.style) >= 0).toList();
     Widget thumb(Widget child) => Container(
       width: 64,
       height: 72,
