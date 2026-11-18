@@ -52,6 +52,10 @@ void main() {
     s.syncLookPieces(x);
     expect(s.looks.single.pieces.single.style, 'tube top');
     expect(s.looks.single.pieces.single.notStraight, isNull);
+    // an item made something else (a jacket) leaves the look's piece as it was
+    s.putItems([s.item('i')!.copy()..category = Category.outer..style = 'jacket']);
+    s.syncLookPieces(s.item('i')!);
+    expect(s.looks.single.pieces.single.style, 'tube top');
     // a restore: what was checked before is checked again
     s.setSetting('straightCheck', straightCheckVersion);
     await s.importAll(await s.exportAll());

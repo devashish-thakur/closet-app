@@ -209,7 +209,8 @@ class AppStore extends ChangeNotifier {
     var any = false;
     for (final l in looks) {
       for (final p in l.pieces) {
-        if (p.itemId != it.id) continue;
+        // (a style belongs to its category: an item made something else keeps the piece as it was)
+        if (p.itemId != it.id || p.category != it.category) continue;
         // (the verdicts belong to a picture: only while the piece still shows the item's)
         final issues = p.image == it.image ? it.straightIssues : p.straightIssues;
         if (p.style == it.style && mapEquals(p.straightIssues, issues)) continue;
