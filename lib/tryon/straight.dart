@@ -4,7 +4,8 @@
 // not when they are not.
 import 'dart:math' as math;
 
-import 'compose.dart' show isClothesKind, isTopKind, kindBottom;
+import '../models.dart' show Category;
+import 'compose.dart' show isClothesKind, kindBottom;
 import 'fit.dart';
 
 /// Why a garment's photo is not straight enough to try on, in words for the person; null when it
@@ -14,32 +15,126 @@ import 'fit.dart';
 /// [full]: a dress or jumpsuit (worn on the legs too).
 String? straightIssue(GarmentMask m, int kind, List<V2>? wearer, {bool full = false}) {
   if (!isClothesKind(kind)) return null;
-  if (wearer != null && wearer.length == jointCount) return _wornIssue(wearer, kind, full);
-  final same = flatSymmetry(m);
-  if (same != null && same < flatSymmetryNeeded) return 'it is not photographed straight (folded, at an angle, or not laid out flat)';
-  return null;
+  final as = full ? 'full' : (kind == kindBottom ? 'bottom' : 'top');
+  return straightIssues(m, wearer)[as];
 }
 
-String? _wornIssue(List<V2> j, int kind, bool full) {
+/// [straightIssue] for each way the garment could be worn ('top' for a top or outer layer,
+/// 'bottom', 'full' for a dress): only those that are not straight are in it. Worked out once,
+/// when it is cut out, so the verdict follows whatever category the person then gives it.
+Map<String, String> straightIssues(GarmentMask m, List<V2>? wearer) {
+  final out = <String, String>{};
+  if (wearer != null && wearer.length == jointCount) {
+    for (final as in const ['top', 'bottom', 'full']) {
+      if (_wornIssue(wearer, as) case final why?) out[as] = why;
+    }
+    return out;
+  }
+  final same = flatSymmetry(m);
+  if (same != null && same < flatSymmetryNeeded) {
+    const why = 'it is not photographed straight (folded, at an angle, or not laid out flat)';
+    return {'top': why, 'bottom': why, 'full': why};
+  }
+  // the same on both sides, but on its side or upside down (trousers laid across a bed)
+  if (_bottomTurned(m) case final why?) out['bottom'] = why;
+  return out;
+}
+
+/// The verdict for a garment of category [c] (see [straightIssues]); null when it is straight,
+/// not known, or not fitted at all (shoes, accessories).
+String? straightIssueFor(Map<String, String>? issues, Category c) => issues == null
+    ? null
+    : switch (c) {
+        Category.top || Category.outer => issues['top'],
+        Category.bottom => issues['bottom'],
+        Category.dress => issues['full'],
+        _ => null,
+      };
+
+/// Only the part of the body the garment is worn on is looked at: shop photos are often cropped
+/// (trousers from the waist down), and the joints outside the picture are guesses.
+String? _wornIssue(List<V2> j, String as) {
+  final upper = as != 'bottom', legs = as != 'top';
   final ms = (j[jLS] + j[jRS]) / 2, mh = (j[jLH] + j[jRH]) / 2;
-  final torso = (mh - ms).len;
-  if (torso < 4) return null; // too little to tell
-  final span = (j[jLS] - j[jRS]).len;
-  if (j[jLS].x < j[jRS].x) return 'the person wearing it has their back to the camera';
-  if (span < 0.42 * torso) return 'the person wearing it is turned to the side';
-  if ((ms.x - mh.x).abs() > 0.15 * torso || (j[jLS].y - j[jRS].y).abs() > 0.2 * span) return 'the person wearing it is leaning or tilted';
-  if (isTopKind(kind)) {
-    // arms across the front hide the garment
-    for (final w in [j[jLW], j[jRW], j[jLE], j[jRE]]) {
-      if ((w.x - ms.x).abs() < 0.3 * span && w.y > ms.y && w.y < mh.y + 0.3 * torso) return 'the arms of the person wearing it cross in front of it';
+  if (upper) {
+    final torso = (mh - ms).len;
+    if (torso < 4) return null; // too little to tell
+    final span = (j[jLS] - j[jRS]).len;
+    if (j[jLS].x < j[jRS].x) return 'the person wearing it has their back to the camera';
+    if (span < 0.42 * torso) return 'the person wearing it is turned to the side';
+    if ((ms.x - mh.x).abs() > 0.15 * torso || (j[jLS].y - j[jRS].y).abs() > 0.2 * span) return 'the person wearing it is leaning or tilted';
+    if (as == 'top') {
+      // arms across the front hide the garment
+      for (final w in [j[jLW], j[jRW], j[jLE], j[jRE]]) {
+        if ((w.x - ms.x).abs() < 0.3 * span && w.y > ms.y && w.y < mh.y + 0.3 * torso) return 'the arms of the person wearing it cross in front of it';
+      }
     }
   }
-  if (kind == kindBottom || full) {
+  if (legs) {
+    final thigh = ((j[jLK] - j[jLH]).len + (j[jRK] - j[jRH]).len) / 2;
+    if (thigh < 4) return null;
+    if (!upper) {
+      // (from the hips alone: facing the camera, the hips are a fair part of a thigh apart)
+      if (j[jLH].x < j[jRH].x) return 'the person wearing it has their back to the camera';
+      if ((j[jLH] - j[jRH]).len < 0.25 * thigh) return 'the person wearing it is turned to the side';
+    }
     for (final (h, k, a) in const [(jLH, jLK, jLA), (jRH, jRK, jRA)]) {
       if (_bend(j[h], j[k], j[a]) > 30) return 'the person wearing it is sitting or bending a leg';
     }
     if (j[jLA].x < j[jRA].x || j[jLK].x < j[jRK].x) return 'the legs of the person wearing it are crossed';
   }
+  return null;
+}
+
+/// Trousers laid on their side or upside down: upright, they split into legs at the bottom; on
+/// their side the split is at one end of the columns, upside down at the top. (A skirt has no
+/// split to tell by.)
+String? _bottomTurned(GarmentMask m) {
+  final rows = m.rowRange;
+  if (rows == null) return null;
+  final cols = m.columns;
+  if (cols.isEmpty) return null;
+  final (y0, y1) = rows;
+  final x0 = cols.first, x1 = cols.last;
+  int runsRow(int y) {
+    var n = 0;
+    var inRun = false;
+    for (var x = x0; x <= x1; x++) {
+      final v = m.a[y * m.w + x] != 0;
+      if (v && !inRun) n++;
+      inRun = v;
+    }
+    return n;
+  }
+
+  int runsCol(int x) {
+    var n = 0;
+    var inRun = false;
+    for (var y = y0; y <= y1; y++) {
+      final v = m.a[y * m.w + x] != 0;
+      if (v && !inRun) n++;
+      inRun = v;
+    }
+    return n;
+  }
+
+  // most common number of runs over a band of rows (or columns)
+  int band(int a, int b, int Function(int) runs) {
+    final c = <int, int>{};
+    for (var k = a; k <= b; k++) {
+      final r = runs(k);
+      c[r] = (c[r] ?? 0) + 1;
+    }
+    return c.entries.reduce((p, q) => q.value > p.value ? q : p).key;
+  }
+
+  final h = y1 - y0, w = x1 - x0;
+  if (h < 10 || w < 10) return null;
+  final bottom = band(y1 - h ~/ 8, y1, runsRow), top = band(y0, y0 + h ~/ 8, runsRow);
+  final left = band(x0, x0 + w ~/ 8, runsCol), right = band(x1 - w ~/ 8, x1, runsCol);
+  const why = 'it is photographed on its side or upside down';
+  if (bottom < 2 && (left >= 2 || right >= 2)) return why; // the legs at one side
+  if (top >= 2 && bottom < 2) return why; // the legs at the top
   return null;
 }
 

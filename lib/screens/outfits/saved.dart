@@ -212,12 +212,14 @@ void _manage(BuildContext context, AppStore s, Outfit o) {
   );
 }
 
-/// Does an outfit have a piece with a real cutout (something to put on in a try-on)?
-bool _canTryOn(AppStore s, Outfit o) => o.itemIds.any((k) {
-  final it = s.item(k);
-  // something worn on the body (not only shoes or a bag), from a straight photo
-  return it?.image != null && it!.notStraight == null && isClothesKind(tryOnLayer(it.category, it.style));
-});
+/// Can an outfit be shown on the person: something worn on the body with a real cutout (not
+/// only shoes or a bag), and none of its clothes from a photo that is not straight (it would be
+/// left out, and the picture would show the person's own clothes in its place)?
+bool _canTryOn(AppStore s, Outfit o) {
+  final items = [for (final k in o.itemIds) ?s.item(k)];
+  if (items.any((it) => it.notStraight != null)) return false;
+  return items.any((it) => it.image != null && isClothesKind(tryOnLayer(it.category, it.style)));
+}
 
 /// A saved outfit on the try-on photo (made in the background; the collage shows meanwhile).
 class _OnYou extends StatelessWidget {

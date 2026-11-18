@@ -1,5 +1,6 @@
 // Data the app keeps on the phone, and the shop feed format.
 import 'engine/colors.dart';
+import 'tryon/straight.dart' show straightIssueFor;
 
 enum Category { top, bottom, dress, outer, shoes, accessory }
 
@@ -56,7 +57,12 @@ class Item {
   bool inWash; // in the laundry: left out of outfit picks
   bool patterned; // stripes, checks, prints
   List<double>? joints; // cut from a worn photo: the wearer's joints in cutout pixels (for the try-on)
-  String? notStraight; // why it cannot be tried on: its photo is not straight (null: it can)
+  // why it cannot be tried on, for each way it could be worn (see tryon/straight.dart)
+  Map<String, String>? straightIssues;
+
+  /// Why it cannot be tried on as what it is now: its photo is not straight (null: it can, or it
+  /// is not known, for pieces from before this was checked).
+  String? get notStraight => straightIssueFor(straightIssues, category);
 
   Item({
     required this.id,
@@ -80,7 +86,7 @@ class Item {
     this.inWash = false,
     this.patterned = false,
     this.joints,
-    this.notStraight,
+    this.straightIssues,
   }) : occasions = occasions ?? [],
        seasons = seasons ?? [],
        notes = notes ?? [];
@@ -109,7 +115,7 @@ class Item {
     'inWash': inWash,
     'patterned': patterned,
     'joints': ?joints,
-    'notStraight': ?notStraight,
+    'straight': ?straightIssues,
   };
 
   factory Item.fromJson(Map<String, dynamic> j) => Item(
@@ -134,8 +140,23 @@ class Item {
     inWash: j['inWash'] as bool? ?? false,
     patterned: j['patterned'] as bool? ?? false,
     joints: _nums(j['joints']),
-    notStraight: j['notStraight'] as String?,
+    straightIssues: _issues(j),
   );
+}
+
+/// The straight-photo verdicts kept with a piece ('notStraight' was the one for its category, in
+/// the first version that kept it).
+Map<String, String>? _issues(Map<String, dynamic> j) {
+  final m = j['straight'];
+  if (m is Map) return {for (final e in m.entries) '${e.key}': '${e.value}'};
+  final old = j['notStraight'];
+  if (old is! String) return null;
+  return switch (j['category']) {
+    'bottom' => {'bottom': old},
+    'dress' => {'full': old},
+    'top' || 'outer' => {'top': old},
+    _ => null,
+  };
 }
 
 List<double>? _nums(Object? v) => v is List && v.isNotEmpty ? [for (final e in v) (e as num).toDouble()] : null;
@@ -200,7 +221,8 @@ class LookPiece {
   final List<ColourInfo> colours;
   final bool patterned;
   final List<double>? joints;
-  final String? notStraight; // why it cannot be tried on: its photo is not straight
+  final Map<String, String>? straightIssues; // why it cannot be tried on, for each way it could be worn
+  String? get notStraight => straightIssueFor(straightIssues, category);
   String? itemId; // the closet item made from it, once added
   LookPiece({
     required this.image,
@@ -213,7 +235,7 @@ class LookPiece {
     required this.colours,
     this.patterned = false,
     this.joints,
-    this.notStraight,
+    this.straightIssues,
     this.itemId,
   });
   Map<String, dynamic> toJson() => {
@@ -227,7 +249,7 @@ class LookPiece {
     'colours': colours.map((c) => c.toJson()).toList(),
     'patterned': patterned,
     'joints': ?joints,
-    'notStraight': ?notStraight,
+    'straight': ?straightIssues,
     'itemId': ?itemId,
   };
   factory LookPiece.fromJson(Map<String, dynamic> j) => LookPiece(
@@ -241,7 +263,7 @@ class LookPiece {
     colours: ((j['colours'] as List?) ?? []).map((c) => ColourInfo.fromJson(Map<String, dynamic>.from(c as Map))).toList(),
     patterned: j['patterned'] as bool? ?? false,
     joints: _nums(j['joints']),
-    notStraight: j['notStraight'] as String?,
+    straightIssues: _issues(j),
     itemId: j['itemId'] as String?,
   );
 }

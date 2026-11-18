@@ -520,7 +520,7 @@ class _TryOnScreenState extends State<TryOnScreen> {
                 if (sc != null)
                   Semantics(
                     image: true,
-                    label: 'You wearing ${on.map((p) => p.name).join(', ')}',
+                    label: 'You wearing ${on.where((p) => !sc.notStraight.containsKey(p.image)).map((p) => p.name).join(', ')}',
                     child: CustomPaint(painter: TryOnPainter(sc)),
                   ),
                 if (busy || (sc == null && error == null)) Center(child: CircularProgressIndicator(color: T.accent, strokeWidth: 3)),

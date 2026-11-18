@@ -58,6 +58,7 @@ class Found {
     'notes': g.notes,
     'patterned': g.patterned,
     'style': g.style,
+    if (g.straightIssues.isNotEmpty) 'straight': g.straightIssues,
     'joints': ?g.joints,
     'include': include,
     'category': category.name,
@@ -111,6 +112,7 @@ class CutoutQueue extends ChangeNotifier {
         patterned: m['patterned'] as bool? ?? false,
         style: m['style'] as String?,
         joints: m['joints'] is List ? [for (final e in m['joints'] as List) (e as num).toDouble()] : null,
+        straightIssues: m['straight'] is Map ? {for (final e in (m['straight'] as Map).entries) '${e.key}': '${e.value}'} : const {},
       );
       found.add(
         Found(m['key'] as String, g, categoryFrom(m['category'] as String), m['name'] as String)
@@ -254,7 +256,7 @@ class CutoutQueue extends ChangeNotifier {
           notes: f.g.notes,
           patterned: f.g.patterned,
           joints: f.g.joints,
-          notStraight: f.g.notStraight,
+          straightIssues: f.g.straightIssues.isEmpty ? null : f.g.straightIssues,
         ),
       );
     }

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:fitted/engine/imageops.dart';
@@ -111,14 +112,29 @@ void main() {
         standing(
           change: (j) {
             for (final k in [jLS, jRS, jLE, jRE, jLW, jRW]) {
-              j[k] = V2(j[k].x + 60, j[k].y);
+              j[k] = V2(j[k].x + 80, j[k].y);
             }
           },
         ),
       ),
       contains('not leaning'),
     );
-    expect(tryOnPoseProblem(standing(change: (j) => j[jLH] = V2(j[jLH].x, j[jLH].y + 40))), contains('both feet'));
+    expect(tryOnPoseProblem(standing(change: (j) => j[jLH] = V2(j[jLH].x, j[jLH].y + 60))), contains('both feet'));
+    // the same good pose with the phone held tilted (the whole picture turned 8 degrees) still passes
+    expect(
+      tryOnPoseProblem(
+        standing(
+          change: (j) {
+            const a = 8 * 3.14159 / 180;
+            for (var k = 0; k < j.length; k++) {
+              final d = j[k] - const V2(300, 600);
+              j[k] = V2(300 + d.x * math.cos(a) - d.y * math.sin(a), 600 + d.x * math.sin(a) + d.y * math.cos(a));
+            }
+          },
+        ),
+      ),
+      isNull,
+    );
     expect(tryOnPoseProblem(standing(change: (j) => j[jLK] = V2(j[jLK].x + 70, j[jLK].y))), contains('legs straight')); // a knee bent
     expect(
       tryOnPoseProblem(

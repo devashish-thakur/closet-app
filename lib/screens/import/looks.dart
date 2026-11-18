@@ -151,7 +151,12 @@ class _AddLookScreenState extends State<AddLookScreen> {
       }
       final look = await saveLook(store, r, link: link, title: title ?? widget.title, only: widget.only, style: widget.style);
       if (!mounted || ask != _ask) return;
-      unawaited(nav.pushReplacementNamed(widget.tryOn ? '/tryon?look=${look.id}' : '/looks/${look.id}'));
+      // straight to the try-on only with something it can fit; else the look says why not
+      final wearable = look.pieces.any((p) => p.notStraight == null && tryOnLayer(p.category, p.style) >= 0);
+      if (widget.tryOn && !wearable && look.pieces.any((p) => p.notStraight != null)) {
+        context.toast("This photo is not straight, so it can't be tried on — it is kept as a look");
+      }
+      unawaited(nav.pushReplacementNamed(widget.tryOn && wearable ? '/tryon?look=${look.id}' : '/looks/${look.id}'));
     } catch (e) {
       debugPrint('Making the look failed: $e');
       if (mounted && ask == _ask) _fail(cutoutErrorMessage(e, modelsReady: cutoutProcessor != CutoutEngine.instance.process || CutoutEngine.instance.ready));
@@ -288,7 +293,7 @@ Future<SavedLook> saveLook(AppStore store, CutoutResult r, {Uri? link, String? t
         colours: g.colours,
         patterned: g.patterned,
         joints: g.joints,
-        notStraight: g.notStraight,
+        straightIssues: g.straightIssues.isEmpty ? null : g.straightIssues,
       ),
     );
   }
@@ -323,7 +328,18 @@ class LookScreen extends StatelessWidget {
       bottom: ActionBar(
         children: [
           Expanded(
-            child: Btn('Try it on', block: true, icon: Icons.accessibility_new_rounded, onTap: wearable ? () => context.go('/tryon?look=${look.id}') : null),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!wearable && look.pieces.any((p) => p.notStraight != null))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text('Not straight photos: these pieces cannot be tried on', style: T.tinyMuted, textAlign: TextAlign.center),
+                  ),
+                Btn('Try it on', block: true, icon: Icons.accessibility_new_rounded, onTap: wearable ? () => context.go('/tryon?look=${look.id}') : null),
+              ],
+            ),
           ),
         ],
       ),

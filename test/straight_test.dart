@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:fitted/models.dart';
 import 'package:fitted/tryon/compose.dart';
 import 'package:fitted/tryon/fit.dart';
 import 'package:fitted/tryon/straight.dart';
@@ -121,6 +122,57 @@ void main() {
     );
     // a dress is worn on the legs too
     expect(straightIssue(m, kindTop, change((j) => j[jLK] = V2(j[jLK].x + 150, j[jLK].y - 120)), full: true), contains('sitting or bending'));
+  });
+
+  test('the verdict is kept for each way a garment could be worn, and follows its category', () {
+    // worn, with the arms across the front: not straight as a top, fine as trousers
+    final j = standing()
+      ..[jLW] = const V2(310, 520)
+      ..[jRW] = const V2(290, 520);
+    final issues = straightIssues(m, j);
+    expect(issues['top'], contains('cross in front'));
+    expect(issues.containsKey('bottom'), isFalse);
+    final it = Item(id: 'a', createdAt: 1, name: 'Tee', category: Category.top, colours: [], straightIssues: issues);
+    expect(it.notStraight, contains('cross in front'));
+    it.category = Category.bottom; // (the person says it is trousers)
+    expect(it.notStraight, isNull);
+    it.category = Category.accessory; // (or a scarf: not fitted, so not checked)
+    expect(it.notStraight, isNull);
+    // kept, and read back; the first version's single verdict is read as its category's
+    expect(Item.fromJson(it.toJson()).straightIssues, issues);
+    final old = Item.fromJson({'id': 'b', 'createdAt': 1, 'name': 'Jeans', 'category': 'bottom', 'colours': [], 'notStraight': 'folded'});
+    expect(old.notStraight, 'folded');
+  });
+
+  test('trousers photographed from the waist down: only the legs are looked at', () {
+    // the shoulders are the pose finder's guesses outside the picture (here: swapped)
+    final j = standing();
+    final l = j[jLS];
+    j[jLS] = j[jRS];
+    j[jRS] = l;
+    final issues = straightIssues(m, j);
+    expect(issues['top'], isNotNull);
+    expect(issues['bottom'], isNull);
+  });
+
+  test('trousers laid on their side or upside down are not straight', () {
+    // trousers: a waist band and two legs, 120 wide, 200 tall
+    GarmentMask trousers({bool side = false, bool flip = false}) {
+      const w = 260, h = 260;
+      final a = Uint8List(w * h);
+      bool inT(int x, int y) => (y >= 30 && y < 80 && x >= 70 && x < 190) || (y >= 80 && y < 230 && ((x >= 70 && x < 125) || (x >= 135 && x < 190)));
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          final (sx, sy) = side ? (y, w - 1 - x) : (x, flip ? h - 1 - y : y);
+          if (inT(sx, sy)) a[y * w + x] = 1;
+        }
+      }
+      return GarmentMask(w, h, a);
+    }
+
+    expect(straightIssues(trousers(), null), isEmpty);
+    expect(straightIssues(trousers(side: true), null)['bottom'], contains('on its side or upside down'));
+    expect(straightIssues(trousers(flip: true), null)['bottom'], contains('on its side or upside down'));
   });
 }
 

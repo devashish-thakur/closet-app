@@ -18,7 +18,6 @@ import '../logic/shop.dart' show money;
 import '../models.dart';
 import '../nav.dart';
 import '../store/app_store.dart';
-import '../tryon/compose.dart' show isClothesKind;
 import '../tryon/scene.dart' show tryOnLayer;
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
@@ -142,14 +141,12 @@ Future<void> addPhotoToItem(BuildContext context, Item item) async {
   it.notes = g.notes;
   it.patterned = g.patterned;
   it.joints = g.joints; // (the new photo's wearer, if any: not the old one's)
-  it.notStraight = g.notStraight;
+  it.straightIssues = g.straightIssues.isEmpty ? null : g.straightIssues;
   it.arriving = false;
   store.putItems([it]);
   if (context.mounted) {
     context.toast(
-      g.notStraight == null || tryOnLayer(it.category, it.style) < 0
-          ? 'Photo added — ${it.name} now has a real cutout'
-          : 'Photo added, but it is not straight (${g.notStraight}), so ${it.name} cannot be tried on yet',
+      it.notStraight == null ? 'Photo added — ${it.name} now has a real cutout' : 'Photo added, but it is not straight (${it.notStraight}), so ${it.name} cannot be tried on yet',
     );
   }
 }

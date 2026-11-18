@@ -154,9 +154,13 @@ String? tryOnPoseProblem(BodyPose? p) {
   if (j[jLK].y < j[jLH].y + 0.5 * f.torso || j[jRK].y < j[jRH].y + 0.5 * f.torso) return 'Stand up straight, legs under you';
   // the one pose every garment is made for: upright, level, arms straight and a little out,
   // legs straight under the hips, feet a little apart
-  final ms = (j[jLS] + j[jRS]) / 2, mh = (j[jLH] + j[jRH]) / 2;
-  if ((ms.x - mh.x).abs() > 0.12 * f.torso) return 'Stand up straight, not leaning';
-  if ((j[jLH].y - j[jRH].y).abs() > 0.1 * f.torso) return 'Stand with your weight on both feet';
+  // (measured against the body itself, not the picture: a phone held a little tilted is fine,
+  // and the hips' points are not exact)
+  final ms = (j[jLS] + j[jRS]) / 2, mh = (j[jLH] + j[jRH]) / 2, ma = (j[jLA] + j[jRA]) / 2;
+  if (_bend(ma, mh, ms) > 12) return 'Stand up straight, not leaning';
+  final level = math.atan2(j[jLS].y - j[jRS].y, j[jLS].x - j[jRS].x);
+  final hipsTilt = math.atan2(j[jLH].y - j[jRH].y, j[jLH].x - j[jRH].x) - level;
+  if ((math.sin(hipsTilt) * (j[jLH] - j[jRH]).len).abs() > 0.16 * f.torso) return 'Stand with your weight on both feet';
   // arms: hands away from the body's middle (not folded, not in pockets) and below the shoulders
   if (j[jLW].y < j[jLS].y || j[jRW].y < j[jRS].y) return 'Lower your arms';
   final leftOut = j[jLW].x - j[jLH].x, rightOut = j[jRH].x - j[jRW].x;
