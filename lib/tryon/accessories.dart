@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
 
-import '../engine/imageops.dart' show components;
+import '../engine/imageops.dart' show components, isSkin, rgbToLab;
 import 'fit.dart';
 
 /// One picture placed on the photo: the part of the cutout ([src]) drawn into [dst], flipped left
@@ -387,4 +387,148 @@ List<Placement> jewelPlacements(GarmentMask m, List<V2> body, List<V2>? head, {S
     out.add(Placement(r, Rect.fromCenter(center: Offset(lobe.x, lobe.y + h / 2), width: w, height: h), mirror: one && k == 1));
   }
   return out;
+}
+
+/// What is worn at a wrist: a watch on the person's left wrist, its face out and its strap
+/// going round; a bracelet or bangle on the right wrist (a pair, or a set side by side, one on
+/// each), seen edge-on as a band across the wrist: a ring photographed flat is squashed into the
+/// ellipse it makes round the wrist, a bracelet laid out straight goes across it. [form]: 'watch'
+/// or 'bracelet'.
+///
+/// [shows]: whether the person's left and right hands can be seen in the photo (see
+/// [handShows]); a wrist whose hand is hidden (arms crossed, a hand in a pocket) gets nothing.
+List<Placement> wristPlacements(GarmentMask m, List<V2> body, {String? form, ({bool left, bool right}) shows = (left: true, right: true)}) {
+  final parts = _parts(m);
+  if (parts.isEmpty) return const [];
+  // a band across the forearm, just above the wrist joint, as wide as the wrist
+  ({Offset c, double width, double angle})? at(int el, int wr) {
+    final e = body[el], wv = body[wr];
+    final fore = (wv - e).len;
+    if (fore < 4) return null;
+    final dir = (wv - e).unit;
+    final c = wv - dir * (0.06 * fore);
+    return (c: Offset(c.x, c.y), width: 0.24 * fore, angle: math.atan2(dir.y, dir.x) - math.pi / 2);
+  }
+
+  var all = parts.first.$1;
+  for (final p in parts.skip(1)) {
+    all = all.expandToInclude(p.$1);
+  }
+  if (form == 'watch') {
+    final band = shows.left ? at(jLE, jLW) : null;
+    if (band == null) return const [];
+    // the face and the start of the strap: the middle half along the strap
+    final upright = all.height >= all.width;
+    final len = 1.1 * band.width;
+    if (upright) {
+      final src = Rect.fromLTRB(all.left, all.center.dy - 0.25 * all.height, all.right, all.center.dy + 0.25 * all.height);
+      final thick = math.min(len * src.width / src.height, 1.0 * band.width);
+      // drawn upright, then turned a quarter so the strap goes round the wrist
+      return [Placement(src, Rect.fromCenter(center: band.c, width: thick, height: len), angle: band.angle + math.pi / 2)];
+    }
+    final src = Rect.fromLTRB(all.center.dx - 0.25 * all.width, all.top, all.center.dx + 0.25 * all.width, all.bottom);
+    final thick = math.min(len * src.height / src.width, 1.0 * band.width);
+    return [Placement(src, Rect.fromCenter(center: band.c, width: len, height: thick), angle: band.angle)];
+  }
+  // bracelets: a pair or a set side by side goes on both wrists, one on the right wrist (the
+  // left when only that hand shows)
+  final two = parts.length >= 2 && parts[1].$2 >= 0.5 * parts[0].$2;
+  final pieces = two ? ([parts[0].$1, parts[1].$1]..sort((a, b) => a.center.dx.compareTo(b.center.dx))) : [all];
+  final wrists = two ? [if (shows.right) (jRE, jRW, 0), if (shows.left) (jLE, jLW, 1)] : [if (shows.right) (jRE, jRW, 0) else if (shows.left) (jLE, jLW, 0)];
+  final out = <Placement>[];
+  for (final (el, wr, k) in wrists) {
+    final band = at(el, wr);
+    if (band == null) continue;
+    final r = pieces[k];
+    final aspect = r.width / r.height;
+    double w, h;
+    if (aspect > 3 || aspect < 1 / 3) {
+      // laid out straight: across the wrist, as thick as its own shape says
+      final long = math.max(r.width, r.height), thin = math.min(r.width, r.height);
+      w = 1.15 * band.width;
+      h = math.min(w * thin / long, 0.3 * band.width);
+      if (aspect < 1 / 3) {
+        out.add(Placement(r, Rect.fromCenter(center: band.c, width: h, height: w), angle: band.angle + math.pi / 2));
+        continue;
+      }
+    } else {
+      // a ring (a bangle, a stack of them) seen from the side: a flat ellipse round the wrist, of
+      // which only the front half shows (the back half is behind the arm)
+      w = 1.25 * band.width;
+      h = 0.32 * band.width * math.max(1.0, r.height / r.width);
+      final front = Rect.fromLTRB(r.left, r.center.dy, r.right, r.bottom);
+      final dn = Offset(-math.sin(band.angle), math.cos(band.angle)); // along the forearm, to the hand
+      final c = band.c + dn * (h / 4);
+      out.add(Placement(front, Rect.fromCenter(center: c, width: w, height: h / 2), angle: band.angle));
+      // squashed, the front of the ring is a hairline; a bangle is a band about an eighth of the
+      // wrist deep: drawn again a pixel further down the arm until it is
+      final ring = _bottomThickness(m, r);
+      final thick = ring * (h / 2) / (r.height / 2);
+      final more = ((0.12 * band.width - thick) / 1.0).ceil().clamp(0, 12);
+      for (var k = 1; k <= more; k++) {
+        out.add(Placement(front, Rect.fromCenter(center: c + dn * k.toDouble(), width: w, height: h / 2), angle: band.angle));
+      }
+      continue;
+    }
+    out.add(Placement(r, Rect.fromCenter(center: band.c, width: w, height: h), angle: band.angle));
+  }
+  return out;
+}
+
+/// Can the person's hand at the end of this forearm be seen in the photo ([rgba]: its pixels)?
+/// Some of the person's own skin just beyond the wrist; none when the arms are crossed or a hand
+/// is in a pocket. With [head] (nose, ears, eyes) the skin is the colour of their face (a beige
+/// coat is skin-coloured to a general rule, but not to the face); without it, the general rule.
+bool handShows(Uint8List rgba, int w, int h, List<V2> body, int el, int wr, [List<V2>? head]) {
+  final e = body[el], wv = body[wr];
+  final fore = (wv - e).len;
+  if (fore < 4) return false;
+  List<double>? face;
+  if (head != null && head.length >= 5) {
+    final c = (head[0] + (head[3] + head[4]) / 2) / 2, r = 0.25 * (head[1] - head[2]).len;
+    final ls = <double>[], as = <double>[], bs = <double>[];
+    _disc(w, h, c, r, (i) {
+      final lab = rgbToLab(rgba[i], rgba[i + 1], rgba[i + 2]);
+      ls.add(lab[0]);
+      as.add(lab[1]);
+      bs.add(lab[2]);
+    });
+    double median(List<double> v) => (v..sort())[v.length ~/ 2];
+    if (ls.length >= 9) face = [median(ls), median(as), median(bs)];
+  }
+  var n = 0, skin = 0;
+  _disc(w, h, wv + (wv - e) * 0.3, 0.14 * fore, (i) {
+    n++;
+    if (face == null) {
+      if (isSkin(rgba[i], rgba[i + 1], rgba[i + 2])) skin++;
+      return;
+    }
+    final lab = rgbToLab(rgba[i], rgba[i + 1], rgba[i + 2]);
+    final dl = lab[0] - face[0], da = lab[1] - face[1], db = lab[2] - face[2];
+    if (dl * dl + da * da + db * db < 15 * 15) skin++;
+  });
+  return n > 0 && skin >= (face == null ? 0.2 : 0.25) * n;
+}
+
+/// Calls [f] with the RGBA offset of each pixel of a w x h picture inside the circle.
+void _disc(int w, int h, V2 c, double r, void Function(int i) f) {
+  for (var y = math.max(0, (c.y - r).floor()); y <= math.min(h - 1, (c.y + r).ceil()); y++) {
+    for (var x = math.max(0, (c.x - r).floor()); x <= math.min(w - 1, (c.x + r).ceil()); x++) {
+      if ((V2(x + 0.5, y + 0.5) - c).len <= r) f((y * w + x) * 4);
+    }
+  }
+}
+
+/// How thick the ring in [r] is at the bottom, in the middle (pixels of [m]).
+double _bottomThickness(GarmentMask m, Rect r) {
+  final x = r.center.dx.round().clamp(0, m.w - 1);
+  var y = math.min(m.h - 1, r.bottom.round() - 1), n = 0;
+  while (y >= 0 && y >= r.top && m.a[y * m.w + x] == 0) {
+    y--;
+  }
+  while (y >= 0 && y >= r.top && m.a[y * m.w + x] != 0) {
+    n++;
+    y--;
+  }
+  return n.toDouble();
 }

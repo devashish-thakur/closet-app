@@ -12,7 +12,7 @@ import 'package:fitted/screens/import.dart';
 import 'package:fitted/screens/onboarding.dart';
 import 'package:fitted/screens/tryon.dart';
 import 'package:fitted/store/app_store.dart';
-import 'package:fitted/tryon/compose.dart' show kindBag, kindJewel, kindShoes;
+import 'package:fitted/tryon/compose.dart' show kindBag, kindJewel, kindShoes, kindWrist;
 import 'package:fitted/tryon/scene.dart';
 import 'package:fitted/ui/widgets.dart' show FChip;
 import 'package:flutter_test/flutter_test.dart';
@@ -289,6 +289,8 @@ void main() {
     expect(tryOnLayer(Category.accessory, 'jewellery'), kindJewel);
     expect(tryOnLayer(Category.accessory, 'necklace'), kindJewel);
     expect(tryOnLayer(Category.accessory, 'earrings'), kindJewel);
+    expect(tryOnLayer(Category.accessory, 'watch'), kindWrist);
+    expect(tryOnLayer(Category.accessory, 'bracelet'), kindWrist);
   });
 
   testWidgets('a page that will not open says why, and a picture can be chosen instead', (t) async {

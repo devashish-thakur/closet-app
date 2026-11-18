@@ -127,6 +127,10 @@ void main() {
     final necklace = TryPiece(name: 'Necklace', image: 'necklace.png', category: Category.accessory, style: 'jewellery');
     blobs['earrings.png'] = File('$dir/tryon/earrings.png').readAsBytesSync();
     final earrings = TryPiece(name: 'Earrings', image: 'earrings.png', category: Category.accessory, style: 'jewellery');
+    blobs['watch.png'] = File('$dir/tryon/watch.png').readAsBytesSync();
+    final watch = TryPiece(name: 'Watch', image: 'watch.png', category: Category.accessory, style: 'watch');
+    blobs['bangle.png'] = File('$dir/tryon/bangle.png').readAsBytesSync();
+    final bangle = TryPiece(name: 'Bangle', image: 'bangle.png', category: Category.accessory, style: 'bracelet');
     final raised = TryPiece(name: 'Polo', image: polo.image, category: Category.top, joints: polo.joints, w: polo.w, h: polo.h, adjust: const FitAdjust(up: 3, size: 2, length: -3));
     final looks = {
       'polo_adjusted': [raised],
@@ -136,6 +140,7 @@ void main() {
       'polo_chinos_hat': [polo, chinos, hat, sneaker],
       'tee_jacket_scarf': [tee, chinos, jacket, scarf, hat, sneaker],
       'blouse_jewellery': [blouse, floral, necklace, earrings, sneaker],
+      'tee_wrist': [tee, chinos, watch, bangle, sneaker],
       'tee': [tee],
       'blouse': [blouse],
       'polo': [polo],

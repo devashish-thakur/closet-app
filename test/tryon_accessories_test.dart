@@ -342,4 +342,90 @@ void main() {
       expect(p.dst.top, closeTo(f.ms.y - 0.07 * f.torso, 0.5));
     });
   });
+
+  group('at the wrist', () {
+    final fore = (body[jLW] - body[jLE]).len; // the left forearm (the right one is as long)
+    final wristW = 0.24 * fore;
+
+    test('a watch goes on the left wrist, its face out and its strap round the wrist', () {
+      // photographed upright: strap above and below the face
+      final p = wristPlacements(mask(60, 200, [
+        [15, 0, 45, 200],
+        [0, 70, 60, 130],
+      ]), body, form: 'watch');
+      expect(p, hasLength(1));
+      final w = p.single;
+      expect(w.src, const Rect.fromLTRB(0, 50, 60, 150)); // the face and the start of the strap
+      expect((w.dst.center - Offset(body[jLW].x, body[jLW].y)).distance, lessThan(0.1 * fore));
+      expect(w.dst.height, closeTo(1.1 * wristW, 0.5)); // its length across the wrist (before turning)
+      // turned a quarter from upright, plus the forearm's own slant
+      final dir = (body[jLW] - body[jLE]).unit;
+      expect(w.angle, closeTo(math.atan2(dir.y, dir.x), 0.01));
+    });
+
+    test('a bangle goes on the right wrist as a flat band; a pair, one on each wrist', () {
+      final ring = mask(100, 100, [
+        [0, 0, 100, 12],
+        [0, 88, 100, 100],
+        [0, 0, 12, 100],
+        [88, 0, 100, 100],
+      ]);
+      final one = wristPlacements(ring, body, form: 'bracelet');
+      expect(one.first.dst.center.dx, lessThan(150)); // the photo's left: the person's right wrist
+      expect(one.first.dst.width, closeTo(1.25 * wristW, 0.5));
+      expect(one.first.dst.height, lessThan(0.5 * wristW)); // squashed: seen from the side
+      // drawn a few times, a pixel apart down the arm, so it is a band and not a hairline
+      expect(one.length, greaterThan(1));
+      expect(one.every((p) => p.src == one.first.src), isTrue);
+      final pair = wristPlacements(mask(250, 100, [
+        [0, 0, 100, 100],
+        [150, 0, 250, 100],
+      ]), body, form: 'bracelet');
+      expect(pair.where((p) => p.dst.center.dx < 150), isNotEmpty);
+      expect(pair.where((p) => p.dst.center.dx > 150), isNotEmpty);
+      // only the front half of the ring shows (the back is behind the arm)
+      expect(one.first.src, const Rect.fromLTRB(0, 50, 100, 100));
+      // a hidden hand gets nothing: one bracelet goes to the other wrist, a watch is not placed
+      final moved = wristPlacements(ring, body, form: 'bracelet', shows: (left: true, right: false));
+      expect(moved.every((p) => p.dst.center.dx > 150), isTrue);
+      expect(wristPlacements(ring, body, form: 'watch', shows: (left: false, right: true)), isEmpty);
+      expect(wristPlacements(ring, body, form: 'bracelet', shows: (left: false, right: false)), isEmpty);
+      // a chain bracelet laid out straight goes across the wrist
+      final chain = wristPlacements(mask(300, 20, [
+        [0, 0, 300, 20],
+      ]), body, form: 'bracelet');
+      expect(chain.single.dst.width, closeTo(1.15 * wristW, 0.5));
+    });
+
+    test('a hand shows when there is skin just beyond the wrist', () {
+      const w = 300, h = 600;
+      final px = Uint8List(w * h * 4);
+      for (var i = 0; i < w * h; i++) {
+        px.setRange(i * 4, i * 4 + 4, [120, 120, 120, 255]);
+      }
+      expect(handShows(px, w, h, body, jLE, jLW), isFalse);
+      // skin round the left hand (below the left wrist at 205, 285)
+      for (var y = 280; y < 320; y++) {
+        for (var x = 192; x < 222; x++) {
+          px.setRange((y * w + x) * 4, (y * w + x) * 4 + 4, [205, 150, 120, 255]);
+        }
+      }
+      expect(handShows(px, w, h, body, jLE, jLW), isTrue);
+      expect(handShows(px, w, h, body, jRE, jRW), isFalse);
+      // with the face known: the hand must be the face's colour (a beige sleeve is not)
+      final head = jointsFromList(const <double>[150, 95, 172, 90, 128, 90, 160, 85, 140, 85]);
+      for (var y = 70; y < 110; y++) {
+        for (var x = 130; x < 170; x++) {
+          px.setRange((y * w + x) * 4, (y * w + x) * 4 + 4, [150, 100, 75, 255]); // a darker face
+        }
+      }
+      expect(handShows(px, w, h, body, jLE, jLW, head), isFalse);
+      for (var y = 280; y < 320; y++) {
+        for (var x = 192; x < 222; x++) {
+          px.setRange((y * w + x) * 4, (y * w + x) * 4 + 4, [155, 102, 78, 255]);
+        }
+      }
+      expect(handShows(px, w, h, body, jLE, jLW, head), isTrue);
+    });
+  });
 }

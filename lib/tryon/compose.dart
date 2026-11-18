@@ -17,8 +17,9 @@ import 'accessories.dart' show floorOf;
 import 'fit.dart';
 
 /// Layer kinds, in the order they are drawn: shoes (under trouser hems), bottoms, tops and
-/// dresses, a belt, outer layers, a scarf, a bag (in front), a hat, jewellery.
-const kindShoes = 0, kindBottom = 1, kindTop = 2, kindBelt = 3, kindOuter = 4, kindScarf = 5, kindBag = 6, kindHat = 7, kindJewel = 8;
+/// dresses, a belt, outer layers, a scarf, a bag (in front), a hat, jewellery, what is worn at the
+/// wrist (a bracelet or bangle, a watch).
+const kindShoes = 0, kindBottom = 1, kindTop = 2, kindBelt = 3, kindOuter = 4, kindScarf = 5, kindBag = 6, kindHat = 7, kindJewel = 8, kindWrist = 9;
 
 /// A top, dress or outer layer: what has sleeves and a hem.
 bool isTopKind(int kind) => kind == kindTop || kind == kindOuter;
@@ -534,6 +535,7 @@ Uint8List composeTryOn(ComposeJob job) {
         final handPart = along >= upper + fore * 0.95;
         if (d > (handPart ? r * 1.25 : r)) continue;
         final layer = job.layers[owner[i] - 1];
+        if (layer.kind == kindWrist) continue; // a bangle or watch is on the arm, not behind it
         // over bottoms only the hands come forward; over a top whatever its sleeve leaves bare
         // (from a third of the way down the upper arm when it has none)
         final reach = layer.sleeve[side] <= 0 ? 0.3 * upper : layer.sleeve[side] + 0.06 * upper;
@@ -547,12 +549,15 @@ Uint8List composeTryOn(ComposeJob job) {
   // is whole and not half see-through; then feather its edge
   final r = math.max(2, (0.008 * h).round());
   final solid = closeMask(Uint8List.fromList([for (final v in front) v > 0 ? 1 : 0]), w, h, r);
+  // (a bangle or watch stays on top of the arm: never filled over, nor feathered into)
+  bool onWrist(int i) => owner[i] != 0 && job.layers[owner[i] - 1].kind == kindWrist;
   for (var i = 0; i < n; i++) {
     // (only where a garment is on top, and only the person: the closing does not reach the room)
-    if (solid[i] != 0 && front[i] == 0 && owner[i] != 0 && (clothes == null || clothes[i * 4 + 2] > 100)) front[i] = 1;
+    if (solid[i] != 0 && front[i] == 0 && owner[i] != 0 && !onWrist(i) && (clothes == null || clothes[i * 4 + 2] > 100)) front[i] = 1;
   }
   final soft = gaussBlur(front, w, h, math.max(0.8, 0.0012 * h));
   for (var i = 0; i < n; i++) {
+    if (onWrist(i)) continue;
     final a = front[i] > 0 ? math.max(soft[i], 0.75) : (owner[i] != 0 ? soft[i] * 0.8 : 0.0);
     if (a <= 0.01) continue;
     final p = job.photo;

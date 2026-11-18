@@ -241,6 +241,25 @@ void main() {
     expect(at(hands, 207, 305)[0], greaterThan(170)); // the hand, below the wrist
   });
 
+  test('a bangle on a bare forearm stays in front of it (the arm is not drawn over it)', () {
+    final photo = canvas(120, 120, 120);
+    for (final (ex, ey, wx, wy) in [(200, 220, 205, 285), (100, 220, 95, 285)]) {
+      for (var t = 0.0; t <= 1.5; t += 0.01) {
+        final x = (ex + (wx - ex) * t).round(), y = (ey + (wy - ey) * t).round();
+        rect(photo, x - 6, y - 4, x + 6, y + 4, skin);
+      }
+    }
+    final top = canvas(0, 0, 0, 0);
+    rect(top, 80, 140, 220, 300, navy);
+    final bangle = canvas(0, 0, 0, 0);
+    rect(bangle, 196, 276, 212, 282, [230, 190, 60, 255]); // gold, across the left wrist
+    final out = composeTryOn(ComposeJob(w, h, photo, null, joints, [ComposeLayer(top, kindTop, sleeve: [40, 40]), ComposeLayer(bangle, kindWrist)]));
+    final c = at(out, 204, 279);
+    expect(c[2], lessThan(110)); // gold, not skin (skin has more blue)
+    expect(c[0], greaterThan(200));
+    expect(at(out, 203, 255)[0], greaterThan(170)); // the forearm above it is still in front of the top
+  });
+
   test('under a jacket, a top shows only inside the jacket\'s outline and below it', () {
     final photo = canvas(120, 120, 120);
     final tee = canvas(0, 0, 0, 0), jacket = canvas(0, 0, 0, 0);

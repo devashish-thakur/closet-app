@@ -23,8 +23,11 @@ void main() {
     expect(accessoryKindFromTitle('Unisex Baseball Cap'), 'hat');
     // not placed by the try-on, shoes, or not an accessory at all
     expect(accessoryKindFromTitle('Silver-plated ring'), isNull);
-    expect(accessoryKindFromTitle('Fossil Analog Watch'), isNull);
-    expect(accessoryKindFromTitle('Sonata Analog Watch with Leather Belt'), isNull);
+    expect(accessoryKindFromTitle('Fossil Analog Watch'), 'watch');
+    expect(accessoryKindFromTitle('Sonata Analog Watch with Leather Belt'), 'watch');
+    expect(accessoryKindFromTitle('Set of 12 Gold-Plated Bangles'), 'bracelet');
+    expect(accessoryKindFromTitle('Men Silver Kada'), 'bracelet');
+    expect(accessoryKindFromTitle('Silver Anklet Pair'), isNull);
     expect(accessoryKindFromTitle('Wildcraft 35L Backpack : Amazon.in: Bags, Wallets and Luggage'), isNull);
     expect(accessoryKindFromTitle('Nivia Carbonite Football Studs for Men'), isNull);
     expect(accessoryKindFromTitle('Men Black Leather Cap-Toe Oxfords'), isNull);
