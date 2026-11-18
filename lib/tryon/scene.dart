@@ -136,7 +136,7 @@ int tryOnLayer(Category c, [String? style]) => switch (c) {
     'belt' => kindBelt,
     'hat' => kindHat,
     'scarf' => kindScarf,
-    'jewellery' => kindJewel,
+    'jewellery' || 'necklace' || 'earrings' => kindJewel,
     _ => -1,
   },
 };
@@ -300,7 +300,7 @@ class PreparedPiece {
   }
 }
 
-/// Garments prepared for one screen, by image key, shared by every picture it builds (two
+/// Garments prepared for one screen, by image key and kind, shared by every picture it builds (two
 /// pictures being built at once share one preparation). After [dispose], nothing is kept: a
 /// picture still being built prepares its own and lets them go.
 class PieceCache {
@@ -309,7 +309,7 @@ class PieceCache {
   bool get closed => _closed;
 
   Future<PreparedPiece?> get(TryPiece p, Future<Uint8List?> Function(String key) blob) =>
-      _closed ? preparePiece(p, blob) : _pieces.putIfAbsent(p.image, () => preparePiece(p, blob));
+      _closed ? preparePiece(p, blob) : _pieces.putIfAbsent('${p.image}|${p.kind}', () => preparePiece(p, blob));
 
   void dispose() {
     _closed = true;
@@ -427,7 +427,7 @@ Future<TryOnScene> buildTryOn(
           kindBelt => [?beltPlacement(mask, joints)],
           kindHat => [if (head != null) ?hatPlacement(mask, joints, head)],
           kindScarf => [?scarfPlacement(mask, joints)],
-          kindJewel => jewelPlacements(mask, joints, head),
+          kindJewel => jewelPlacements(mask, joints, head, form: p.style),
           _ => [?bagPlacement(mask, joints)],
         };
         if (places.isEmpty) {

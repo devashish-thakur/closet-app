@@ -242,9 +242,10 @@ void main() {
     await settle(t);
     final pieces = s.looks.single.pieces;
     final jewel = pieces.singleWhere((p) => p.category == Category.accessory);
-    expect(jewel.style, 'jewellery');
+    expect(jewel.style, 'earrings');
+    expect(jewel.name, 'Gold earrings');
     expect(tryOnLayer(jewel.category, jewel.style), kindJewel);
-    expect(pieces.singleWhere((p) => p.category == Category.top).style, isNot('jewellery'));
+    expect(pieces.singleWhere((p) => p.category == Category.top).style, isNot('earrings'));
     await t.runAsync(s.flush);
   });
 
@@ -286,6 +287,8 @@ void main() {
     expect(tryOnLayer(Category.accessory), -1);
     expect(tryOnLayer(Category.accessory, 'bag'), kindBag);
     expect(tryOnLayer(Category.accessory, 'jewellery'), kindJewel);
+    expect(tryOnLayer(Category.accessory, 'necklace'), kindJewel);
+    expect(tryOnLayer(Category.accessory, 'earrings'), kindJewel);
   });
 
   testWidgets('a page that will not open says why, and a picture can be chosen instead', (t) async {
@@ -391,7 +394,7 @@ void main() {
         TryPiece(name: 'Belt', image: await s.putBlob(_png(60, 8, 1, 1, 1), 'png'), category: Category.accessory, style: 'belt'),
         TryPiece(name: 'Hat', image: await s.putBlob(_png(40, 30, 1, 1, 1), 'png'), category: Category.accessory, style: 'hat'),
         TryPiece(name: 'Shoes', image: await s.putBlob(_png(80, 30, 200, 30, 30), 'png'), category: Category.shoes, style: 'sneakers'),
-        TryPiece(name: 'Necklace', image: await s.putBlob(_png(40, 30, 30, 210, 30), 'png'), category: Category.accessory, style: 'jewellery'),
+        TryPiece(name: 'Necklace', image: await s.putBlob(_png(40, 30, 30, 210, 30), 'png'), category: Category.accessory, style: 'necklace'),
         TryPiece(name: 'Earring', image: await s.putBlob(_png(10, 40, 1, 1, 1), 'png'), category: Category.accessory, style: 'jewellery'),
       ];
       final scene = await buildTryOn(body, pieces, s.blob);

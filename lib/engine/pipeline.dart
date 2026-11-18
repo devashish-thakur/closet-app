@@ -1444,9 +1444,12 @@ List<Garment> joinPairs(List<Garment> gs, Uint8List lab, int w, int h) {
     for (var k = i + 1; k < items.length; k++) {
       final b = items[k];
       if (gone.contains(b) || !pair(a, b)) continue;
+      // each one's "certainly not this object" covers the other one (grey and white parts
+      // included): only what is outside both stays excluded
+      final na = a.never, nb = b.never;
+      final keepA = na == null ? null : andNot(na, b.mask), keepB = nb == null ? null : andNot(nb, a.mask);
+      a.never = keepA == null ? keepB : (keepB == null ? keepA : or(keepA, keepB));
       a.mask = or(a.mask, b.mask);
-      final nb = b.never;
-      if (nb != null) a.never = a.never == null ? nb : or(a.never!, nb);
       a.notes.add('a pair: two matching objects side by side, kept as one');
       gone.add(b);
       break;

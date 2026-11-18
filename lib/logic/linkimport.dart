@@ -277,34 +277,75 @@ String _site(Uri u) {
 /// A short name for where a link goes ("Myntra", "example.com").
 String siteName(Uri u) => _site(u);
 
-const _accessoryWords = {
-  'bag': ['bag', 'bags', 'handbag', 'handbags', 'tote', 'totes', 'sling', 'slings', 'clutch', 'clutches', 'purse', 'purses', 'satchel', 'hobo', 'potli'],
-  'belt': ['belt', 'belts'],
-  'scarf': ['scarf', 'scarves', 'stole', 'stoles', 'dupatta', 'dupattas', 'shawl', 'shawls', 'muffler', 'mufflers'],
-  'hat': ['hat', 'hats', 'cap', 'caps', 'beanie', 'beanies', 'fedora', 'fedoras', 'beret', 'berets'],
-  'jewellery': [
-    'necklace', 'necklaces', 'earring', 'earrings', 'jhumka', 'jhumkas', 'jhumki', 'jhumkis', 'studs', 'choker', 'chokers', //
-    'pendant', 'pendants', 'mangalsutra', 'hoops', 'danglers', 'drops', 'chandbali', 'chandbalis', 'jewellery', 'jewelry',
-  ],
-  // worn on the wrist, finger or ankle, or on the back: not placed by the try-on; and clothes and
-  // shoes (a page selling a "cap sleeve top" does not sell a cap)
-  '': [
+const _kindWords = {
+  'bag': {'bag', 'bags', 'handbag', 'handbags', 'tote', 'totes', 'sling', 'slings', 'clutch', 'clutches', 'purse', 'purses', 'satchel', 'hobo', 'potli'},
+  'belt': {'belt', 'belts'},
+  'scarf': {'scarf', 'scarves', 'stole', 'stoles', 'dupatta', 'dupattas', 'shawl', 'shawls', 'muffler', 'mufflers'},
+  'hat': {'hat', 'hats', 'cap', 'caps', 'beanie', 'beanies', 'fedora', 'fedoras', 'beret', 'berets'},
+  'necklace': {'necklace', 'necklaces', 'choker', 'chokers', 'pendant', 'pendants', 'mangalsutra', 'mala', 'haar'},
+  'earrings': {
+    'earring', 'earrings', 'jhumka', 'jhumkas', 'jhumki', 'jhumkis', 'stud', 'studs', 'hoops', 'danglers', 'drops', 'chandbali', //
+    'chandbalis', 'bali', 'balis',
+  },
+  'jewellery': {'jewellery', 'jewelry'},
+  // worn on the wrist, finger or ankle, or on the back, or carried: not placed by the try-on; and
+  // clothes (a page selling a "cap sleeve top" does not sell a cap)
+  '': {
     'bangle', 'bangles', 'bracelet', 'bracelets', 'kada', 'ring', 'rings', 'watch', 'watches', 'anklet', 'anklets', 'backpack', 'backpacks', //
-    'top', 'tops', 'tee', 'tshirt', 'shirt', 'shirts', 'blouse', 'kurta', 'kurti', 'kurtas', 'kurtis', 'dress', 'dresses', 'gown', 'saree', 'sari', //
-    'jeans', 'trousers', 'pants', 'skirt', 'skirts', 'shorts', 'leggings', 'palazzo', 'jacket', 'coat', 'blazer', 'sweater', 'hoodie', 'cardigan', //
-    'shoes', 'sneakers', 'heels', 'sandals', 'boots', 'flats', 'loafers', 'slippers',
-  ],
+    'wallet', 'wallets', 'top', 'tops', 'tee', 'tshirt', 'shirt', 'shirts', 'blouse', 'kurta', 'kurti', 'kurtas', 'kurtis', 'dress', 'dresses', //
+    'gown', 'saree', 'sari', 'jeans', 'trousers', 'pants', 'skirt', 'skirts', 'shorts', 'leggings', 'palazzo', 'jacket', 'coat', 'blazer', //
+    'sweater', 'hoodie', 'cardigan',
+  },
 };
 
-/// The kind of accessory a shop page sells, from its title: the last one it names ("Chain strap
-/// sling bag" is a bag; "Gold-plated kundan necklace with earrings" jewellery). Null when it names
-/// none, or something the try-on does not place (a bracelet, a watch, a backpack).
+/// Words that make a title a pair of shoes, whatever else it names ("Football studs",
+/// "Cap-toe oxfords", "Sling back pumps").
+const _shoeWords = {
+  'shoe', 'shoes', 'sneakers', 'heels', 'sandals', 'boots', 'flats', 'loafers', 'slippers', 'oxfords', 'pumps', 'brogues', 'derby', //
+  'mules', 'clogs', 'wedges', 'trainers', 'football', 'cricket', 'spikes', 'mojari', 'mojaris', 'jutti', 'juttis', 'kolhapuri', 'flops',
+};
+
+/// The kind of accessory a shop page sells, from its title: 'bag', 'belt', 'scarf', 'hat',
+/// 'necklace', 'earrings', or 'jewellery' (a set of both). The product is named in the first part
+/// of the title (not the shop's department after it), before "for …" or "with …"; the last kind
+/// named there wins ("Chain strap sling bag" is a bag). Null when it names none, or names shoes,
+/// clothes, or something the try-on does not place (a bracelet, a watch, a backpack).
 String? accessoryKindFromTitle(String title) {
-  final words = title.toLowerCase().split(RegExp(r'[^a-z]+'));
-  for (var i = words.length - 1; i >= 0; i--) {
-    for (final e in _accessoryWords.entries) {
-      if (e.value.contains(words[i])) return e.key.isEmpty ? null : e.key;
+  String? kindOf(String w) {
+    for (final e in _kindWords.entries) {
+      if (e.value.contains(w)) return e.key;
     }
+    return null;
+  }
+
+  for (final part in title.toLowerCase().split(RegExp(r'\s*\|\s*|\s+[:\-–—]\s+'))) {
+    final raw = part.split(RegExp(r'[^a-z]+')).where((w) => w.isNotEmpty).toList();
+    // "ear rings" are earrings; "earrings tops" (as studs are called in India) too
+    final words = <String>[];
+    for (final w in raw) {
+      if ((w == 'ring' || w == 'rings') && words.isNotEmpty && words.last == 'ear') {
+        words.last = 'earrings';
+      } else if ((w == 'top' || w == 'tops') && words.isNotEmpty && kindOf(words.last) == 'earrings') {
+        continue;
+      } else {
+        words.add(w);
+      }
+    }
+    if (!words.any((w) => kindOf(w) != null || _shoeWords.contains(w))) continue;
+    final cut = words.indexWhere((w) => w == 'for' || w == 'with');
+    final head = cut > 0 && words.take(cut).any((w) => kindOf(w) != null) ? words.sublist(0, cut) : words;
+    if (head.any(_shoeWords.contains)) return null;
+    String? kind;
+    for (final w in head) {
+      kind = kindOf(w) ?? kind;
+    }
+    if (kind == null || kind.isEmpty) return null;
+    if (kind == 'necklace' || kind == 'earrings' || kind == 'jewellery') {
+      // a necklace sold with its earrings is a set
+      final n = words.any((w) => kindOf(w) == 'necklace'), e = words.any((w) => kindOf(w) == 'earrings');
+      return n && e ? 'jewellery' : (n ? 'necklace' : (e ? 'earrings' : 'jewellery'));
+    }
+    return kind;
   }
   return null;
 }

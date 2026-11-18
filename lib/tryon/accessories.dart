@@ -254,27 +254,63 @@ Placement? scarfPlacement(GarmentMask m, List<V2> body) {
   );
 }
 
-/// Is the jewellery in [m] a pair of earrings (two parts of about the same size, side by side),
-/// or one earring on its own (a single long, narrow part)? Else it is a necklace.
-({bool earrings, List<Rect> parts}) _jewelShape(GarmentMask m) {
+/// The jewellery in a cutout: a necklace (its box) and earrings (one box per ear, or one box used
+/// for both). [form]: what the piece is said to be ('necklace' or 'earrings'); else it is read
+/// from the shape: a necklace with two matching earrings beside it is a set; two matching parts
+/// side by side are a pair of earrings; one piece open at the top (a U or a V) or lying as a ring
+/// is a necklace, and one hanging from its top an earring.
+({Rect? necklace, List<Rect> earrings}) _jewelShape(GarmentMask m, String? form) {
   final parts = _parts(m);
-  if (parts.length >= 2) {
-    final a = parts[0].$1, b = parts[1].$1;
-    final sameSize = parts[1].$2 >= 0.5 * parts[0].$2 && a.height / b.height < 1.6 && b.height / a.height < 1.6;
+  if (parts.isEmpty) return (necklace: null, earrings: const []);
+  bool pair((Rect, int) p, (Rect, int) q) {
+    final a = p.$1, b = q.$1;
+    final big = math.max(p.$2, q.$2), small = math.min(p.$2, q.$2);
+    final sameSize = small >= 0.5 * big && a.height / b.height < 1.6 && b.height / a.height < 1.6;
     // side by side: they overlap in height more than they do across
     final overlapY = math.min(a.bottom, b.bottom) - math.max(a.top, b.top);
     final overlapX = math.min(a.right, b.right) - math.max(a.left, b.left);
-    if (sameSize && overlapY > 0.5 * math.min(a.height, b.height) && overlapX < 0.2 * math.min(a.width, b.width)) {
-      return (earrings: true, parts: [a, b]..sort((p, q) => p.center.dx.compareTo(q.center.dx)));
-    }
+    return sameSize && overlapY > 0.5 * math.min(a.height, b.height) && overlapX < 0.2 * math.min(a.width, b.width);
   }
-  if (parts.isEmpty) return (earrings: false, parts: const []);
-  var r = parts.first.$1;
+
+  List<Rect> byX(Rect a, Rect b) => [a, b]..sort((p, q) => p.center.dx.compareTo(q.center.dx));
+  if (parts.length >= 3 && pair(parts[1], parts[2]) && parts[0].$2 >= 1.5 * parts[1].$2) {
+    final ears = byX(parts[1].$1, parts[2].$1);
+    return switch (form) {
+      'necklace' => (necklace: parts[0].$1, earrings: const []),
+      'earrings' => (necklace: null, earrings: ears),
+      _ => (necklace: parts[0].$1, earrings: ears),
+    };
+  }
+  if (parts.length >= 2 && form != 'necklace' && pair(parts[0], parts[1])) return (necklace: null, earrings: byX(parts[0].$1, parts[1].$1));
+  var all = parts.first.$1;
   for (final p in parts.skip(1)) {
-    r = r.expandToInclude(p.$1);
+    all = all.expandToInclude(p.$1);
   }
-  // a single drop earring is long and narrow; a necklace laid out is a U, a V or a ring
-  return (earrings: parts.length == 1 && r.height / r.width > 2.5, parts: [r]);
+  final necklace = switch (form) {
+    'necklace' => true,
+    'earrings' => false,
+    _ => _openTop(m, all) || _closedRing(m, all),
+  };
+  return necklace ? (necklace: all, earrings: const []) : (necklace: null, earrings: [all]);
+}
+
+/// Is the piece in [r] open at the top, as a necklace laid out in a U or a V is (nothing at the
+/// top in the middle, something at both sides)? An earring hangs from its top, in the middle.
+bool _openTop(GarmentMask m, Rect r) {
+  final y0 = r.top.round(), y1 = math.min(m.h, (r.top + 0.3 * r.height).round() + 1);
+  int fill(double a, double b) {
+    final x0 = (r.left + a * r.width).round().clamp(0, m.w - 1), x1 = (r.left + b * r.width).round().clamp(0, m.w - 1);
+    var n = 0;
+    for (var y = y0; y < y1; y++) {
+      for (var x = x0; x <= x1; x++) {
+        if (m.a[y * m.w + x] != 0) n++;
+      }
+    }
+    return n;
+  }
+
+  final midArea = math.max(1.0, (0.2 * r.width + 1) * (y1 - y0));
+  return fill(0.4, 0.6) <= 0.02 * midArea && fill(0, 0.3) > 0 && fill(0.7, 1) > 0;
 }
 
 /// Does the necklace in [r] lie as a closed ring (the photo shows its back, which a front view
@@ -297,68 +333,58 @@ bool _closedRing(GarmentMask m, Rect r) {
   return atTop && gap;
 }
 
-/// Jewellery: a pair of earrings (or one used for both) hangs from the ear lobes, when the head
-/// is known; a necklace hangs from the sides of the neck onto the chest, turned with the
-/// shoulders. A necklace photographed as a closed ring loses its top (behind the neck).
-List<Placement> jewelPlacements(GarmentMask m, List<V2> body, List<V2>? head) {
-  final shape = _jewelShape(m);
-  if (shape.parts.isEmpty) return const [];
+/// Jewellery: earrings (a pair, or one used for both) hang from the ear lobes, when the head is
+/// known; a necklace hangs from the sides of the neck onto the chest, turned with the shoulders.
+/// A necklace photographed as a closed ring loses its top (behind the neck). [form]: the piece's
+/// kind when it says ('necklace', 'earrings'); see [_jewelShape].
+List<Placement> jewelPlacements(GarmentMask m, List<V2> body, List<V2>? head, {String? form}) {
+  final shape = _jewelShape(m, form);
   final f = BodyFrame(body);
-  if (shape.earrings) {
-    if (head == null || head.length < 5) return const [];
-    final earL = head[1], earR = head[2], eyeL = head[3], eyeR = head[4];
-    final headW = math.max((earL - earR).len * 1.25, 0.38 * f.shW);
-    var tilt = math.atan2(eyeL.y - eyeR.y, eyeL.x - eyeR.x);
-    if (tilt.abs() >= 0.5) tilt = 0;
-    final ears = [earL, earR]..sort((a, b) => a.x.compareTo(b.x));
-    // a head turned to one side hides the ear on that side (the nose is out near it): no earring
-    // there. Facing the camera the nose is half-way between the ears.
-    final across = ears[1].x - ears[0].x;
-    final t = across < 1 ? 0.5 : (head[0].x - ears[0].x) / across;
-    final out = <Placement>[];
-    for (var k = 0; k < 2; k++) {
-      if (k == 0 ? t < 0.2 : t > 0.8) continue;
-      final r = shape.parts.length == 2 ? shape.parts[k] : shape.parts[0];
-      // a drop earring about a third of the head's width long; a stud or hoop smaller
-      final drop = r.height / r.width > 1.25;
-      var h = drop ? 0.36 * headW : 0.16 * headW * r.height / r.width;
-      var w = r.width * h / r.height;
-      if (w > 0.24 * headW) {
-        w = 0.24 * headW;
-        h = r.height * w / r.width;
-      }
-      // the lobe: below the ear's middle, at about the height of the tip of the nose (measured
-      // along the tilted head, so a head bent forward hangs it lower), and a little in from the
-      // ear when the face is turned to the camera; the earring hangs from it
-      final down = V2(-math.sin(tilt), math.cos(tilt)), side = V2(math.cos(tilt), math.sin(tilt));
-      final drop2 = ((head[0] - ears[k]).dot(down) + 0.05 * headW).clamp(0.1 * headW, 0.3 * headW);
-      final facing = (1 - (t - 0.5).abs() / 0.3).clamp(0.0, 1.0);
-      final lobe = ears[k] + down * drop2 + side * ((k == 0 ? 1.0 : -1.0) * 0.04 * headW * facing);
-      final c = Offset(lobe.x, lobe.y + h / 2);
-      // one earring used for both ears: mirrored on the other side
-      out.add(
-        Placement(
-          r,
-          Rect.fromCenter(center: c, width: w, height: h),
-          mirror: shape.parts.length == 1 && k == 1,
-        ),
-      );
-    }
-    return out;
+  final out = <Placement>[];
+  final neck = shape.necklace;
+  if (neck != null) {
+    var r = neck;
+    if (_closedRing(m, r)) r = Rect.fromLTRB(r.left, r.top + 0.3 * r.height, r.right, r.bottom);
+    // its open top at the sides of the neck, a little above the shoulder line
+    final w = 0.42 * f.shW;
+    final h = math.min(r.height * w / r.width, 0.6 * f.torso);
+    var tilt = math.atan2(body[jLS].y - body[jRS].y, body[jLS].x - body[jRS].x);
+    if (tilt.abs() >= 0.5) tilt = 0; // (shoulders found that far off level are not trusted)
+    final top = f.ms - f.dn * (0.07 * f.torso);
+    final c = Offset(top.x - math.sin(tilt) * h / 2, top.y + math.cos(tilt) * h / 2);
+    out.add(Placement(r, Rect.fromCenter(center: c, width: w, height: h), angle: tilt));
   }
-  var r = shape.parts.first;
-  if (_closedRing(m, r)) r = Rect.fromLTRB(r.left, r.top + 0.3 * r.height, r.right, r.bottom);
-  // its open top at the sides of the neck, a little above the shoulder line
-  final w = 0.42 * f.shW;
-  final h = math.min(r.height * w / r.width, 0.6 * f.torso);
-  final tilt = math.atan2(body[jLS].y - body[jRS].y, body[jLS].x - body[jRS].x);
-  final top = f.ms - f.dn * (0.07 * f.torso);
-  final c = Offset(top.x - math.sin(tilt) * h / 2, top.y + math.cos(tilt) * h / 2);
-  return [
-    Placement(
-      r,
-      Rect.fromCenter(center: c, width: w, height: h),
-      angle: tilt.abs() < 0.5 ? tilt : 0,
-    ),
-  ];
+  if (shape.earrings.isEmpty || head == null || head.length < 5) return out;
+  final earL = head[1], earR = head[2], eyeL = head[3], eyeR = head[4];
+  final headW = math.max((earL - earR).len * 1.25, 0.38 * f.shW);
+  var tilt = math.atan2(eyeL.y - eyeR.y, eyeL.x - eyeR.x);
+  if (tilt.abs() >= 0.5) tilt = 0;
+  final ears = [earL, earR]..sort((a, b) => a.x.compareTo(b.x));
+  // a head turned to one side hides the ear on that side (the nose is out near it): no earring
+  // there. Facing the camera the nose is half-way between the ears.
+  final across = ears[1].x - ears[0].x;
+  final t = across < 1 ? 0.5 : (head[0].x - ears[0].x) / across;
+  final one = shape.earrings.length == 1;
+  for (var k = 0; k < 2; k++) {
+    if (k == 0 ? t < 0.2 : t > 0.8) continue;
+    final r = one ? shape.earrings[0] : shape.earrings[k];
+    // a drop earring about a third of the head's width long; a stud or hoop smaller
+    final drop = r.height / r.width > 1.25;
+    var h = drop ? 0.36 * headW : 0.16 * headW * r.height / r.width;
+    var w = r.width * h / r.height;
+    if (w > 0.24 * headW) {
+      w = 0.24 * headW;
+      h = r.height * w / r.width;
+    }
+    // the lobe: below the ear's middle, at about the height of the tip of the nose (measured
+    // along the tilted head, so a head bent forward hangs it lower), and a little in from the
+    // ear when the face is turned to the camera; the earring hangs from it
+    final down = V2(-math.sin(tilt), math.cos(tilt)), side = V2(math.cos(tilt), math.sin(tilt));
+    final drop2 = ((head[0] - ears[k]).dot(down) + 0.05 * headW).clamp(0.1 * headW, 0.3 * headW);
+    final facing = (1 - (t - 0.5).abs() / 0.3).clamp(0.0, 1.0);
+    final lobe = ears[k] + down * drop2 + side * ((k == 0 ? 1.0 : -1.0) * 0.04 * headW * facing);
+    // one earring used for both ears: mirrored on the other side
+    out.add(Placement(r, Rect.fromCenter(center: Offset(lobe.x, lobe.y + h / 2), width: w, height: h), mirror: one && k == 1));
+  }
+  return out;
 }

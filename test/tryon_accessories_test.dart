@@ -293,5 +293,53 @@ void main() {
       expect(studs, hasLength(2));
       expect(studs[0].dst.width, closeTo(0.16 * headW, 0.5));
     });
+
+    test('a necklace set: the necklace at the neck and its earrings at the ears', () {
+      final m = mask(400, 200, [
+        [100, 0, 130, 180], [270, 0, 300, 180], [100, 150, 300, 180], // the necklace, a U
+        [0, 40, 30, 120], [370, 40, 400, 120], // its earrings, either side
+      ]);
+      final p = jewelPlacements(m, body, head);
+      expect(p, hasLength(3));
+      final f = BodyFrame(body);
+      expect(p[0].src, const Rect.fromLTRB(100, 0, 300, 180));
+      expect(p[0].dst.center.dx, closeTo(f.ms.x, 0.5));
+      expect(p.skip(1).map((x) => x.src.left), [0, 370]);
+      expect(p[1].dst.center.dx, lessThan(150));
+      expect(p[2].dst.center.dx, greaterThan(150));
+      // said to be a necklace: only the necklace; without the head, only the necklace too
+      expect(jewelPlacements(m, body, head, form: 'necklace').single.src.left, 100);
+      expect(jewelPlacements(m, body, null), hasLength(1));
+    });
+
+    test('one piece: open at the top it is a necklace (a long narrow mala too); hanging from its top an earring', () {
+      final mala = jewelPlacements(mask(80, 300, [
+        [0, 0, 15, 300], [65, 0, 80, 300], [0, 285, 80, 300],
+      ]), body, head);
+      expect(mala, hasLength(1));
+      expect(mala.single.dst.width, closeTo(0.42 * BodyFrame(body).shW, 0.5));
+      // a jhumka: a stud at the top in the middle, a wider bell below
+      final jhumka = jewelPlacements(mask(90, 130, [
+        [30, 0, 60, 30], [40, 30, 50, 70], [0, 70, 90, 130],
+      ]), body, head);
+      expect(jhumka, hasLength(2));
+      expect(jhumka.map((x) => x.mirror), [false, true]);
+      // said to be earrings, a U-shaped piece is still used as earrings
+      expect(jewelPlacements(mask(80, 300, [
+        [0, 0, 15, 300], [65, 0, 80, 300], [0, 285, 80, 300],
+      ]), body, head, form: 'earrings'), hasLength(2));
+    });
+
+    test('a necklace on shoulders found swapped (a back view) is not drawn over the face', () {
+      final f = BodyFrame(body);
+      final back = [...body];
+      back[jLS] = body[jRS];
+      back[jRS] = body[jLS];
+      final p = jewelPlacements(mask(200, 160, [
+        [0, 0, 30, 160], [170, 0, 200, 160], [0, 130, 200, 160],
+      ]), back, null).single;
+      expect(p.angle, 0);
+      expect(p.dst.top, closeTo(f.ms.y - 0.07 * f.torso, 0.5));
+    });
   });
 }

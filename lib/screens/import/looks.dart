@@ -274,6 +274,7 @@ Future<SavedLook> saveLook(AppStore store, CutoutResult r, {Uri? link, String? t
   final named = keep.where((g) => catOf(g) == Category.accessory).length == 1 && title != null ? accessoryKindFromTitle(title) : null;
   for (final g in keep) {
     final cat = catOf(g);
+    final st = (only != null && cat == only ? style : null) ?? g.style ?? (cat == Category.accessory ? named : null) ?? _defaultStyle[cat];
     pieces.add(
       LookPiece(
         image: await store.putBlob(g.png, 'png'),
@@ -281,8 +282,9 @@ Future<SavedLook> saveLook(AppStore store, CutoutResult r, {Uri? link, String? t
         w: g.w,
         h: g.h,
         category: cat,
-        name: defaultName(cat, g.colours.map((c) => c.name).toList(), patterned: g.patterned, style: g.style),
-        style: (only != null && cat == only ? style : null) ?? g.style ?? (cat == Category.accessory ? named : null) ?? _defaultStyle[cat],
+        // an accessory is named by its kind once known ("Gold earrings", not "Gold item")
+        name: defaultName(cat, g.colours.map((c) => c.name).toList(), patterned: g.patterned, style: cat == Category.accessory ? st : g.style),
+        style: st,
         colours: g.colours,
         patterned: g.patterned,
         joints: g.joints,
@@ -392,7 +394,7 @@ class LookScreen extends StatelessWidget {
                         Text(p.category == Category.accessory && p.style != null ? 'Accessory · ${p.style}' : catInfo(p.category).label, style: T.tinyMuted),
                         const SizedBox(height: 6),
                         // an accessory's kind decides where it is tried on; a picture alone does not say
-                        if (p.category == Category.accessory && p.itemId == null) ...[
+                        if (p.category == Category.accessory && (p.itemId == null || s.item(p.itemId!) == null)) ...[
                           Btn(p.style == null ? 'What is it?' : 'Change kind', small: true, kind: p.style == null ? BtnKind.accent : BtnKind.ghost, onTap: () => _pickKind(context, s, p)),
                           const SizedBox(height: 6),
                         ],
@@ -424,7 +426,15 @@ class LookScreen extends StatelessWidget {
 
 /// What an accessory cut from a look is (a bag, a belt…), which decides where it is tried on.
 void _pickKind(BuildContext context, AppStore s, LookPiece p) {
-  const where = {'bag': 'Hangs from a hand', 'belt': 'Round the waist', 'scarf': 'From the neck', 'hat': 'On the head', 'jewellery': 'A necklace at the neck, or earrings at the ears'};
+  const where = {
+    'bag': 'Hangs from a hand',
+    'belt': 'Round the waist',
+    'scarf': 'From the neck',
+    'hat': 'On the head',
+    'necklace': 'At the neck',
+    'earrings': 'At the ears',
+    'jewellery': 'A necklace with its earrings, or told apart by its shape',
+  };
   showFSheet(
     context,
     (c) => Column(

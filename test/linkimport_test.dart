@@ -6,18 +6,32 @@ import 'package:http/http.dart' as http;
 
 void main() {
   test('the kind of accessory a shop page sells, from its title', () {
-    expect(accessoryKindFromTitle('Women Gold-Toned Jhumkas | Nykaa Fashion'), 'jewellery');
+    expect(accessoryKindFromTitle('Women Gold-Toned Jhumkas | Nykaa Fashion'), 'earrings');
+    expect(accessoryKindFromTitle('Stylish Earrings Tops for Women'), 'earrings');
+    expect(accessoryKindFromTitle('Gold Plated Ear Rings'), 'earrings');
+    expect(accessoryKindFromTitle('Necklace Set for Saree'), 'necklace');
+    expect(accessoryKindFromTitle('Oxidised Silver Mangalsutra'), 'necklace');
+    // a necklace with its earrings: a set
     expect(accessoryKindFromTitle('Zaveri Pearls Gold Tone Necklace & Earring Set For Women-ZPFK9369'), 'jewellery');
+    expect(accessoryKindFromTitle('Necklace Set with Earrings and Ring'), 'jewellery');
     expect(accessoryKindFromTitle("Lavie Women's Tote Bag with Chain strap (Black)"), 'bag');
     expect(accessoryKindFromTitle('Buy Caprese Brown Sling Bag Online at Best Price | Myntra'), 'bag');
+    expect(accessoryKindFromTitle('ROADSTER Belt - Buy ROADSTER Belt Online at Best Prices in India | Flipkart.com'), 'belt');
     expect(accessoryKindFromTitle('Roadster Men Black Solid Belt'), 'belt');
+    expect(accessoryKindFromTitle('Leather Belt for Jeans'), 'belt');
     expect(accessoryKindFromTitle('Printed Cotton Dupatta'), 'scarf');
     expect(accessoryKindFromTitle('Unisex Baseball Cap'), 'hat');
-    // not placed by the try-on, or not an accessory at all
+    // not placed by the try-on, shoes, or not an accessory at all
     expect(accessoryKindFromTitle('Silver-plated ring'), isNull);
     expect(accessoryKindFromTitle('Fossil Analog Watch'), isNull);
+    expect(accessoryKindFromTitle('Sonata Analog Watch with Leather Belt'), isNull);
+    expect(accessoryKindFromTitle('Wildcraft 35L Backpack : Amazon.in: Bags, Wallets and Luggage'), isNull);
+    expect(accessoryKindFromTitle('Nivia Carbonite Football Studs for Men'), isNull);
+    expect(accessoryKindFromTitle('Men Black Leather Cap-Toe Oxfords'), isNull);
+    expect(accessoryKindFromTitle('Women Sling Back Pumps'), isNull);
     expect(accessoryKindFromTitle('Cap Sleeve Top'), isNull);
     expect(accessoryKindFromTitle('Belted Midi Dress'), isNull);
+    expect(accessoryKindFromTitle('Anarkali Kurta with Dupatta'), isNull);
     expect(accessoryKindFromTitle('Summer look'), isNull);
   });
 

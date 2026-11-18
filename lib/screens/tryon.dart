@@ -464,7 +464,7 @@ class _TryOnScreenState extends State<TryOnScreen> {
     }
     final on = all.where((p) => !off.contains(p.image)).toList();
     final plain = s.setting<bool>('tryOnPlain', false);
-    final tag = '${body.photo}|${body.clothes}|$plain|${on.map((p) => '${p.image}:${p.adjust}').join(',')}';
+    final tag = '${body.photo}|${body.clothes}|$plain|${on.map((p) => '${p.image}:${p.style}:${p.adjust}').join(',')}';
     if (tag != _builtFor && tag != _pending) {
       // after this frame (building changes state); a moment later when a picture is up already, so
       // quick taps (adjusting the fit, taking pieces off) make one new picture, not one each

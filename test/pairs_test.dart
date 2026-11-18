@@ -39,6 +39,26 @@ void main() {
     expect(out.single.notes.single, contains('pair'));
   });
 
+  test("a pair's certain-backdrop masks do not wipe out each other's grey or white parts", () {
+    final a = item(20, 10, 60, 90), b = item(110, 12, 152, 90);
+    // each one's "never" covers everything outside itself that is backdrop- or shadow-coloured,
+    // the other's silver drop included; and some real backdrop at the corner
+    Uint8List never(Garment self) {
+      final m = Uint8List(w * h);
+      for (var i = 0; i < w * h; i++) {
+        if (self.mask[i] == 0) m[i] = 1;
+      }
+      return m;
+    }
+
+    a.never = never(a);
+    b.never = never(b);
+    final j = joinPairs([a, b], lab(), w, h).single;
+    expect(j.never![50 * w + 30], 0); // a's part
+    expect(j.never![50 * w + 130], 0); // b's part
+    expect(j.never![2 * w + 2], 1); // the backdrop
+  });
+
   test('different objects stay apart: other sizes, colours, too far apart, or not items', () {
     // a bag and a small purse
     expect(joinPairs([item(10, 10, 90, 90), item(120, 40, 150, 70)], lab(), w, h), hasLength(2));

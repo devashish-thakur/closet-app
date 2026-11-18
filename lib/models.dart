@@ -30,7 +30,7 @@ const stylesByCategory = {
   Category.dress: ['dress', 'jumpsuit'],
   Category.outer: ['jacket', 'overshirt', 'blazer', 'cardigan', 'coat'],
   Category.shoes: ['sneakers', 'loafers', 'boots', 'sandals', 'heels'],
-  Category.accessory: ['bag', 'belt', 'scarf', 'hat', 'jewellery'],
+  Category.accessory: ['bag', 'belt', 'scarf', 'hat', 'necklace', 'earrings', 'jewellery'],
 };
 
 List<String> _strs(Object? v) => v == null ? <String>[] : (v as List).map((e) => e.toString()).toList();
