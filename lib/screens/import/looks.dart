@@ -30,6 +30,12 @@ class _AddLookScreenState extends State<AddLookScreen> {
   Uri? pageUrl;
   int _ask = 0; // only the latest request may change the screen
 
+  /// A look just made from one of the page's pictures that is not straight (none of its clothes
+  /// can be tried on), and that picture: the page's other pictures are offered again, as one of
+  /// them is often a straight front or flat view of the same piece.
+  SavedLook? _crooked;
+  String? _crookedPicture;
+
   @override
   void initState() {
     super.initState();
@@ -68,6 +74,7 @@ class _AddLookScreenState extends State<AddLookScreen> {
       fraction = 0;
       error = null;
       page = null;
+      _crooked = null; // (a new link: the look from the last one stays as it is)
     });
     try {
       final (pics, bytes) = await fetchLink(url);
@@ -94,15 +101,19 @@ class _AddLookScreenState extends State<AddLookScreen> {
 
   Future<void> _usePicture(String image, PagePictures pics, Uri url) async {
     final ask = ++_ask;
+    // another picture instead of the crooked one: that look goes
+    final crooked = _crooked;
+    if (crooked != null) unawaited(context.storeRead.deleteLook(crooked.id));
     setState(() {
       busy = 'Getting the picture';
       fraction = 0;
       error = null;
+      _crooked = null;
     });
     try {
       final bytes = await fetchPicture(image, page: url);
       if (!mounted || ask != _ask) return;
-      await _cut(bytes, link: url, title: pics.title);
+      await _cut(bytes, link: url, title: pics.title, picture: image, pics: pics);
     } on LinkImportError catch (e) {
       if (mounted && ask == _ask) _fail(e.message);
     }
@@ -121,8 +132,9 @@ class _AddLookScreenState extends State<AddLookScreen> {
     if (mounted) await _cut(bytes);
   }
 
-  /// Separate the clothes in a picture and keep them as a look.
-  Future<void> _cut(Uint8List bytes, {Uri? link, String? title}) async {
+  /// Separate the clothes in a picture and keep them as a look. [picture], [pics]: the page
+  /// picture it is, and the page's pictures (others are offered if it is not straight).
+  Future<void> _cut(Uint8List bytes, {Uri? link, String? title, String? picture, PagePictures? pics}) async {
     final ask = ++_ask;
     final store = context.storeRead;
     final nav = Navigator.of(context);
@@ -153,7 +165,18 @@ class _AddLookScreenState extends State<AddLookScreen> {
       if (!mounted || ask != _ask) return;
       // straight to the try-on only with something it can fit; else the look says why not
       final wearable = look.pieces.any((p) => p.notStraight == null && tryOnLayer(p.category, p.style) >= 0);
-      if (widget.tryOn && !wearable && look.pieces.any((p) => p.notStraight != null)) {
+      final crooked = !wearable && look.pieces.any((p) => p.notStraight != null);
+      // not straight, and the page has other pictures: offer them (one is often a straight front
+      // or flat view of the same piece), or keep this one as it is
+      if (crooked && pics != null && picture != null && pics.images.length > 1) {
+        return setState(() {
+          busy = null;
+          page = pics;
+          _crooked = look;
+          _crookedPicture = picture;
+        });
+      }
+      if (widget.tryOn && crooked) {
         context.toast("This photo is not straight, so it can't be tried on — it is kept as a look");
       }
       unawaited(nav.pushReplacementNamed(widget.tryOn && wearable ? '/tryon?look=${look.id}' : '/looks/${look.id}'));
@@ -225,11 +248,24 @@ class _AddLookScreenState extends State<AddLookScreen> {
             ),
           ),
           if (error != null) Banner2(error!, tone: Tone.warn, icon: I.info),
+          if (_crooked case final crooked?)
+            Banner2(
+              "That picture is not straight, so its clothes can't be tried on. Choose another one from the page — taken from the front, or laid flat.",
+              tone: Tone.warn,
+              icon: I.info,
+              trailing: Btn(
+                'Keep it',
+                kind: BtnKind.link,
+                small: true,
+                onTap: () => Navigator.of(context).pushReplacementNamed('/looks/${crooked.id}'),
+              ),
+            ),
           if (pics != null) ...[
-            Text('Which picture shows the look?', style: T.h3),
+            Text(_crooked != null ? 'Another picture from the page' : 'Which picture shows the look?', style: T.h3),
             Grid2(
               children: [
                 for (final url in pics.images)
+                  if (url != _crookedPicture || _crooked == null)
                   Pressable(
                     onTap: () => _usePicture(url, pics, pageUrl!),
                     child: ClipRRect(

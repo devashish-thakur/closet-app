@@ -14,6 +14,7 @@ import 'package:fitted/screens/tryon.dart';
 import 'package:fitted/store/app_store.dart';
 import 'package:fitted/tryon/compose.dart' show kindBag, kindJewel, kindShoes, kindWrist;
 import 'package:fitted/tryon/scene.dart';
+import 'package:fitted/ui/motion.dart' show Pressable;
 import 'package:fitted/ui/widgets.dart' show FChip;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -99,6 +100,53 @@ void main() {
     pageGet = realGet;
     cutoutProcessor = realCut;
     clothesMapper = realMapper;
+  });
+
+  testWidgets('a page picture that is not straight: the page\'s other pictures are offered, and a straight one is kept', (t) async {
+    pageGet = (url, headers) async {
+      // the posed picture and the flat one are told apart by their size
+      if (url.path.endsWith('posed.jpg')) return http.Response.bytes(Uint8List(4000), 200, headers: {'content-type': 'image/jpeg'});
+      if (url.path.endsWith('flat.jpg')) return http.Response.bytes(Uint8List(5000), 200, headers: {'content-type': 'image/jpeg'});
+      return http.Response(
+        '<meta property="og:title" content="Navy polo"><script type="application/ld+json">{"@type":"Product","name":"Navy polo","image":["https://cdn.shop.in/posed.jpg","https://cdn.shop.in/flat.jpg"]}</script>',
+        200,
+        headers: {'content-type': 'text/html; charset=utf-8'},
+      );
+    };
+    ColourInfo c(String n, String hex) => ColourInfo(hex: hex, name: n, share: 1, lab: hexToLab(hex), neutral: true);
+    cutoutProcessor = (bytes, {onProgress}) async => CutoutResult(
+      'product',
+      false,
+      [
+        CutoutGarment('upper', teePng(40, 48, 35, 48, 79), teePng(40, 48, 35, 48, 79), 40, 48, [c('Navy', '#23304f')], [],
+            straightIssues: bytes.length == 4000 ? const {'top': 'the person wearing it is turned to the side'} : const {}),
+      ],
+      [],
+      _jpg(30, 40),
+      {},
+    );
+    final s = await _app(t);
+    navigatorKey.currentState!.pushNamed('/looks');
+    await settle(t);
+    await t.enterText(find.byType(TextField), 'https://www.myntra.com/polo/9');
+    await t.tap(find.text('Find the look'));
+    await settle(t);
+    expect(find.text('Which picture shows the look?'), findsOneWidget);
+    await t.tap(find.byType(Pressable).first); // the posed one
+    await settle(t);
+    await settle(t);
+    // not straight: said so, and the other picture is offered
+    expect(find.textContaining("That picture is not straight"), findsOneWidget);
+    expect(find.text('Another picture from the page'), findsOneWidget);
+    expect(find.byType(Pressable), findsOneWidget);
+    expect(s.looks.single.pieces.single.notStraight, isNotNull);
+    await t.tap(find.byType(Pressable).first); // the flat one
+    await settle(t);
+    await settle(t);
+    // the crooked look made way for the straight one
+    expect(s.looks.single.pieces.single.notStraight, isNull);
+    expect(find.text('In this look'), findsOneWidget);
+    await t.runAsync(s.flush);
   });
 
   testWidgets('a shop link becomes a look: its pieces, into the closet, and it survives the look being deleted', (t) async {
