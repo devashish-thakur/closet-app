@@ -15,7 +15,7 @@ import '../nav.dart';
 import '../store/app_store.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
-import '../tryon/scene.dart' show tryOnLayer;
+import '../tryon/scene.dart' show straightIssuesOfCutout, tryOnLayer;
 import 'import.dart' show addPhotoToItem, cutoutNote;
 
 part 'item/edit.dart';

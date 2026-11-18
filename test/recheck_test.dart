@@ -1,0 +1,41 @@
+import 'package:fitted/models.dart';
+import 'package:fitted/store/app_store.dart';
+import 'package:fitted/tryon/recheck.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as im;
+
+import 'helpers.dart';
+import 'logic_test.dart' show MemStorage;
+
+void main() {
+  testWidgets('kept verdicts are worked out again once when the check changes', (t) async {
+    final s = AppStore(storage: MemStorage());
+    await t.runAsync(() async {
+      await s.load();
+      // a shirt folded as shops stack it, kept before folded tops were refused; and a tee laid out
+      final folded = await s.putBlob(im.encodePng(im.Image(width: 80, height: 90, numChannels: 4)..clear(im.ColorRgba8(30, 40, 80, 255))), 'png');
+      final tee = await s.putBlob(teePng(80, 90, 250, 250, 250), 'png');
+      s.putItems([
+        Item(id: 'shirt', createdAt: 1, name: 'Folded shirt', category: Category.top, colours: [], image: folded, imageW: 80, imageH: 90),
+        Item(id: 'tee', createdAt: 2, name: 'White tee', category: Category.top, colours: [], image: tee, imageW: 80, imageH: 90),
+      ]);
+      s.putLook(SavedLook(id: 'a', createdAt: 1, name: 'First', pieces: [LookPiece(image: folded, w: 80, h: 90, category: Category.top, name: 'Shirt', colours: [])]));
+      s.putLook(SavedLook(id: 'b', createdAt: 2, name: 'Second', pieces: [LookPiece(image: tee, w: 80, h: 90, category: Category.top, name: 'Tee', colours: [])]));
+      expect(s.item('shirt')!.notStraight, isNull);
+
+      await recheckStraight(s);
+      expect(s.item('shirt')!.notStraight, contains('folded'));
+      expect(s.item('tee')!.notStraight, isNull);
+      final first = s.looks.firstWhere((l) => l.id == 'a');
+      expect(first.pieces.single.notStraight, contains('folded'));
+      expect(s.looks.map((l) => l.id), ['b', 'a']); // (the looks keep their order)
+      expect(s.setting<int>('straightCheck', 0), straightCheckVersion);
+
+      // once: a verdict changed by hand afterwards is not worked out again on the next start
+      s.item('tee')!.straightIssues = {'top': 'kept'};
+      await recheckStraight(s);
+      expect(s.item('tee')!.notStraight, 'kept');
+    });
+    await t.runAsync(s.flush);
+  });
+}

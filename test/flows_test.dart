@@ -622,4 +622,13 @@ void main() {
     expect(find.text('How was yesterday’s outfit?'), findsOneWidget);
     await t.runAsync(s.flush);
   });
+
+  testWidgets('adding clothes shows which photos can be tried on', (t) async {
+    await _app(t);
+    importQueue.clear();
+    navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => const ImportPhotos()));
+    await settle(t);
+    expect(find.text('Only straight photos can be tried on'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^A top laid out straight')), findsOneWidget);
+  });
 }

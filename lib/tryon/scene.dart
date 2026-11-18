@@ -568,3 +568,20 @@ class TryOnPainter extends CustomPainter {
   @override
   bool shouldRepaint(TryOnPainter old) => old.scene != scene;
 }
+
+/// The straight-photo verdicts for a stored cutout (see `straightIssues`), worked out again: after
+/// the cutout is edited, or for a piece kept before the check changed. [joints]: whoever wore it,
+/// in [w] x [h] cutout pixels (the size it was cut out at; the stored picture may be smaller).
+Future<Map<String, String>> straightIssuesOfCutout(Uint8List png, {List<double>? joints, int? w, int? h}) async {
+  final img = await _decode(png);
+  final gw = img.width, gh = img.height;
+  final rgba = await _pixels(img);
+  img.dispose();
+  List<V2>? wearer;
+  if (joints != null && joints.length == jointCount * 2) {
+    final sx = gw / (w ?? gw), sy = gh / (h ?? gh);
+    wearer = [for (final j in jointsFromList(joints)) V2(j.x * sx, j.y * sy)];
+  }
+  final worn = wearer;
+  return _bg(() => straightIssues(GarmentMask.fromRgba(gw, gh, rgba), worn));
+}

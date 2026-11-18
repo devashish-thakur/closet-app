@@ -221,7 +221,7 @@ class LookPiece {
   final List<ColourInfo> colours;
   final bool patterned;
   final List<double>? joints;
-  final Map<String, String>? straightIssues; // why it cannot be tried on, for each way it could be worn
+  Map<String, String>? straightIssues; // why it cannot be tried on, for each way it could be worn (worked out again when the check changes)
   String? get notStraight => straightIssueFor(straightIssues, category);
   String? itemId; // the closet item made from it, once added
   LookPiece({

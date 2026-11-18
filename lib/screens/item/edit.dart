@@ -38,7 +38,17 @@ class _EditItemState extends State<EditItem> {
     x.name = name.text.trim().isEmpty ? x.name : name.text.trim();
     x.price = double.tryParse(price.text.replaceAll(RegExp(r'[^\d.]'), ''))?.round();
     final png = await editor.currentState?.export();
-    if (png != null) x.image = await s.putBlob(png, 'png');
+    if (png != null) {
+      x.image = await s.putBlob(png, 'png');
+      // whether it is straight follows its shape: erasing a stray bit can make it straight, erasing
+      // a sleeve can make it not
+      try {
+        final m = await straightIssuesOfCutout(png, joints: x.joints, w: x.imageW, h: x.imageH);
+        x.straightIssues = m.isEmpty ? null : m;
+      } catch (e) {
+        debugPrint('Could not check the edited cutout: $e');
+      }
+    }
     s.putItems([x]);
     if (!mounted) return;
     context.toast('Saved');

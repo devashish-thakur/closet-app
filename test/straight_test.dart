@@ -170,7 +170,7 @@ void main() {
       return GarmentMask(w, h, a);
     }
 
-    expect(straightIssues(trousers(), null), isEmpty);
+    expect(straightIssues(trousers(), null)['bottom'], isNull);
     expect(straightIssues(trousers(side: true), null)['bottom'], contains('on its side or upside down'));
     expect(straightIssues(trousers(flip: true), null)['bottom'], contains('on its side or upside down'));
   });
@@ -199,6 +199,22 @@ void main() {
     expect(straightIssues(m, null), isEmpty);
     final cami = draw((x, y) => (y >= 120 && y < 300 && x >= 100 && x < 200) || (y >= 60 && y < 120 && ((x >= 105 && x < 115) || (x >= 185 && x < 195))));
     expect(straightIssues(cami, null)['top'], isNull);
+    // a sleeveless shell top (small armholes, high neck) fills its box as much as a folded one,
+    // but its armholes cut into its sides
+    final shell = draw((x, y) {
+      final u = (x - 50) / 200, v = (y - 20) / 260;
+      if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
+      final arm = v < 0.28 ? 0.12 * (1 - (v / 0.28) * (v / 0.28)) : 0.0;
+      final neck = v < 0.08 ? 0.15 * (1 - (v / 0.08) * (v / 0.08)) : 0.0;
+      return math.min(u, 1 - u) >= arm && (u - 0.5).abs() >= neck;
+    });
+    expect(straightIssues(shell, null)['top'], isNull);
+    // cap sleeves, only a little past the body
+    final caps = draw((x, y) => ((x >= 60 && x < 240 && y >= 30 && y < 280) || (y >= 30 && y < 67 && ((x >= 51 && x < 60) || (x >= 240 && x < 249)))) && !(y < 45 && (x - 150).abs() < 30));
+    expect(straightIssues(caps, null)['top'], isNull);
+    // a speck of background left beside the folded one does not hide it
+    final speck = draw((x, y) => (y >= 50 && y < 300 && x >= 40 && x < 260) || (y >= 25 && y < 50 && x >= 110 && x < 190) || (x >= 290 && x < 293 && y >= 150 && y < 153));
+    expect(straightIssues(speck, null)['top'], contains('folded'));
     // worn, it is fitted from the person's joints: not looked at this way
     expect(straightIssues(folded, standing())['top'], isNull);
   });

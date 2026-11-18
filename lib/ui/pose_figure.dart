@@ -1,6 +1,11 @@
 // The one try-on pose, drawn: the camera's outline to stand in, and the picture shown before a
-// photo is chosen (and when one is refused), so the pose is seen, not only read.
+// photo is chosen (and when one is refused), so the pose is seen, not only read. And which
+// garment photos can be tried on.
 import 'package:material_ui/material_ui.dart';
+
+import '../models.dart' show Category;
+import 'art.dart' show Silhouette;
+import 'theme.dart';
 
 /// A standing figure: head, shoulders, arms straight and a little out, legs straight, feet a
 /// little apart (the pose `tryOnPoseProblem` accepts). Centred, 0.42 wide for 1.0 tall.
@@ -63,4 +68,76 @@ class PoseFigure extends StatelessWidget {
       child: CustomPaint(painter: PoseFigurePainter(color, stroke: 2.5, shade: false)),
     ),
   );
+}
+
+/// Which garment photos can be tried on, drawn: a tee laid out straight (yes), one at an angle and
+/// one folded (closet only). Shown where clothes are added.
+class StraightPhotoGuide extends StatelessWidget {
+  const StraightPhotoGuide({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tile(Widget pic, String label, bool ok) => Expanded(
+      child: Column(
+        children: [
+          SizedBox(height: 64, child: Center(child: pic)),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(ok ? Icons.check_circle_rounded : Icons.cancel_rounded, size: 15, color: ok ? T.okInk : T.warnInk),
+              const SizedBox(width: 4),
+              Flexible(child: Text(label, style: T.tinyMuted, textAlign: TextAlign.center)),
+            ],
+          ),
+        ],
+      ),
+    );
+    final hex = '#${(T.accent.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+    final tee = Silhouette(style: 'tee', category: Category.top, hex: hex, size: 58);
+    return Semantics(
+      container: true,
+      label: 'A top laid out straight, sleeves out, can be tried on; one at an angle or folded goes in the closet only',
+      child: ExcludeSemantics(
+        child: Row(
+          children: [
+            tile(tee, 'Straight', true),
+            tile(Transform.rotate(angle: 0.45, child: tee), 'At an angle', false),
+            tile(CustomPaint(size: const Size(50, 44), painter: _FoldedPainter(T.accent)), 'Folded', false),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A shirt folded as shops stack it: a block with its collar on top.
+class _FoldedPainter extends CustomPainter {
+  final Color color;
+  _FoldedPainter(this.color);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final fill = Paint()..color = color;
+    canvas.drawRRect(RRect.fromLTRBR(0, h * 0.18, w, h, const Radius.circular(3)), fill);
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.3, h * 0.2)
+        ..lineTo(w * 0.36, 0)
+        ..lineTo(w * 0.64, 0)
+        ..lineTo(w * 0.7, h * 0.2)
+        ..close(),
+      fill,
+    );
+    // the collar's opening and the fold line
+    final cut = Paint()
+      ..color = const Color(0x55FFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    canvas.drawLine(Offset(w * 0.5, h * 0.02), Offset(w * 0.5, h * 0.55), cut);
+    canvas.drawLine(Offset(w * 0.08, h * 0.62), Offset(w * 0.92, h * 0.62), cut);
+  }
+
+  @override
+  bool shouldRepaint(_FoldedPainter old) => old.color != color;
 }

@@ -25,18 +25,6 @@ import 'logic_test.dart' show MemStorage;
 
 Uint8List _png(int w, int h, int r, int g, int b) => im.encodePng(im.Image(width: w, height: h, numChannels: 4)..clear(im.ColorRgba8(r, g, b, 255)));
 
-/// A top laid out flat: its body, and its sleeves out past it on both sides (a plain block would
-/// be taken for one folded).
-Uint8List _tee(int w, int h, int r, int g, int b) {
-  final i = im.Image(width: w, height: h, numChannels: 4);
-  for (var y = 0; y < h; y++) {
-    for (var x = 0; x < w; x++) {
-      final body = x >= w * 0.25 && x < w * 0.75, sleeve = y < h * 0.35;
-      if (body || sleeve) i.setPixelRgba(x, y, r, g, b, 255);
-    }
-  }
-  return im.encodePng(i);
-}
 Uint8List _jpg(int w, int h) => im.encodeJpg(im.Image(width: w, height: h)..clear(im.ColorRgb8(200, 200, 200)));
 
 /// A standing person in a 300x600 photo (x, y pairs: shoulders, elbows, wrists, hips, knees, ankles).
@@ -66,13 +54,17 @@ Future<void> _until(WidgetTester t, Finder f) async {
   }
 }
 
+/// Someone standing straight in a worn photo, in the 40x48 top's own pixels (shoulders at its
+/// top corners, hips at its hem; the rest below it).
+const _wornTop = <double>[30, 4, 10, 4, 34, 20, 6, 20, 36, 34, 4, 34, 27, 44, 13, 44, 27, 70, 13, 70, 27, 95, 13, 95];
+
 CutoutResult _twoPieces() {
   ColourInfo c(String n, String hex) => ColourInfo(hex: hex, name: n, share: 1, lab: hexToLab(hex), neutral: true);
   return CutoutResult(
     'worn',
     true,
     [
-      CutoutGarment('upper', _png(40, 48, 35, 48, 79), _png(40, 48, 35, 48, 79), 40, 48, [c('Navy', '#23304f')], [], joints: [for (var i = 0; i < 24; i++) i * 2.0]),
+      CutoutGarment('upper', _png(40, 48, 35, 48, 79), _png(40, 48, 35, 48, 79), 40, 48, [c('Navy', '#23304f')], [], joints: _wornTop),
       CutoutGarment('lower', _png(40, 60, 76, 106, 146), _png(40, 60, 76, 106, 146), 40, 60, [c('Denim', '#4c6a92')], [], style: 'jeans'),
     ],
     [],
@@ -194,6 +186,8 @@ void main() {
     final photo = await t.runAsync(() => s.putBlob(_jpg(300, 600), 'jpg'));
     await t.runAsync(() => s.setTryOnBody(TryOnBody(photo!, 300, 600, _joints)));
     await _until(t, find.bySemanticsLabel(RegExp('You wearing')));
+    // the product itself is drawn (cut from a photo of someone standing straight)
+    expect(find.bySemanticsLabel(RegExp('You wearing ${RegExp.escape(s.looks.single.pieces.single.name)}')), findsOneWidget);
     // (below the picture)
     await t.drag(find.byType(ListView).last, const Offset(0, -600));
     await t.pump();
@@ -326,7 +320,7 @@ void main() {
       name: 'Navy polo',
       category: Category.top,
       colours: [],
-      image: await t.runAsync(() => s.putBlob(_tee(80, 90, 35, 48, 79), 'png')),
+      image: await t.runAsync(() => s.putBlob(teePng(80, 90, 35, 48, 79), 'png')),
       imageW: 80,
       imageH: 90,
     );
@@ -428,8 +422,8 @@ void main() {
       await s.load();
       final body = TryOnBody(await s.putBlob(_jpg(300, 600), 'jpg'), 300, 600, _joints);
       final pieces = [
-        TryPiece(name: 'Jacket', image: await s.putBlob(_tee(90, 100, 10, 10, 10), 'png'), category: Category.outer),
-        TryPiece(name: 'Tee', image: await s.putBlob(_tee(80, 90, 250, 250, 250), 'png'), category: Category.top),
+        TryPiece(name: 'Jacket', image: await s.putBlob(teePng(90, 100, 10, 10, 10), 'png'), category: Category.outer),
+        TryPiece(name: 'Tee', image: await s.putBlob(teePng(80, 90, 250, 250, 250), 'png'), category: Category.top),
         TryPiece(name: 'Jeans', image: await s.putBlob(_png(60, 120, 60, 90, 140), 'png'), category: Category.bottom),
         TryPiece(name: 'Bag', image: await s.putBlob(_png(30, 30, 1, 1, 1), 'png'), category: Category.accessory, style: 'bag'),
         TryPiece(name: 'Belt', image: await s.putBlob(_png(60, 8, 1, 1, 1), 'png'), category: Category.accessory, style: 'belt'),
@@ -467,7 +461,7 @@ void main() {
       await s.load();
       final body = TryOnBody(await s.putBlob(_jpg(300, 600), 'jpg'), 300, 600, _joints);
       final pieces = [
-        TryPiece(name: 'Tee', image: await s.putBlob(_tee(80, 90, 250, 250, 250), 'png'), category: Category.top),
+        TryPiece(name: 'Tee', image: await s.putBlob(teePng(80, 90, 250, 250, 250), 'png'), category: Category.top),
         TryPiece(name: 'Broken', image: await s.putBlob(Uint8List.fromList(List.filled(64, 7)), 'png'), category: Category.bottom),
       ];
       final scene = await buildTryOn(body, pieces, s.blob);
@@ -482,7 +476,7 @@ void main() {
     await t.runAsync(() async {
       await s.load();
       final body = TryOnBody(await s.putBlob(_jpg(300, 600), 'jpg'), 300, 600, _joints);
-      final tee = TryPiece(name: 'Tee', image: await s.putBlob(_tee(80, 90, 250, 250, 250), 'png'), category: Category.top);
+      final tee = TryPiece(name: 'Tee', image: await s.putBlob(teePng(80, 90, 250, 250, 250), 'png'), category: Category.top);
       var reads = 0;
       Future<Uint8List?> blob(String k) {
         if (k == tee.image) reads++;

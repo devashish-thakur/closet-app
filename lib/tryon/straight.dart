@@ -4,6 +4,7 @@
 // not when they are not.
 import 'dart:math' as math;
 
+import '../engine/imageops.dart' show keepMajor;
 import '../models.dart' show Category;
 import 'compose.dart' show isClothesKind, kindBottom;
 import 'fit.dart';
@@ -38,53 +39,62 @@ Map<String, String> straightIssues(GarmentMask m, List<V2>? wearer) {
   // the same on both sides, but on its side or upside down (trousers laid across a bed)
   if (_bottomTurned(m) case final why?) out['bottom'] = why;
   // the same on both sides, but folded: a top is fitted by its sleeves (or armholes) and shoulders
-  if (looksFolded(m)) out['top'] = 'it looks folded, or its sleeves are folded in (lay it out flat with the sleeves out)';
+  if (looksFolded(m)) out['top'] = 'it looks folded, or its sleeves are tucked in or lie against its sides (lay it out with the sleeves out)';
   return out;
 }
 
-/// A top folded (as shops stack them) or with its sleeves tucked behind or laid along its body:
-/// a plain block with nothing beyond its body's sides and no armholes. A top laid out flat or on
-/// a hanger shows its sleeves past its body, or its straps and armholes cut into it. (A
-/// strapless tube top looks the same and is taken for folded: photographed worn, it is fine.)
-/// Real product photos of tops fill at most 0.84 of their box below the collar; folded, 0.9 or
-/// more. Not used for trousers or dresses: a pencil skirt or a sheath dress is such a block.
-bool looksFolded(GarmentMask m) {
+/// A top folded (as shops stack them) or with its sleeves tucked behind or lying against its
+/// sides (on a hanger): a plain block, its sides straight from the shoulders down. A top laid out
+/// flat or on a hanger shows its sleeves past its body, or its armholes cutting into it at the
+/// top; then it can be fitted. (A strapless tube top looks the same and is taken for folded:
+/// photographed worn, it is fine.) Real product photos of tops fill at most 0.84 of their box
+/// below the collar; folded, 0.9 or more. Not used for trousers or dresses: a pencil skirt or a
+/// sheath dress is such a block. Only the garment's main part is looked at (a stray speck of
+/// background left in the cutout does not change its box).
+bool looksFolded(GarmentMask whole) {
+  final m = GarmentMask(whole.w, whole.h, keepMajor(whole.a, whole.w, whole.h, 1));
   final rows = m.rowRange;
   if (rows == null) return false;
   final (y0, y1) = rows;
   final hh = (y1 - y0).toDouble();
   if (hh < 20) return false;
-  final cols = m.columns;
-  final cx = cols.reduce((a, b) => a + b) / cols.length;
-  // the body's sides, low down (where no sleeve reaches)
-  final ls = <double>[], rs = <double>[];
-  for (final k in const [0.6, 0.66, 0.72, 0.78, 0.84, 0.9]) {
-    if (centreRun(m, y0 + k * hh, cx) case (final l, final r)) {
-      ls.add(l);
-      rs.add(r);
-    }
-  }
-  if (ls.isEmpty) return false;
-  ls.sort();
-  rs.sort();
-  final xl = ls[ls.length ~/ 2], xr = rs[rs.length ~/ 2];
-  // anything beyond them is a sleeve (or a strap end, a bow): then it is laid out
-  final margin = 0.03 * m.w;
-  var beyond = 0, below = 0, x0 = m.w, x1 = -1;
-  final from = (y0 + 0.1 * hh).ceil();
+  // each row's width, from its first to its last garment pixel
+  final first = List<int>.filled(m.h, -1), last = List<int>.filled(m.h, -1);
+  final from = (y0 + 0.1 * hh).ceil(); // (below the collar)
+  var below = 0;
   for (var y = y0; y <= y1; y++) {
     for (var x = 0; x < m.w; x++) {
       if (m.a[y * m.w + x] == 0) continue;
-      if (x > xr + margin || x < xl - margin) beyond++;
-      if (y >= from) {
-        below++;
-        if (x < x0) x0 = x;
-        if (x > x1) x1 = x;
-      }
+      if (first[y] < 0) first[y] = x;
+      last[y] = x;
+      if (y >= from) below++;
     }
   }
-  if (beyond >= 0.02 * m.area || x1 < x0) return false;
-  // below the collar it fills its box: no armholes, no gaps between sleeves and body
+  int width(int y) => first[y] < 0 ? 0 : last[y] - first[y] + 1;
+  // the body's width, low down (where no sleeve or armhole reaches)
+  final low = [for (var y = (y0 + 0.55 * hh).round(); y <= (y0 + 0.9 * hh).round(); y++) width(y)]..sort();
+  final body = low[low.length ~/ 2];
+  if (body < 10) return false;
+  // straight sides from the shoulders down: no sleeve sticks out past the body (even a cap
+  // sleeve) and no armhole cuts into it
+  var out = 0, cut = 0, n = 0;
+  for (var y = y0; y <= (y0 + 0.45 * hh).round(); y++) {
+    final wy = width(y);
+    if (wy > 1.05 * body) out++;
+    if (y >= y0 + 0.12 * hh) {
+      n++;
+      if (wy < 0.95 * body) cut++;
+    }
+  }
+  if (out > 0.05 * (0.45 * hh) || cut > 0.15 * n) return false;
+  // below the collar it fills its box: no gaps between sleeves and body
+  var x0 = m.w, x1 = -1;
+  for (var y = from; y <= y1; y++) {
+    if (first[y] < 0) continue;
+    if (first[y] < x0) x0 = first[y];
+    if (last[y] > x1) x1 = last[y];
+  }
+  if (x1 < x0) return false;
   return below / ((y1 - from + 1) * (x1 - x0 + 1)) >= 0.9;
 }
 

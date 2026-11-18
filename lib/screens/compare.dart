@@ -162,7 +162,8 @@ class _CompareScreenState extends State<CompareScreen> {
                         )
                       : Semantics(
                           image: true,
-                          label: 'Outfit $letter on you: ${names(ids)}',
+                          // (only what is drawn: a piece the try-on left out is not named)
+                          label: 'Outfit $letter on you: ${ids.map(s.item).whereType<Item>().where((it) => scene.shown.any((p) => p.image == it.image)).map((it) => it.name).join(', ')}',
                           child: CustomPaint(painter: TryOnPainter(scene)),
                         ),
                 ),

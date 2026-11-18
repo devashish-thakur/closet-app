@@ -158,9 +158,11 @@ String? tryOnPoseProblem(BodyPose? p) {
   // and the hips' points are not exact)
   final ms = (j[jLS] + j[jRS]) / 2, mh = (j[jLH] + j[jRH]) / 2, ma = (j[jLA] + j[jRA]) / 2;
   if (_bend(ma, mh, ms) > 12) return 'Stand up straight, not leaning';
+  // weight on one leg tips the hips against the shoulders (a tilted phone tips both alike); the
+  // hips' points are rough, so only a clear tip counts (standing evenly measured up to about 11°)
   final level = math.atan2(j[jLS].y - j[jRS].y, j[jLS].x - j[jRS].x);
   final hipsTilt = math.atan2(j[jLH].y - j[jRH].y, j[jLH].x - j[jRH].x) - level;
-  if ((math.sin(hipsTilt) * (j[jLH] - j[jRH]).len).abs() > 0.16 * f.torso) return 'Stand with your weight on both feet';
+  if (math.asin(math.sin(hipsTilt).abs()) * 180 / math.pi > 15) return 'Stand with your weight on both feet';
   // arms: hands away from the body's middle (not folded, not in pockets) and below the shoulders
   if (j[jLW].y < j[jLS].y || j[jRW].y < j[jRS].y) return 'Lower your arms';
   final leftOut = j[jLW].x - j[jLH].x, rightOut = j[jRH].x - j[jRW].x;

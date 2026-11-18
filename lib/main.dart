@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -17,6 +19,7 @@ import 'screens/trip.dart';
 import 'share_in.dart';
 import 'screens/tryon.dart';
 import 'store/app_store.dart';
+import 'tryon/recheck.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
 
@@ -30,7 +33,11 @@ void main() {
   if (kReleaseMode) ErrorWidget.builder = (details) => const _ScreenError();
   LicenseRegistry.addLicense(_extraLicences);
   final store = AppStore();
-  store.load().then((_) => importQueue.attach(store));
+  store.load().then((_) {
+    importQueue.attach(store);
+    // straight-photo verdicts kept from before the check changed
+    unawaited(recheckStraight(store));
+  });
   runApp(FittedApp(store: store));
   listenForShares(store);
 }

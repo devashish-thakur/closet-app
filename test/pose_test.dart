@@ -120,6 +120,10 @@ void main() {
       contains('not leaning'),
     );
     expect(tryOnPoseProblem(standing(change: (j) => j[jLH] = V2(j[jLH].x, j[jLH].y + 60))), contains('both feet'));
+    // hips tipped about 18° against the shoulders: the weight is on one leg; about 9° is the
+    // roughness of the hips' points, and passes
+    expect(tryOnPoseProblem(standing(change: (j) => j[jLH] = V2(j[jLH].x, j[jLH].y + 30))), contains('both feet'));
+    expect(tryOnPoseProblem(standing(change: (j) => j[jLH] = V2(j[jLH].x, j[jLH].y + 15))), isNull);
     // the same good pose with the phone held tilted (the whole picture turned 8 degrees) still passes
     expect(
       tryOnPoseProblem(

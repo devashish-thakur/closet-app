@@ -335,9 +335,9 @@ class _ImportPhotosState extends State<ImportPhotos> {
                 Text('Photos that work best', style: T.h3),
                 const SizedBox(height: 6),
                 for (final (icon, title, sub) in const [
-                  (Icons.accessibility_new_rounded, 'Outfit photos and mirror selfies', 'Every piece you have on becomes its own item'),
-                  (Icons.dry_cleaning_outlined, 'Clothes laid flat or on a hanger', 'Whole piece in frame, on a plain background'),
-                  (Icons.storefront_outlined, 'Screenshots from a store', 'Product shots cut out cleanly'),
+                  (Icons.accessibility_new_rounded, 'Outfit photos and mirror selfies', 'Every piece you have on becomes its own item — stand straight, facing the camera'),
+                  (Icons.dry_cleaning_outlined, 'Clothes laid flat or on a hanger', 'From the front, sleeves out, the whole piece in frame, on a plain background'),
+                  (Icons.storefront_outlined, 'Screenshots from a store', 'Front views cut out cleanly'),
                 ])
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
@@ -362,6 +362,13 @@ class _ImportPhotosState extends State<ImportPhotos> {
                       ],
                     ),
                   ),
+                const SizedBox(height: 4),
+                Text('Only straight photos can be tried on', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 10),
+                const StraightPhotoGuide(),
+                const SizedBox(height: 8),
+                Text('The rest still go in your closet.', style: T.tinyMuted),
+                const SizedBox(height: 10),
               ],
             ),
           ),

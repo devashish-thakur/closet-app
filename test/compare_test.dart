@@ -16,7 +16,6 @@ import 'package:material_ui/material_ui.dart';
 import 'helpers.dart';
 import 'logic_test.dart' show MemStorage;
 
-Uint8List _png(int w, int h, int r, int g, int b) => im.encodePng(im.Image(width: w, height: h, numChannels: 4)..clear(im.ColorRgba8(r, g, b, 255)));
 Uint8List _jpg(int w, int h) => im.encodeJpg(im.Image(width: w, height: h)..clear(im.ColorRgb8(200, 200, 200)));
 const _joints = <double>[185, 150, 115, 150, 198, 220, 102, 220, 205, 285, 95, 285, 172, 290, 128, 290, 175, 400, 125, 400, 176, 505, 124, 505];
 
@@ -36,7 +35,7 @@ void main() {
     await t.runAsync(s.load);
     s.setSetting('onboarded', true);
     ColourInfo c(String hex) => ColourInfo(hex: hex, name: 'Navy', share: 1, lab: hexToLab(hex), neutral: false);
-    final img = await t.runAsync(() => s.putBlob(_png(40, 48, 30, 40, 80), 'png'));
+    final img = await t.runAsync(() => s.putBlob(teePng(40, 48, 30, 40, 80), 'png'));
     s.putItems([Item(id: 'mine', createdAt: 1, name: 'My navy polo', category: Category.top, style: 'polo', colours: [c('#26314f')], image: img)]);
     s.putLook(
       SavedLook(
@@ -77,7 +76,7 @@ void main() {
     final s = AppStore(storage: MemStorage());
     await t.runAsync(s.load);
     s.setSetting('onboarded', true);
-    final img = await t.runAsync(() => s.putBlob(_png(80, 90, 30, 40, 80), 'png'));
+    final img = await t.runAsync(() => s.putBlob(teePng(80, 90, 30, 40, 80), 'png'));
     s.putItems([Item(id: 'polo', createdAt: 2, name: 'Navy polo', category: Category.top, colours: [], image: img)]);
     s.saveOutfit(Outfit(id: 'o1', name: 'Friday', itemIds: ['polo'], createdAt: 1));
     final photo = await t.runAsync(() => s.putBlob(_jpg(300, 600), 'jpg'));
@@ -99,7 +98,7 @@ void main() {
     await t.runAsync(() async {
       await s.load();
       final body = TryOnBody(await s.putBlob(_jpg(300, 600), 'jpg'), 300, 600, _joints);
-      final img = await s.putBlob(_png(80, 90, 30, 40, 80), 'png');
+      final img = await s.putBlob(teePng(80, 90, 30, 40, 80), 'png');
       var reads = 0;
       Future<Uint8List?> blob(String k) {
         if (k == img) reads++;
@@ -131,8 +130,8 @@ void main() {
       await seedSample(s);
     });
     s.setSetting('onboarded', true);
-    final tee = Item(id: 'tee', createdAt: 1, name: 'White tee', category: Category.top, colours: [], image: await t.runAsync(() => s.putBlob(_png(80, 90, 250, 250, 250), 'png')));
-    final polo = Item(id: 'polo', createdAt: 2, name: 'Navy polo', category: Category.top, colours: [], image: await t.runAsync(() => s.putBlob(_png(80, 90, 30, 40, 80), 'png')));
+    final tee = Item(id: 'tee', createdAt: 1, name: 'White tee', category: Category.top, colours: [], image: await t.runAsync(() => s.putBlob(teePng(80, 90, 250, 250, 250), 'png')));
+    final polo = Item(id: 'polo', createdAt: 2, name: 'Navy polo', category: Category.top, colours: [], image: await t.runAsync(() => s.putBlob(teePng(80, 90, 30, 40, 80), 'png')));
     s.putItems([tee, polo]);
     await t.pumpWidget(FittedApp(store: s));
     await settle(t);
