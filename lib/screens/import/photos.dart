@@ -96,15 +96,26 @@ class FoundCard extends StatelessWidget {
                         ),
                       if (note != null) Pill(note, tone: Tone.warn),
                       // only straight photos can be tried on
-                      if (f.g.notStraightAs(f.category) != null) Pill('Not straight: no try-on', tone: Tone.warn),
+                      if (f.notStraight != null) Pill('Not straight: no try-on', tone: Tone.warn),
                       if (twin != null) Pill('Looks like your ${twin.name.toLowerCase()}', tone: Tone.accent, icon: I.layers),
                     ],
                   ),
                   if (cutoutTip(f.g.notes) case final tip?) ...[const SizedBox(height: 6), Text(tip, style: T.tinyMuted)],
-                  if (f.g.notStraightAs(f.category) case final why?) ...[
+                  if (f.notStraight case final why?) ...[
                     const SizedBox(height: 6),
                     Text('It can go in your closet, but cannot be tried on: $why. For the try-on, use a straight photo of it.', style: T.tinyMuted),
                   ],
+                  // a strapless top laid flat looks folded: the person can say which it is
+                  if (f.category == Category.top && (isStrapless(f.style ?? f.g.style) || (f.notStraight != null && straightIssueFor(f.g.straightIssues, Category.top, 'tube top') == null)))
+                    Btn(
+                      isStrapless(f.style ?? f.g.style) ? 'Not strapless' : 'It is strapless',
+                      kind: BtnKind.link,
+                      small: true,
+                      onTap: () {
+                        f.style = isStrapless(f.style ?? f.g.style) ? 'tee' : 'tube top';
+                        onChanged();
+                      },
+                    ),
                 ],
               ),
             ),

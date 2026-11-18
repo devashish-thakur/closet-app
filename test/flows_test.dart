@@ -623,6 +623,54 @@ void main() {
     await t.runAsync(s.flush);
   });
 
+  testWidgets('import: a strapless top laid flat looks folded; marked strapless, it is kept as one that can be tried on', (t) async {
+    cutoutProcessor = (bytes, {onProgress}) async {
+      ColourInfo c(String n, String hex) => ColourInfo(hex: hex, name: n, share: 1, lab: hexToLab(hex), neutral: true);
+      return CutoutResult(
+        'product',
+        false,
+        [
+          CutoutGarment('upper', _png(240, 200, 40), _png(240, 200, 40), 40, 48, [c('Yellow', '#f0c828')], [], straightIssues: const {'folded': 'it looks folded'}),
+        ],
+        [],
+        _png(1, 2, 3),
+        {},
+      );
+    };
+    final s = await _app(t);
+    importQueue.clear();
+    navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => ImportPhotos(initial: [Uint8List(8)])));
+    await settle(t);
+    expect(find.text('Not straight: no try-on'), findsOneWidget);
+    await t.tap(find.text('It is strapless'));
+    await settle(t);
+    expect(find.text('Not straight: no try-on'), findsNothing);
+    expect(find.text('Not strapless'), findsOneWidget);
+    await t.tap(find.text('Add 1 item to closet'));
+    await settle(t);
+    final it = s.itemsNewestFirst.first;
+    expect(it.style, 'tube top');
+    expect(it.notStraight, isNull);
+    await t.runAsync(s.flush);
+  });
+
+  testWidgets('item: a top refused as folded can be marked strapless from its page', (t) async {
+    final s = await _app(t);
+    final img = await t.runAsync(() => s.putBlob(_png(240, 200, 40), 'png'));
+    s.putItems([Item(id: 'bandeau', createdAt: 9, name: 'Yellow top', category: Category.top, colours: [], image: img, straightIssues: const {'folded': 'it looks folded'})]);
+    navigatorKey.currentState!.pushNamed('/item/bandeau');
+    await settle(t);
+    expect(find.text("Can't be tried on yet"), findsOneWidget);
+    final mark = find.text('It is a strapless top');
+    await t.ensureVisible(mark);
+    await t.tap(mark);
+    await settle(t);
+    expect(s.item('bandeau')!.style, 'tube top');
+    expect(s.item('bandeau')!.notStraight, isNull);
+    expect(find.text("Can't be tried on yet"), findsNothing);
+    await t.runAsync(s.flush);
+  });
+
   testWidgets('adding clothes shows which photos can be tried on', (t) async {
     await _app(t);
     importQueue.clear();

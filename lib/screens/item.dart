@@ -16,6 +16,7 @@ import '../store/app_store.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import '../tryon/scene.dart' show straightIssuesOfCutout, tryOnLayer;
+import '../tryon/straight.dart' show straightIssueFor;
 import 'import.dart' show addPhotoToItem, cutoutNote;
 
 part 'item/edit.dart';
@@ -270,6 +271,20 @@ class ItemDetail extends StatelessWidget {
                         ],
                       ),
                     ),
+                    // a strapless top laid flat looks folded: the person can say which it is
+                    if (item.category == Category.top && straightIssueFor(item.straightIssues, Category.top, 'tube top') == null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Btn(
+                          'It is a strapless top',
+                          kind: BtnKind.link,
+                          small: true,
+                          onTap: () {
+                            context.storeRead.putItems([item.copy()..style = 'tube top']);
+                            context.toast('${item.name} is a strapless top — it can be tried on');
+                          },
+                        ),
+                      ),
                   ],
                   const SizedBox(height: 18),
                   IntrinsicHeight(

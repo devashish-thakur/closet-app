@@ -47,7 +47,13 @@ class Found {
   Category category;
   String name;
   String? pngKey, srcKey; // already stored on the phone (kept across restarts until reviewed)
+
+  /// A style the person gave it while reviewing (a top marked strapless); else the cutout's own.
+  String? style;
   Found(this.key, this.g, this.category, this.name);
+
+  /// Why it cannot be tried on as what it now is (see straight.dart); null when it can.
+  String? get notStraight => straightIssueFor(g.straightIssues, category, style ?? g.style);
 
   Map<String, dynamic> toJson() => {
     'key': key,
@@ -65,6 +71,7 @@ class Found {
     'name': name,
     'png': pngKey,
     'src': srcKey,
+    'styleSet': ?style,
   };
 }
 
@@ -118,7 +125,8 @@ class CutoutQueue extends ChangeNotifier {
         Found(m['key'] as String, g, categoryFrom(m['category'] as String), m['name'] as String)
           ..include = m['include'] as bool? ?? true
           ..pngKey = m['png'] as String
-          ..srcKey = m['src'] as String,
+          ..srcKey = m['src'] as String
+          ..style = m['styleSet'] as String?,
       );
     }
     _notify();
@@ -245,7 +253,7 @@ class CutoutQueue extends ChangeNotifier {
           createdAt: now - k,
           name: f.name,
           category: f.category,
-          style: f.category == _labelToCat[f.g.label] ? (f.g.style ?? _defaultStyle[f.category]) : _defaultStyle[f.category],
+          style: f.style ?? (f.category == _labelToCat[f.g.label] ? (f.g.style ?? _defaultStyle[f.category]) : _defaultStyle[f.category]),
           colours: f.g.colours,
           warmth: f.category == Category.outer ? 2 : 1,
           image: png,
