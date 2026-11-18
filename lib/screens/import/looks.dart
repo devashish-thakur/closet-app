@@ -435,6 +435,7 @@ void _pickKind(BuildContext context, AppStore s, LookPiece p) {
     'earrings': 'At the ears',
     'bracelet': 'At the right wrist (a pair: one on each)',
     'watch': 'At the left wrist',
+    'anklet': 'At the left ankle (a pair: one on each)',
     'jewellery': 'A necklace with its earrings, or told apart by its shape',
   };
   showFSheet(

@@ -27,7 +27,8 @@ void main() {
     expect(accessoryKindFromTitle('Sonata Analog Watch with Leather Belt'), 'watch');
     expect(accessoryKindFromTitle('Set of 12 Gold-Plated Bangles'), 'bracelet');
     expect(accessoryKindFromTitle('Men Silver Kada'), 'bracelet');
-    expect(accessoryKindFromTitle('Silver Anklet Pair'), isNull);
+    expect(accessoryKindFromTitle('Silver Anklet Pair'), 'anklet');
+    expect(accessoryKindFromTitle('Oxidised Silver Payal for Women'), 'anklet');
     expect(accessoryKindFromTitle('Wildcraft 35L Backpack : Amazon.in: Bags, Wallets and Luggage'), isNull);
     expect(accessoryKindFromTitle('Nivia Carbonite Football Studs for Men'), isNull);
     expect(accessoryKindFromTitle('Men Black Leather Cap-Toe Oxfords'), isNull);

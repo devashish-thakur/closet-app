@@ -89,7 +89,7 @@ void main() {
 
   test('a person kept whole because no clothes were recognised on them is not an item', () {
     // shoulders, elbows, wrists, hips (x, y pairs) of a person standing in the middle
-    const joints = <double>[110, 30, 90, 30, 115, 50, 85, 50, 118, 70, 82, 70, 106, 70, 94, 70, 106, 85, 94, 85, 106, 98, 94, 98];
+    const joints = <double>[110, 30, 90, 30, 115, 45, 85, 45, 118, 58, 82, 58, 106, 60, 94, 60, 106, 80, 94, 80, 106, 98, 94, 98];
     Garment whole() => item(70, 10, 130, 100)
       ..notes.add(wholeObjectNote)
       ..bbox = [70, 10, 130, 100];
@@ -101,5 +101,8 @@ void main() {
     expect(isUnreadPerson(bag, joints), isFalse);
     // an object cut from a product shot (not the "whole object" fallback)
     expect(isUnreadPerson(item(70, 10, 130, 100)..bbox = [70, 10, 130, 100], joints), isFalse);
+    // a pose the finder imagined on an upright watch: its "ankles" above its "hips"
+    const imagined = <double>[110, 30, 90, 30, 115, 50, 85, 50, 118, 70, 82, 70, 106, 70, 94, 70, 106, 50, 94, 50, 106, 45, 94, 45];
+    expect(isUnreadPerson(whole(), imagined), isFalse);
   });
 }

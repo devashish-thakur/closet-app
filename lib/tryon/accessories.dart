@@ -389,25 +389,48 @@ List<Placement> jewelPlacements(GarmentMask m, List<V2> body, List<V2>? head, {S
   return out;
 }
 
-/// What is worn at a wrist: a watch on the person's left wrist, its face out and its strap
-/// going round; a bracelet or bangle on the right wrist (a pair, or a set side by side, one on
-/// each), seen edge-on as a band across the wrist: a ring photographed flat is squashed into the
-/// ellipse it makes round the wrist, a bracelet laid out straight goes across it. [form]: 'watch'
-/// or 'bracelet'.
+/// What is worn round a wrist or an ankle: a watch on the person's left wrist, its face out and
+/// its strap going round; a bracelet or bangle on the right wrist (a pair, or a set side by side,
+/// one on each), seen edge-on as a band across the wrist: a ring photographed flat is squashed
+/// into the ellipse it makes round the wrist, a bracelet laid out straight goes across it; an
+/// anklet likewise at the ankles (one on the left). [form]: 'watch', 'bracelet' or 'anklet'.
 ///
-/// [shows]: whether the person's left and right hands can be seen in the photo (see
-/// [handShows]); a wrist whose hand is hidden (arms crossed, a hand in a pocket) gets nothing.
-List<Placement> wristPlacements(GarmentMask m, List<V2> body, {String? form, ({bool left, bool right}) shows = (left: true, right: true)}) {
+/// [shows]: whether the person's left and right hands (ankles, for an anklet) can be seen in
+/// the photo (see [handShows], [ankleShows]); one that is hidden (arms crossed, a hand in a
+/// pocket, trousers to the floor) gets nothing.
+List<Placement> wristPlacements(
+  GarmentMask m,
+  List<V2> body, {
+  String? form,
+  ({bool left, bool right}) shows = (left: true, right: true),
+  LimbFit? fit,
+}) {
   final parts = _parts(m);
   if (parts.isEmpty) return const [];
-  // a band across the forearm, just above the wrist joint, as wide as the wrist
+  // a band across a limb at [c] (from the joints), as wide as the limb there: where the skin
+  // across it shows, on that skin (the joints can be a little off the limb)
+  ({Offset c, double width, double angle}) band(V2 c, V2 dir, double guess) {
+    final found = fit?.call(c, V2(-dir.y, dir.x), guess);
+    final at = found?.c ?? c, width = found?.width ?? guess;
+    return (c: Offset(at.x, at.y), width: width, angle: math.atan2(dir.y, dir.x) - math.pi / 2);
+  }
+
+  // just above the wrist joint
   ({Offset c, double width, double angle})? at(int el, int wr) {
     final e = body[el], wv = body[wr];
     final fore = (wv - e).len;
     if (fore < 4) return null;
     final dir = (wv - e).unit;
-    final c = wv - dir * (0.06 * fore);
-    return (c: Offset(c.x, c.y), width: 0.24 * fore, angle: math.atan2(dir.y, dir.x) - math.pi / 2);
+    return band(wv - dir * (0.06 * fore), dir, 0.21 * fore);
+  }
+
+  // an anklet just above the ankle bone
+  ({Offset c, double width, double angle})? atAnkle(int kn, int an) {
+    final k = body[kn], a = body[an];
+    final shin = (a - k).len;
+    if (shin < 4) return null;
+    final dir = (a - k).unit;
+    return band(a - dir * (0.1 * shin), dir, 0.17 * shin);
   }
 
   var all = parts.first.$1;
@@ -431,48 +454,48 @@ List<Placement> wristPlacements(GarmentMask m, List<V2> body, {String? form, ({b
     return [Placement(src, Rect.fromCenter(center: band.c, width: len, height: thick), angle: band.angle)];
   }
   // bracelets: a pair or a set side by side goes on both wrists, one on the right wrist (the
-  // left when only that hand shows)
+  // left when only that hand shows); anklets the same at the ankles, one on the left ankle
   final two = parts.length >= 2 && parts[1].$2 >= 0.5 * parts[0].$2;
   final pieces = two ? ([parts[0].$1, parts[1].$1]..sort((a, b) => a.center.dx.compareTo(b.center.dx))) : [all];
-  final wrists = two ? [if (shows.right) (jRE, jRW, 0), if (shows.left) (jLE, jLW, 1)] : [if (shows.right) (jRE, jRW, 0) else if (shows.left) (jLE, jLW, 0)];
+  final ankle = form == 'anklet';
+  final r0 = ankle ? (jRK, jRA) : (jRE, jRW), l0 = ankle ? (jLK, jLA) : (jLE, jLW);
+  final limbs = two
+      ? [if (shows.right) (r0.$1, r0.$2, 0), if (shows.left) (l0.$1, l0.$2, 1)]
+      : ankle
+      ? [if (shows.left) (l0.$1, l0.$2, 0) else if (shows.right) (r0.$1, r0.$2, 0)]
+      : [if (shows.right) (r0.$1, r0.$2, 0) else if (shows.left) (l0.$1, l0.$2, 0)];
   final out = <Placement>[];
-  for (final (el, wr, k) in wrists) {
-    final band = at(el, wr);
-    if (band == null) continue;
-    final r = pieces[k];
-    final aspect = r.width / r.height;
-    double w, h;
-    if (aspect > 3 || aspect < 1 / 3) {
-      // laid out straight: across the wrist, as thick as its own shape says
-      final long = math.max(r.width, r.height), thin = math.min(r.width, r.height);
-      w = 1.15 * band.width;
-      h = math.min(w * thin / long, 0.3 * band.width);
-      if (aspect < 1 / 3) {
-        out.add(Placement(r, Rect.fromCenter(center: band.c, width: h, height: w), angle: band.angle + math.pi / 2));
-        continue;
-      }
-    } else {
-      // a ring (a bangle, a stack of them) seen from the side: a flat ellipse round the wrist, of
-      // which only the front half shows (the back half is behind the arm)
-      w = 1.25 * band.width;
-      h = 0.32 * band.width * math.max(1.0, r.height / r.width);
-      final front = Rect.fromLTRB(r.left, r.center.dy, r.right, r.bottom);
-      final dn = Offset(-math.sin(band.angle), math.cos(band.angle)); // along the forearm, to the hand
-      final c = band.c + dn * (h / 4);
-      out.add(Placement(front, Rect.fromCenter(center: c, width: w, height: h / 2), angle: band.angle));
-      // squashed, the front of the ring is a hairline; a bangle is a band about an eighth of the
-      // wrist deep: drawn again a pixel further down the arm until it is
-      final ring = _bottomThickness(m, r);
-      final thick = ring * (h / 2) / (r.height / 2);
-      final more = ((0.12 * band.width - thick) / 1.0).ceil().clamp(0, 12);
-      for (var k = 1; k <= more; k++) {
-        out.add(Placement(front, Rect.fromCenter(center: c + dn * k.toDouble(), width: w, height: h / 2), angle: band.angle));
-      }
-      continue;
-    }
-    out.add(Placement(r, Rect.fromCenter(center: band.c, width: w, height: h), angle: band.angle));
+  for (final (j0, j1, k) in limbs) {
+    final band = ankle ? atAnkle(j0, j1) : at(j0, j1);
+    if (band != null) _round(m, pieces[k], band, out);
   }
   return out;
+}
+
+/// A bracelet or anklet ([r] of [m]) round a limb at [band]: laid out straight it goes across;
+/// a ring (a bangle, a stack of them) shows its front, a band across the limb.
+void _round(GarmentMask m, Rect r, ({Offset c, double width, double angle}) band, List<Placement> out) {
+  final aspect = r.width / r.height;
+  if (aspect > 3 || aspect < 1 / 3) {
+    // as thick as its own shape says
+    final long = math.max(r.width, r.height), thin = math.min(r.width, r.height);
+    final w = 1.15 * band.width, h = math.min(w * thin / long, 0.3 * band.width);
+    out.add(
+      aspect > 3
+          ? Placement(r, Rect.fromCenter(center: band.c, width: w, height: h), angle: band.angle)
+          : Placement(r, Rect.fromCenter(center: band.c, width: h, height: w), angle: band.angle + math.pi / 2),
+    );
+    return;
+  }
+  // a ring: its front is seen face on, a band across the limb, curving away at the ends. That is
+  // the bottom of the ring in the photo (its middle, where it runs nearly level), as deep on the
+  // limb as the ring is thick for its size (never under two pixels: a small person's anklet still
+  // shows)
+  final t = math.max(1.0, _bottomThickness(m, r)), d = r.width;
+  final strip = Rect.fromLTRB(r.left + 0.2 * d, math.max(r.top, r.bottom - t - 0.1 * d), r.right - 0.2 * d, r.bottom);
+  final depth = math.max(2.0, 1.25 * band.width * t / d);
+  final h = math.min(strip.height * depth / t, 0.5 * band.width);
+  out.add(Placement(strip, Rect.fromCenter(center: band.c, width: 1.15 * band.width, height: h), angle: band.angle));
 }
 
 /// Can the person's hand at the end of this forearm be seen in the photo ([rgba]: its pixels)?
@@ -483,6 +506,82 @@ bool handShows(Uint8List rgba, int w, int h, List<V2> body, int el, int wr, [Lis
   final e = body[el], wv = body[wr];
   final fore = (wv - e).len;
   if (fore < 4) return false;
+  // the hand, or the bare wrist itself (a hand held out flat is thin)
+  return _skinShows(rgba, w, h, wv + (wv - e) * 0.3, 0.14 * fore, head) || _skinShows(rgba, w, h, wv - (wv - e) * 0.06, 0.1 * fore, head);
+}
+
+/// Is the person's leg bare just above this ankle (no trousers down to the shoe)? See [handShows].
+bool ankleShows(Uint8List rgba, int w, int h, List<V2> body, int kn, int an, [List<V2>? head]) {
+  final k = body[kn], a = body[an];
+  final shin = (a - k).len;
+  if (shin < 4) return false;
+  return _skinShows(rgba, w, h, a - (a - k) * 0.15, 0.07 * shin, head);
+}
+
+bool _skinShows(Uint8List rgba, int w, int h, V2 at, double radius, List<V2>? head) {
+  final skin = skinTest(rgba, w, h, head);
+  var n = 0, found = 0;
+  _disc(w, h, at, radius, (i) {
+    n++;
+    if (skin(i)) found++;
+  });
+  return n > 0 && found >= 0.25 * n;
+}
+
+/// Where a limb is across a line (see [limbFit]): its middle and width, or null.
+typedef LimbFit = ({V2 c, double width})? Function(V2 c, V2 across, double guess);
+
+/// Finds a limb across the photo: from [c] along [across] (a unit vector) the run of the
+/// person's skin through or nearest to [c], when it is about as wide as [guess] (0.3 to 1.6
+/// times, after a little is added for its shaded side); else null (a sleeve over it, or something
+/// else there).
+LimbFit limbFit(Uint8List rgba, int w, int h, List<V2>? head) {
+  final skin = skinTest(rgba, w, h, head);
+  return (c, across, guess) {
+    final reach = 1.6 * guess, step = 0.5;
+    final n = (2 * reach / step).floor() + 1;
+    final on = List<bool>.generate(n, (k) {
+      final p = c + across * (-reach + k * step);
+      final x = p.x.floor(), y = p.y.floor();
+      return x >= 0 && y >= 0 && x < w && y < h && skin((y * w + x) * 4);
+    });
+    // runs of skin, bridging gaps of a pixel or so
+    final runs = <(int, int)>[];
+    var start = -1, gap = 0;
+    for (var k = 0; k <= n; k++) {
+      final v = k < n && on[k];
+      if (v) {
+        if (start < 0) start = k;
+        gap = 0;
+      } else if (start >= 0 && (++gap > 3 || k == n)) {
+        runs.add((start, k - gap));
+        start = -1;
+        gap = 0;
+      }
+    }
+    final mid = (n - 1) / 2;
+    (int, int)? best;
+    var bestD = double.infinity;
+    for (final r in runs) {
+      final d = mid < r.$1 ? r.$1 - mid : (mid > r.$2 ? mid - r.$2 : 0.0);
+      if (d < bestD) {
+        bestD = d;
+        best = r;
+      }
+    }
+    if (best == null || bestD * step > 0.5 * guess) return null;
+    // (the shaded side of a limb is darker and greyer than the face: a little more than the
+    // skin found is limb)
+    final width = 1.15 * (best.$2 - best.$1 + 1) * step;
+    if (width < 0.3 * guess || width > 1.6 * guess) return null;
+    return (c: c + across * (-reach + (best.$1 + best.$2) / 2 * step), width: width);
+  };
+}
+
+/// Is the pixel at an RGBA offset the person's skin? With [head] (nose, ears, eyes): the hue of
+/// their face (a beige coat or sand is skin-coloured to a general rule, but not to the face);
+/// without it, the general rule.
+bool Function(int i) skinTest(Uint8List rgba, int w, int h, List<V2>? head) {
   List<double>? face;
   if (head != null && head.length >= 5) {
     final c = (head[0] + (head[3] + head[4]) / 2) / 2, r = 0.25 * (head[1] - head[2]).len;
@@ -496,18 +595,15 @@ bool handShows(Uint8List rgba, int w, int h, List<V2> body, int el, int wr, [Lis
     double median(List<double> v) => (v..sort())[v.length ~/ 2];
     if (ls.length >= 9) face = [median(ls), median(as), median(bs)];
   }
-  var n = 0, skin = 0;
-  _disc(w, h, wv + (wv - e) * 0.3, 0.14 * fore, (i) {
-    n++;
-    if (face == null) {
-      if (isSkin(rgba[i], rgba[i + 1], rgba[i + 2])) skin++;
-      return;
-    }
+  final ref = face;
+  if (ref == null) return (i) => isSkin(rgba[i], rgba[i + 1], rgba[i + 2]);
+  // the same hue as the face; lighter or darker as the light falls (a sunlit ankle, a face in
+  // shade), but not by everything (sand, a beige coat are of another hue or lightness)
+  return (i) {
     final lab = rgbToLab(rgba[i], rgba[i + 1], rgba[i + 2]);
-    final dl = lab[0] - face[0], da = lab[1] - face[1], db = lab[2] - face[2];
-    if (dl * dl + da * da + db * db < 15 * 15) skin++;
-  });
-  return n > 0 && skin >= (face == null ? 0.2 : 0.25) * n;
+    final da = lab[1] - ref[1], db = lab[2] - ref[2];
+    return da * da + db * db < 9 * 9 && (lab[0] - ref[0]).abs() < 30;
+  };
 }
 
 /// Calls [f] with the RGBA offset of each pixel of a w x h picture inside the circle.

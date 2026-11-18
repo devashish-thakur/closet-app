@@ -291,6 +291,7 @@ void main() {
     expect(tryOnLayer(Category.accessory, 'earrings'), kindJewel);
     expect(tryOnLayer(Category.accessory, 'watch'), kindWrist);
     expect(tryOnLayer(Category.accessory, 'bracelet'), kindWrist);
+    expect(tryOnLayer(Category.accessory, 'anklet'), kindWrist);
   });
 
   testWidgets('a page that will not open says why, and a picture can be chosen instead', (t) async {

@@ -1463,10 +1463,14 @@ List<Garment> joinPairs(List<Garment> gs, Uint8List lab, int w, int h) {
 
 /// Is [g] a whole person kept as one object because no clothes were recognised on them (its box
 /// holds the shoulders and hips of the person the pose finder saw; [joints]: x, y pairs, shoulders
-/// first, hips 7th and 8th)?
+/// first, hips 7th and 8th, ankles last)?
 bool isUnreadPerson(Garment g, List<double> joints) {
   final b = g.bbox;
-  if (g.label != 'item' || b == null || joints.length < 16 || !g.notes.contains(wholeObjectNote)) return false;
+  if (g.label != 'item' || b == null || joints.length < 24 || !g.notes.contains(wholeObjectNote)) return false;
   bool inside(int k) => joints[2 * k] >= b[0] && joints[2 * k] < b[2] && joints[2 * k + 1] >= b[1] && joints[2 * k + 1] < b[3];
-  return inside(0) && inside(1) && inside(6) && inside(7);
+  // a body, not a pose the finder imagined on an object (an upright watch strap): the legs hang
+  // below the hips, at least about as long as the torso
+  double y(int a, int c) => (joints[2 * a + 1] + joints[2 * c + 1]) / 2;
+  final torso = y(6, 7) - y(0, 1), legs = y(10, 11) - y(6, 7);
+  return torso > 0 && legs >= 0.8 * torso && inside(0) && inside(1) && inside(6) && inside(7);
 }

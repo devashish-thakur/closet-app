@@ -345,7 +345,7 @@ void main() {
 
   group('at the wrist', () {
     final fore = (body[jLW] - body[jLE]).len; // the left forearm (the right one is as long)
-    final wristW = 0.24 * fore;
+    final wristW = 0.21 * fore;
 
     test('a watch goes on the left wrist, its face out and its strap round the wrist', () {
       // photographed upright: strap above and below the face
@@ -370,21 +370,20 @@ void main() {
         [0, 0, 12, 100],
         [88, 0, 100, 100],
       ]);
-      final one = wristPlacements(ring, body, form: 'bracelet');
-      expect(one.first.dst.center.dx, lessThan(150)); // the photo's left: the person's right wrist
-      expect(one.first.dst.width, closeTo(1.25 * wristW, 0.5));
-      expect(one.first.dst.height, lessThan(0.5 * wristW)); // squashed: seen from the side
-      // drawn a few times, a pixel apart down the arm, so it is a band and not a hairline
-      expect(one.length, greaterThan(1));
-      expect(one.every((p) => p.src == one.first.src), isTrue);
+      final one = wristPlacements(ring, body, form: 'bracelet').single;
+      expect(one.dst.center.dx, lessThan(150)); // the photo's left: the person's right wrist
+      expect(one.dst.width, closeTo(1.15 * wristW, 0.5));
+      // its front, face on: the middle of the bottom of the ring, a band across the wrist as deep
+      // as the ring is thick for its size
+      expect(one.src, const Rect.fromLTRB(20, 78, 80, 100));
+      final depth = 1.25 * wristW * 12 / 100;
+      expect(one.dst.height, closeTo(22 * depth / 12, 0.5));
       final pair = wristPlacements(mask(250, 100, [
         [0, 0, 100, 100],
         [150, 0, 250, 100],
       ]), body, form: 'bracelet');
       expect(pair.where((p) => p.dst.center.dx < 150), isNotEmpty);
       expect(pair.where((p) => p.dst.center.dx > 150), isNotEmpty);
-      // only the front half of the ring shows (the back is behind the arm)
-      expect(one.first.src, const Rect.fromLTRB(0, 50, 100, 100));
       // a hidden hand gets nothing: one bracelet goes to the other wrist, a watch is not placed
       final moved = wristPlacements(ring, body, form: 'bracelet', shows: (left: true, right: false));
       expect(moved.every((p) => p.dst.center.dx > 150), isTrue);
@@ -412,13 +411,20 @@ void main() {
       }
       expect(handShows(px, w, h, body, jLE, jLW), isTrue);
       expect(handShows(px, w, h, body, jRE, jRW), isFalse);
-      // with the face known: the hand must be the face's colour (a beige sleeve is not)
+      // with the face known: the hand must be the face's hue (a beige sleeve is not, though the
+      // general rule takes it for skin)
       final head = jointsFromList(const <double>[150, 95, 172, 90, 128, 90, 160, 85, 140, 85]);
       for (var y = 70; y < 110; y++) {
         for (var x = 130; x < 170; x++) {
           px.setRange((y * w + x) * 4, (y * w + x) * 4 + 4, [150, 100, 75, 255]); // a darker face
         }
       }
+      for (var y = 240; y < 320; y++) {
+        for (var x = 185; x < 225; x++) {
+          px.setRange((y * w + x) * 4, (y * w + x) * 4 + 4, [224, 210, 186, 255]); // a beige sleeve
+        }
+      }
+      expect(handShows(px, w, h, body, jLE, jLW), isTrue);
       expect(handShows(px, w, h, body, jLE, jLW, head), isFalse);
       for (var y = 280; y < 320; y++) {
         for (var x = 192; x < 222; x++) {
@@ -426,6 +432,68 @@ void main() {
         }
       }
       expect(handShows(px, w, h, body, jLE, jLW, head), isTrue);
+    });
+
+    test('an anklet goes just above the left ankle; a pair, one on each; trousers to the floor, none', () {
+      final shin = (body[jLA] - body[jLK]).len;
+      final ring = mask(100, 100, [
+        [0, 0, 100, 10],
+        [0, 90, 100, 100],
+        [0, 0, 10, 100],
+        [90, 0, 100, 100],
+      ]);
+      final one = wristPlacements(ring, body, form: 'anklet');
+      expect(one.every((p) => p.dst.center.dx > 150), isTrue); // the person's left: the photo's right
+      expect(one.first.dst.center.dy, closeTo(body[jLA].y - 0.1 * shin, 0.1 * shin));
+      expect(one.first.dst.width, closeTo(1.15 * 0.17 * shin, 0.5));
+      final pair = wristPlacements(mask(250, 100, [
+        [0, 0, 100, 100],
+        [150, 0, 250, 100],
+      ]), body, form: 'anklet');
+      expect(pair.where((p) => p.dst.center.dx < 150), isNotEmpty);
+      expect(pair.where((p) => p.dst.center.dx > 150), isNotEmpty);
+      expect(wristPlacements(ring, body, form: 'anklet', shows: (left: false, right: false)), isEmpty);
+    });
+
+    test('an ankle shows when the leg just above it is bare', () {
+      const w = 300, h = 600;
+      final px = Uint8List(w * h * 4);
+      for (var i = 0; i < w * h; i++) {
+        px.setRange(i * 4, i * 4 + 4, [40, 50, 90, 255]); // jeans
+      }
+      expect(ankleShows(px, w, h, body, jLK, jLA), isFalse);
+      for (var y = 470; y < 505; y++) {
+        for (var x = 160; x < 192; x++) {
+          px.setRange((y * w + x) * 4, (y * w + x) * 4 + 4, [205, 150, 120, 255]);
+        }
+      }
+      expect(ankleShows(px, w, h, body, jLK, jLA), isTrue);
+    });
+
+    test('the band goes on the limb that shows, not just on the joint: its middle and width from the skin across it', () {
+      const w = 300, h = 600;
+      final px = Uint8List(w * h * 4);
+      for (var i = 0; i < w * h; i++) {
+        px.setRange(i * 4, i * 4 + 4, [120, 120, 120, 255]);
+      }
+      // a forearm 16 px wide, a little to the left of where the joints put it
+      for (var y = 220; y < 300; y++) {
+        for (var x = 190; x < 206; x++) {
+          px.setRange((y * w + x) * 4, (y * w + x) * 4 + 4, [205, 150, 120, 255]);
+        }
+      }
+      final fit = limbFit(px, w, h, null);
+      final found = fit(const V2(204, 280), const V2(1, 0), 14)!;
+      expect(found.c.x, closeTo(198, 1));
+      expect(found.width, closeTo(16 * 1.15, 1.5));
+      // nothing like a limb there: none
+      expect(fit(const V2(60, 280), const V2(1, 0), 14), isNull);
+      // a watch put by the joints on the left wrist moves onto that forearm
+      final p = wristPlacements(mask(60, 200, [
+        [15, 0, 45, 200],
+        [0, 70, 60, 130],
+      ]), body, form: 'watch', fit: fit).single;
+      expect(p.dst.center.dx, closeTo(198, 1.5));
     });
   });
 }
