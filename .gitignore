@@ -48,3 +48,4 @@ app.*.map.json
 .widget_preview/
 e2e-out/
 e2e-dark/
+__pycache__/
