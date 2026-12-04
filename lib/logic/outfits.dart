@@ -592,6 +592,28 @@ List<Look> buildLooks(List<Piece> closet, List<Product> products, OutfitContext 
       looks.add(Look(key, lookTitle(occ, best), occ, best, owned, missing, total));
     }
   }
+  // a closet with little to build on (new, or only shoes and bags): complete looks from the shop
+  // too, so there are always combinations to see (a top or dress at a time, in turn)
+  if (looks.length < 4) {
+    final tops = catalog.where((p) => p.category == Category.top || p.category == Category.dress).toList();
+    final bottoms = catalog.where((p) => p.category == Category.bottom).toList();
+    final shopSeeds = <Piece>[for (var i = 0; i < math.max(tops.length, bottoms.length); i++) ...[if (i < tops.length) tops[i], if (i < bottoms.length) bottoms[i]]];
+    for (final occ in occasions) {
+      final c = ctx.copyWith(occasion: occ);
+      final pool = [...closet, ...catalog.where((p) => p.occasions.contains(occ))];
+      for (final seed in shopSeeds.where((p) => p.occasions.contains(occ)).take(10)) {
+        if (looks.length >= 8) break;
+        final options = generate(pool.where((p) => p.category != seed.category || p.key == seed.key).toList(), c, 20).where((o) => o.pieces.any((p) => p.key == seed.key)).toList();
+        if (options.isEmpty) continue;
+        final best = options.first;
+        final key = (best.pieces.map((p) => p.key).toList()..sort()).join('|');
+        if (!seen.add(key)) continue;
+        final owned = best.pieces.where((p) => p.owned).toList(), missing = best.pieces.where((p) => !p.owned).toList();
+        final total = missing.fold<int>(0, (a, p) => a + (p.product?.offers.first.price ?? 0));
+        looks.add(Look(key, lookTitle(occ, best), occ, best, owned, missing, total));
+      }
+    }
+  }
   looks.sort((a, b) => a.missing.length != b.missing.length ? a.missing.length - b.missing.length : b.outfit.score.compareTo(a.outfit.score));
   return looks.take(12).toList();
 }

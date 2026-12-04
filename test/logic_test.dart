@@ -136,11 +136,28 @@ void main() {
     ];
     final looks = buildLooks(closet, cat.products, ctx, ['Office']);
     expect(looks, isNotEmpty);
+    // looks built on your pieces come first; only what is missing is bought
+    expect(looks.first.owned, isNotEmpty);
     for (final l in looks) {
-      expect(l.owned, isNotEmpty);
       expect(l.missing.every((p) => !p.owned), isTrue);
+      expect(l.missing, isNotEmpty);
     }
     expect(fitsCount(cat.products.first, closet), greaterThanOrEqualTo(0));
+  });
+
+  test('shop looks: an empty closet (or one of only shoes and bags) still gets combinations from the shop', () async {
+    final cat = Catalog.fromJson(jsonDecode(await File('assets/catalog.json').readAsString()) as Map<String, dynamic>);
+    for (final closet in [<Piece>[], [itemPiece(item('s', Category.shoes, 'White', occ: ['Office', 'Weekend']))]]) {
+      final looks = buildLooks(closet, cat.products, ctx, ['Office', 'Weekend']);
+      expect(looks.length, greaterThanOrEqualTo(4), reason: '${closet.length} pieces');
+      for (final l in looks) {
+        // a whole outfit: something for the body, and its price
+        expect(l.outfit.pieces.any((p) => p.category == Category.top || p.category == Category.dress), isTrue);
+        expect(l.total, greaterThan(0));
+      }
+      // (different looks, not the same one again)
+      expect(looks.map((l) => l.id).toSet().length, looks.length);
+    }
   });
 
   test('store: wear log, backup and restore', () async {

@@ -191,7 +191,6 @@ class _SetupState extends State<Setup> {
     final place = Place.fromJson(s.settings['place']);
     List<String> toggle(List<String> a, String v) => a.contains(v) ? a.where((x) => x != v).toList() : [...a, v];
     return Screen(
-      bg: T.card,
       bottom: ActionBar(
         children: [Expanded(child: Btn('Continue', block: true, onTap: _finish))],
       ),

@@ -58,7 +58,7 @@ class ItemDetail extends StatelessWidget {
     final note = cutoutNote(item.notes);
     final top = MediaQuery.of(context).padding.top;
     return Scaffold(
-      backgroundColor: T.card,
+      backgroundColor: T.bg,
       bottomNavigationBar: ActionBar(
         children: [
           Expanded(
@@ -187,7 +187,7 @@ class ItemDetail extends StatelessWidget {
             offset: const Offset(0, -24),
             child: Container(
               decoration: BoxDecoration(
-                color: T.card,
+                color: T.bg,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
               ),
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
@@ -430,7 +430,7 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) => Pressable(onTap: onTap, label: onTap == null ? null : label, child: _box());
   Widget _box() => Container(
     padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: T.bg, borderRadius: BorderRadius.circular(16)),
+    decoration: BoxDecoration(color: T.card, borderRadius: BorderRadius.circular(16)),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

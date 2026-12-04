@@ -38,7 +38,7 @@ class Handoff extends StatelessWidget {
       child: Text(letter, style: T.d(22, color: Colors.white)),
     );
     return Scaffold(
-      backgroundColor: T.card,
+      backgroundColor: T.bg,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) => SingleChildScrollView(
@@ -86,7 +86,7 @@ class Handoff extends StatelessWidget {
                       const SizedBox(height: 22),
                       Container(
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(color: T.bg, borderRadius: BorderRadius.circular(20)),
+                        decoration: BoxDecoration(color: T.card, borderRadius: BorderRadius.circular(20)),
                         child: Row(
                           children: [
                             Tile(

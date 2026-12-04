@@ -62,7 +62,6 @@ class _EditItemState extends State<EditItem> {
     if (x == null) return const Screen(children: [BackBtn()]);
     List<String> tog(List<String> a, String v) => a.contains(v) ? a.where((e) => e != v).toList() : [...a, v];
     return Screen(
-      bg: T.card,
       gap: 14,
       children: [
         Row(

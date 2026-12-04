@@ -43,7 +43,7 @@ class _ProductPageState extends State<ProductPage> {
     final wish = s.wishlist[p.id];
     final top = MediaQuery.of(context).padding.top;
     return Scaffold(
-      backgroundColor: T.card,
+      backgroundColor: T.bg,
       bottomNavigationBar: ActionBar(
         column: true,
         children: [

@@ -51,7 +51,6 @@ class _BuilderScreenState extends State<BuilderScreen> {
         ? 'A dress works on its own — add shoes or a layer'
         : (top != null ? 'Now pick a bottom' : 'Pick a top or a dress to start');
     return Screen(
-      bg: T.card,
       gap: 14,
       children: [
         Row(
@@ -101,7 +100,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
               ? Container(
                   key: const ValueKey('empty'),
                   height: 260,
-                  decoration: BoxDecoration(color: T.fill, borderRadius: BorderRadius.circular(20)),
+                  decoration: BoxDecoration(color: T.card, borderRadius: BorderRadius.circular(20)),
                   alignment: Alignment.center,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -112,11 +111,11 @@ class _BuilderScreenState extends State<BuilderScreen> {
                     ],
                   ),
                 )
-              : Collage(key: const ValueKey('outfit'), pieces: chosen, height: 260, bg: T.fill),
+              : Collage(key: const ValueKey('outfit'), pieces: chosen, height: 260, bg: T.card),
         ),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(color: T.bg, borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: T.card, borderRadius: BorderRadius.circular(14)),
           child: Row(
             children: [
               if (top != null) ...[
@@ -167,7 +166,7 @@ class _BuilderScreenState extends State<BuilderScreen> {
                   label: 'No ${slots.firstWhere((x) => x.$1 == slot).$2.toLowerCase()}',
                   child: Tile(
                     radius: 18,
-                    color: T.bg,
+                    color: T.card,
                     border: Border.all(color: pick[slot] == null ? T.accent : T.line, width: pick[slot] == null ? 2 : 1),
                     onTap: () => setState(() => pick[slot] = null),
                     child: Text('None', style: T.smallMuted.copyWith(fontWeight: FontWeight.w600)),

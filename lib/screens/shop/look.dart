@@ -37,7 +37,7 @@ class _ShopLookState extends State<ShopLook> {
     final o = scoreOutfit(look, s.outfitContext);
     final top = MediaQuery.of(context).padding.top;
     return Scaffold(
-      backgroundColor: T.card,
+      backgroundColor: T.bg,
       bottomNavigationBar: ActionBar(
         children: [
           Expanded(
@@ -69,7 +69,12 @@ class _ShopLookState extends State<ShopLook> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(o.reasons.first.text.split(' — ').first, style: T.d(24)),
-                Text(useOwn ? 'You own ${look.where((p) => p.owned).length} of ${look.length} pieces' : 'Showing every piece in the look', style: T.smallMuted),
+                Text(
+                  !look.any((p) => p.owned)
+                      ? '${plural(look.length, 'piece')} from the shop'
+                      : (useOwn ? 'You own ${look.where((p) => p.owned).length} of ${look.length} pieces' : 'Showing every piece in the look'),
+                  style: T.smallMuted,
+                ),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
@@ -83,9 +88,11 @@ class _ShopLookState extends State<ShopLook> {
                   ],
                 ),
                 const SizedBox(height: 14),
+                // (nothing of yours in it: no own pieces to swap in)
+                if (look.any((p) => p.owned))
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(color: T.bg, borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(color: T.card, borderRadius: BorderRadius.circular(16)),
                   child: Row(
                     children: [
                       Expanded(
@@ -204,7 +211,7 @@ class _ReasonChip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     height: 28,
     padding: const EdgeInsets.symmetric(horizontal: 10),
-    decoration: BoxDecoration(color: swatches.isNotEmpty ? T.accentSoft : T.bg, borderRadius: BorderRadius.circular(14)),
+    decoration: BoxDecoration(color: swatches.isNotEmpty ? T.accentSoft : T.card, borderRadius: BorderRadius.circular(14)),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [

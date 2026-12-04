@@ -75,7 +75,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(feature.title, style: T.d(19)),
-                            Text('You own ${feature.owned.length} of ${feature.outfit.pieces.length} pieces', style: T.smallMuted),
+                            Text(ownedLine(feature, long: true), style: T.smallMuted),
                           ],
                         ),
                       ),
@@ -110,7 +110,7 @@ class _DiscoverTabState extends State<DiscoverTab> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(l.title, style: T.b14, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            Text('You own ${l.owned.length} of ${l.outfit.pieces.length}', style: T.tinyMuted),
+                            Text(ownedLine(l), style: T.tinyMuted),
                           ],
                         ),
                       ),
@@ -131,6 +131,11 @@ class _DiscoverTabState extends State<DiscoverTab> {
     );
   }
 }
+
+/// What of a look you own ("You own 3 of 4 pieces"); a look all from the shop gives its price.
+String ownedLine(Look l, {bool long = false}) => l.owned.isEmpty
+    ? '${plural(l.outfit.pieces.length, 'piece')} · ${money(l.total)}'
+    : 'You own ${l.owned.length} of ${l.outfit.pieces.length}${long ? ' pieces' : ''}';
 
 Product? _similar(Piece p, List<Product> products) {
   final same = products.where((x) => x.category == p.category).toList();
