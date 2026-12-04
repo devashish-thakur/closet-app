@@ -1,16 +1,30 @@
-# Builds the shop's feed of real products (Myntra, Ajio, Flipkart, Amazon) once a day and
-# publishes it on this repository's GitHub Pages, where the app reads it
-# (https://<owner>.github.io/<repo>/catalog.json; set it as the FEED_URL variable for the app builds).
+# Publishes Fitted's website (website/: the home page and the privacy policy) and the shop's
+# daily feed of real products (Myntra, Ajio, Flipkart, Amazon) on this repository's GitHub Pages:
+#   https://<owner>.github.io/<repo>/              the website
+#   https://<owner>.github.io/<repo>/privacy.html  the privacy policy
+#   https://<owner>.github.io/<repo>/catalog.json  the feed (set it as the FEED_URL variable for app builds)
 #
 # Each store's product feed address comes from the affiliate network that approved you for its
 # programme (Cuelinks, Admitad, vCommission, ...). Add each one as a repository secret:
 #   MYNTRA_FEED_URL, AJIO_FEED_URL, FLIPKART_FEED_URL, AMAZON_FEED_URL
-# A store whose secret is missing is skipped. If no store gives any product, the run fails and the
-# feed published last stays up. See tool/feed/README.md.
+# A store whose secret is missing is skipped. See tool/feed/README.md.
+#
+# The website's contact details come from two repository variables (not secrets, they are public):
+#   CONTACT_EMAIL  the address people write to (shown on both pages)
+#   OWNER_NAME     the person or company that makes Fitted
+# See website/README.md.
+#
+# If no store gives any product, the feed published last is kept (the site is still updated) and
+# the run is marked failed so it gets noticed.
 name: feed
 on:
   schedule:
     - cron: '37 21 * * *' # daily, 03:07 in India
+  push:
+    paths:
+      - 'website/**'
+      - 'tool/feed/**'
+      - '.github/workflows/feed.yml'
   workflow_dispatch:
 
 permissions:
@@ -33,15 +47,56 @@ jobs:
         with:
           lfs: false
       - run: python3 -m unittest discover -s tool/feed
-      - run: python3 tool/feed/build_feed.py --config tool/feed/sources.json --out site/catalog.json
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Website
+        env:
+          CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+          OWNER_NAME: ${{ vars.OWNER_NAME }}
+        run: |
+          mkdir -p site
+          cp -R website/. site/
+          rm -f site/README.md
+          python3 - <<'EOF'
+          import html, os, pathlib
+          fill = {k: os.environ.get(k, "").strip() for k in ("CONTACT_EMAIL", "OWNER_NAME")}
+          for k, v in fill.items():
+              if not v:
+                  print(f"::warning::The repository variable {k} is not set: the website shows {{{{{k}}}}} in its place.")
+          for page in pathlib.Path("site").glob("*.html"):
+              text = page.read_text(encoding="utf-8")
+              for k, v in fill.items():
+                  if v:
+                      text = text.replace("{{" + k + "}}", html.escape(v))
+              page.write_text(text, encoding="utf-8")
+          EOF
+      - name: Feed
+        id: feed
         env:
           MYNTRA_FEED_URL: ${{ secrets.MYNTRA_FEED_URL }}
           AJIO_FEED_URL: ${{ secrets.AJIO_FEED_URL }}
           FLIPKART_FEED_URL: ${{ secrets.FLIPKART_FEED_URL }}
           AMAZON_FEED_URL: ${{ secrets.AMAZON_FEED_URL }}
-      - uses: actions/configure-pages@v5
+          LAST_FEED: ${{ steps.pages.outputs.base_url }}/catalog.json
+        run: |
+          if python3 tool/feed/build_feed.py --config tool/feed/sources.json --out site/catalog.json; then
+            exit 0
+          fi
+          echo "failed=true" >> "$GITHUB_OUTPUT"
+          # (a new deploy replaces the whole site: carry the feed published last over)
+          if curl -fsSL --retry 3 -o site/catalog.json "$LAST_FEED"; then
+            echo "::warning::No new feed: keeping the one published last."
+          else
+            rm -f site/catalog.json
+            echo "::warning::No new feed and none published before: the site goes up without one."
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
       - id: deploy
         uses: actions/deploy-pages@v4
+      - name: Report the feed failure
+        if: steps.feed.outputs.failed == 'true'
+        run: |
+          echo "::error::The feed was not rebuilt (see the Feed step's log). The website was still updated."
+          exit 1

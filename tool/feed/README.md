@@ -17,8 +17,10 @@ once a day.
    - It works out what each product is (tee, jeans, earrings…) and its colour from the title.
    - It caps each store at 400 products, spread across kinds.
 3. **`.github/workflows/feed.yml`** runs the builder every night and publishes the result on the
-   repository's GitHub Pages. The app built with `FEED_URL` set to that address shows those
-   products. Prices refresh daily, and price-drop alerts follow them.
+   repository's GitHub Pages, next to Fitted's website and privacy policy (`website/`, see its
+   README). The app built with `FEED_URL` set to that address shows those products. Prices
+   refresh daily, and price-drop alerts follow them. A night the stores give nothing keeps the
+   feed published last.
 
 ## Setting it up
 
