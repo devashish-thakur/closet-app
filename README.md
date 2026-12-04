@@ -144,9 +144,13 @@ Every top × bottom (and each dress) is scored, the best shoes added, a layer ad
 
 The bundled catalog is **sample data** (fictional stores, example.com links). To earn commission:
 
+**Real products from Myntra, Ajio, Flipkart and Amazon:** `tool/feed/` builds the feed every night from the stores' affiliate product feeds (which networks such as Cuelinks or Admitad hand out once a store's programme approves you), and `.github/workflows/feed.yml` publishes it on GitHub Pages; an app built with `--dart-define=FEED_URL=…` (the `FEED_URL` repository variable in `build.yml`) shows it. Setup and what is not done yet (Amazon's Creators API) are in [`tool/feed/README.md`](tool/feed/README.md).
+
+Any other feed works too:
+
 1. Join affiliate programmes for the stores you want (in India e.g. Amazon Associates, Flipkart Affiliate, or networks such as Cuelinks, EarnKaro or Admitad that cover Myntra, Ajio and others).
-2. Produce a feed in the same JSON shape: `stores` with an `affiliate` URL template (`{url}` and `{tag}` are filled in) and `products` with `offers` per store. An optional `image` URL per product shows the product photo (the app falls back to a drawn outline). Prices are shown in the feed's `currency` (INR with Indian digit grouping; USD, EUR, GBP and others with the usual symbols).
-3. Host it and enter its URL in **Settings → Product feed**, or replace `assets/catalog.json` before building.
+2. Produce a feed in the same JSON shape: `stores` with an `affiliate` URL template (`{url}` and `{tag}` are filled in) and `products` with `offers` per store. An optional `image` URL per product shows the product photo (the app falls back to a drawn outline). Prices are shown in the feed's `currency` (INR with Indian digit grouping; USD, EUR, GBP and others with the usual symbols). A product sold by one store says "Sold by" instead of comparing stores.
+3. Host it and enter its URL in **Settings → Product feed**, build with `--dart-define=FEED_URL=…`, or replace `assets/catalog.json` before building.
 
 Buy opens the store in the browser with the affiliate link. When the user comes back to the app, it asks whether they bought it; "yes" adds the piece to the closet as *arriving*, and **Add a photo** on the item replaces the outline with a real cutout when it arrives.
 
@@ -163,7 +167,7 @@ Everything lives in the app's private folder (`closet.json` plus one file per im
 - **Cutouts:** an open jacket over a top comes out as one piece; a white hem on a white backdrop can lose small bits; two people touching in the same dark colour merge; busy group photos (several small people) often give nothing — the import screen says so per photo and suggests one person with the whole outfit in frame. Sleeve length is read from the shape (long sleeve vs. tee), but shirts, polos and sweaters are not told apart; bottoms are (trousers, shorts, skirt).
 - **Memory:** the models are loaded for an import and let go 90 s after the last photo; images kept in memory stay under 48 MB.
 - **App size:** the three models add about 145 MB. To ship a smaller store download, host them and download on first use (the engine loads models through `createSessionFromAsset`; switch to `createSession(path)` after downloading).
-- **Sample shop data.** `assets/catalog.json` uses fictional stores and example.com links. Model licences are listed in Settings → Open-source licences; confirm them for commercial use.
+- **Sample shop data.** `assets/catalog.json` uses fictional stores and example.com links; real products need the store programmes and feed secrets in `tool/feed/README.md` (the feed builder has only been run on sample files in the networks' formats). Model licences are listed in Settings → Open-source licences; confirm them for commercial use.
 
 ## Project map
 
@@ -179,6 +183,7 @@ lib/screens/       onboarding, closet, import/ (queue, photos, camera), item/ (e
 lib/ui/            theme and shared widgets
 assets/models/     cloth.onnx (garment parser), person.onnx (person matte), pose.onnx (body joints)
 assets/catalog.json  sample product feed
+tool/feed/           the daily feed of real products (build_feed.py, sources.json, its tests)
 test/              unit, widget and engine parity tests
 tool/serve.py      local server for the web preview
 .github/workflows/ CI: tests, Android APKs, iOS build

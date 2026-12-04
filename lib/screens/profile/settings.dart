@@ -260,7 +260,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 label: 'Shopping suggestions',
               ),
             ),
-            ListRow(title: 'Product feed', subtitle: feed.isEmpty ? 'Built-in sample catalog' : feed, chevron: true, onTap: () => _feedSheet(feed)),
+            ListRow(
+              title: 'Product feed',
+              subtitle: feed.isNotEmpty ? feed : (AppStore.defaultFeedUrl.isNotEmpty ? 'Real products from the stores (updated daily)' : 'Built-in sample catalog'),
+              chevron: true,
+              onTap: () => _feedSheet(feed),
+            ),
             ListRow(title: 'How we make money', chevron: true, onTap: _moneySheet),
           ]),
         ),
@@ -342,7 +347,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           Text('Product feed', style: T.h2),
           const SizedBox(height: 10),
-          Text('URL of a catalog JSON in the same format as the built-in one. Leave empty to use the built-in sample.', style: T.smallMuted),
+          Text(
+            AppStore.defaultFeedUrl.isNotEmpty
+                ? 'URL of a catalog JSON in the same format as the built-in one. Leave empty for the stores\' products, updated daily.'
+                : 'URL of a catalog JSON in the same format as the built-in one. Leave empty to use the built-in sample.',
+            style: T.smallMuted,
+          ),
           const SizedBox(height: 14),
           TextField(
             controller: ctrl,

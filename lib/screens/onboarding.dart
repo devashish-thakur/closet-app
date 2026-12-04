@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -344,8 +346,14 @@ class _SetupState extends State<Setup> {
 /// A small closet made from catalog products, so the app can be explored before adding photos.
 /// Fills the closet with sample pieces from the catalog; returns how many were added.
 Future<int> seedSample(AppStore s) async {
-  final c = await s.loadCatalog();
-  if (c == null) return 0;
+  // (the shop's own feed may be real products: the sample pieces are the built-in sample's)
+  final Catalog c;
+  try {
+    c = await s.sampleCatalog();
+  } catch (_) {
+    return 0;
+  }
+  unawaited(s.loadCatalog()); // the shop's feed, for the looks built on these pieces
   const pick = ['p005', 'p007', 'p002', 'p015', 'p018', 'p024', 'p028', 'p033', 'p038', 'p040', 'p013', 'p021', 'p044'];
   final items = <Item>[];
   var t = DateTime.now().millisecondsSinceEpoch;

@@ -685,9 +685,20 @@ class AppStore extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------ catalog
+  /// The built-in sample shop (assets/catalog.json), whatever feed the shop shows: the sample
+  /// closet is made from its pieces.
+  Future<Catalog> sampleCatalog() async => Catalog.fromJson(jsonDecode(await rootBundle.loadString('assets/catalog.json')) as Map<String, dynamic>);
+
+  /// The product feed this build uses when none is set in Settings: given at build time
+  /// (`--dart-define=FEED_URL=https://…/catalog.json`); empty means the built-in sample.
+  static const defaultFeedUrl = String.fromEnvironment('FEED_URL');
+
   Future<Catalog?> loadCatalog({bool force = false}) async {
     if (catalog != null && !force) return catalog;
-    final custom = setting<String>('catalogUrl', '');
+    // a feed set in Settings, else the one this build was made with (FEED_URL: the daily feed of
+    // real products from tool/feed), else the built-in sample
+    final set = setting<String>('catalogUrl', '');
+    final custom = set.isNotEmpty ? set : defaultFeedUrl;
     Future<Map<String, dynamic>> builtIn() async => jsonDecode(await rootBundle.loadString('assets/catalog.json')) as Map<String, dynamic>;
     void use(Map<String, dynamic> j) {
       catalog = Catalog.fromJson(j);

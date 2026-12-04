@@ -133,7 +133,7 @@ class _ShopLookState extends State<ShopLook> {
                                 r.$2
                                     ? 'In your closet'
                                     : (r.$3 != null
-                                          ? '${bestOffer(r.$3!).store} · ${r.$3!.offers.length > 1 ? 'lowest of ${r.$3!.offers.length} stores' : '1 store'}'
+                                          ? (r.$3!.offers.length > 1 ? '${bestOffer(r.$3!).store} · lowest of ${r.$3!.offers.length} stores' : bestOffer(r.$3!).store)
                                           : 'Not in the shop'),
                                 style: T.tinyMuted,
                               ),

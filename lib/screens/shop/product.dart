@@ -161,7 +161,7 @@ class _ProductPageState extends State<ProductPage> {
                   ),
                 ],
                 const SizedBox(height: 16),
-                Text('Compare ${plural(offers.length, 'store')}', style: T.small.copyWith(fontWeight: FontWeight.w600)),
+                Text(offers.length > 1 ? 'Compare ${plural(offers.length, 'store')}' : 'Sold by', style: T.small.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
                 for (final (k, o) in offers.indexed) ...[
                   Semantics(
@@ -205,11 +205,11 @@ class _ProductPageState extends State<ProductPage> {
                                     crossAxisAlignment: WrapCrossAlignment.center,
                                     children: [
                                       Text(o.store, style: T.b14),
-                                      if (k == 0) const Pill('Lowest price', tone: Tone.ok),
+                                      if (k == 0 && offers.length > 1) const Pill('Lowest price', tone: Tone.ok),
                                       if (s.likedStores.contains(o.store)) const Pill('Your store', tone: Tone.accent),
                                     ],
                                   ),
-                                  Text(o.delivery, style: T.tinyMuted),
+                                  if (o.delivery.isNotEmpty) Text(o.delivery, style: T.tinyMuted),
                                 ],
                               ),
                             ),

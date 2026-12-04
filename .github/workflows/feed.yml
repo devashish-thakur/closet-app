@@ -1,0 +1,47 @@
+# Builds the shop's feed of real products (Myntra, Ajio, Flipkart, Amazon) once a day and
+# publishes it on this repository's GitHub Pages, where the app reads it
+# (https://<owner>.github.io/<repo>/catalog.json; set it as the FEED_URL variable for the app builds).
+#
+# Each store's product feed address comes from the affiliate network that approved you for its
+# programme (Cuelinks, Admitad, vCommission, ...). Add each one as a repository secret:
+#   MYNTRA_FEED_URL, AJIO_FEED_URL, FLIPKART_FEED_URL, AMAZON_FEED_URL
+# A store whose secret is missing is skipped. If no store gives any product, the run fails and the
+# feed published last stays up. See tool/feed/README.md.
+name: feed
+on:
+  schedule:
+    - cron: '37 21 * * *' # daily, 03:07 in India
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: feed
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - run: python3 -m unittest discover -s tool/feed
+      - run: python3 tool/feed/build_feed.py --config tool/feed/sources.json --out site/catalog.json
+        env:
+          MYNTRA_FEED_URL: ${{ secrets.MYNTRA_FEED_URL }}
+          AJIO_FEED_URL: ${{ secrets.AJIO_FEED_URL }}
+          FLIPKART_FEED_URL: ${{ secrets.FLIPKART_FEED_URL }}
+          AMAZON_FEED_URL: ${{ secrets.AMAZON_FEED_URL }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

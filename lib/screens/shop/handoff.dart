@@ -112,7 +112,7 @@ class Handoff extends StatelessWidget {
                       ),
                       const SizedBox(height: 18),
                       check('Price from the shop feed of ${c.updated.isEmpty ? 'today' : c.updated}'),
-                      check(o.delivery),
+                      if (o.delivery.isNotEmpty) check(o.delivery),
                       if (identical(offers.first, o) && offers.length > 1) check('Lowest of the ${offers.length} stores we checked'),
                       const Spacer(),
                       const Banner2('This is an affiliate link: we may earn a commission. You pay the same price.', tone: Tone.accent),

@@ -1,0 +1,26 @@
+{
+  "currency": "INR",
+  "max_products_per_store": 400,
+  "stores": [
+    {
+      "name": "Myntra",
+      "feed_url_env": "MYNTRA_FEED_URL",
+      "delivery": ""
+    },
+    {
+      "name": "Ajio",
+      "feed_url_env": "AJIO_FEED_URL",
+      "delivery": ""
+    },
+    {
+      "name": "Flipkart",
+      "feed_url_env": "FLIPKART_FEED_URL",
+      "delivery": ""
+    },
+    {
+      "name": "Amazon",
+      "feed_url_env": "AMAZON_FEED_URL",
+      "delivery": ""
+    }
+  ]
+}

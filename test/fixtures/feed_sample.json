@@ -1,0 +1,330 @@
+{
+ "version": 1,
+ "currency": "INR",
+ "updated": "2026-12-04",
+ "stores": {
+  "Myntra": {
+   "affiliate": "",
+   "tag": "",
+   "delivery": "Free delivery over ₹299"
+  },
+  "Ajio": {
+   "affiliate": "",
+   "tag": "",
+   "delivery": ""
+  },
+  "Flipkart": {
+   "affiliate": "",
+   "tag": "",
+   "delivery": ""
+  }
+ },
+ "products": [
+  {
+   "id": "myntra-myn-1",
+   "title": "Roadster Men Navy Blue Solid Round Neck T-shirt",
+   "style": "tee",
+   "category": "top",
+   "colour": {
+    "name": "Navy",
+    "hex": "#23304f"
+   },
+   "warmth": 1,
+   "occasions": [
+    "Casual",
+    "Weekend"
+   ],
+   "offers": [
+    {
+     "store": "Myntra",
+     "price": 549,
+     "url": "https://track.example/myntra/1",
+     "delivery": "Free delivery over ₹299"
+    }
+   ],
+   "image": "https://img.example/1.jpg",
+   "wasPrice": 999
+  },
+  {
+   "id": "myntra-myn-2",
+   "title": "Sassafras Women Floral Print Fit and Flare Dress",
+   "style": "dress",
+   "category": "dress",
+   "colour": {
+    "name": "Blush",
+    "hex": "#e8b8b0"
+   },
+   "warmth": 1,
+   "occasions": [
+    "Evenings out",
+    "Weekend",
+    "Office"
+   ],
+   "offers": [
+    {
+     "store": "Myntra",
+     "price": 1499,
+     "url": "https://track.example/myntra/2",
+     "delivery": "Free delivery over ₹299"
+    }
+   ],
+   "image": "https://img.example/2.jpg"
+  },
+  {
+   "id": "myntra-myn-8",
+   "title": "Tan Chain Strap Sling Bag",
+   "style": "bag",
+   "category": "accessory",
+   "colour": {
+    "name": "Camel",
+    "hex": "#b38b5d"
+   },
+   "warmth": 1,
+   "occasions": [
+    "Casual",
+    "Weekend",
+    "Evenings out",
+    "Office"
+   ],
+   "offers": [
+    {
+     "store": "Myntra",
+     "price": 1299,
+     "url": "https://track.example/myntra/8",
+     "delivery": "Free delivery over ₹299"
+    }
+   ],
+   "image": "https://img.example/8.jpg"
+  },
+  {
+   "id": "myntra-myn-6",
+   "title": "Women Black Cap Sleeve Top",
+   "style": "blouse",
+   "category": "top",
+   "colour": {
+    "name": "Black",
+    "hex": "#1c1c1f"
+   },
+   "warmth": 1,
+   "occasions": [
+    "Office",
+    "Evenings out",
+    "Casual"
+   ],
+   "offers": [
+    {
+     "store": "Myntra",
+     "price": 599,
+     "url": "https://track.example/myntra/6",
+     "delivery": "Free delivery over ₹299"
+    }
+   ],
+   "image": "https://img.example/6.jpg"
+  },
+  {
+   "id": "myntra-myn-7",
+   "title": "Unisex Tie-Dye Oversized T-shirt",
+   "style": "tee",
+   "category": "top",
+   "colour": {
+    "name": "Lavender",
+    "hex": "#b9a8e0"
+   },
+   "warmth": 1,
+   "occasions": [
+    "Casual",
+    "Weekend"
+   ],
+   "offers": [
+    {
+     "store": "Myntra",
+     "price": 699,
+     "url": "https://track.example/myntra/7",
+     "delivery": "Free delivery over ₹299"
+    }
+   ],
+   "image": "https://img.example/7.jpg"
+  },
+  {
+   "id": "myntra-myn-9",
+   "title": "Men Olive Polo T-shirt",
+   "style": "polo",
+   "category": "top",
+   "colour": {
+    "name": "Olive",
+    "hex": "#6b7a55"
+   },
+   "warmth": 1,
+   "occasions": [
+    "Casual",
+    "Weekend",
+    "Office"
+   ],
+   "offers": [
+    {
+     "store": "Myntra",
+     "price": 899,
+     "url": "https://track.example/myntra/9",
+     "delivery": "Free delivery over ₹299"
+    }
+   ],
+   "image": "https://img.example/9.jpg"
+  },
+  {
+   "id": "ajio-378c4b1858bf",
+   "title": "Netplay Black & White Striped Shirt",
+   "style": "shirt",
+   "category": "top",
+   "colour": {
+    "name": "Black",
+    "hex": "#1c1c1f"
+   },
+   "warmth": 1,
+   "occasions": [
+    "Office",
+    "Casual",
+    "Evenings out"
+   ],
+   "offers": [
+    {
+     "store": "Ajio",
+     "price": 899,
+     "url": "https://track.example/ajio/a1",
+     "delivery": ""
+    }
+   ],
+   "image": "https://img.example/a1.jpg",
+   "wasPrice": 1499
+  },
+  {
+   "id": "ajio-1396b5e206e8",
+   "title": "Lee Cooper Slim Fit Jeans with Belt",
+   "style": "jeans",
+   "category": "bottom",
+   "colour": {
+    "name": "Denim",
+    "hex": "#4c6a92"
+   },
+   "warmth": 1,
+   "occasions": [
+    "Casual",
+    "Weekend",
+    "Evenings out"
+   ],
+   "offers": [
+    {
+     "store": "Ajio",
+     "price": 1799,
+     "url": "https://track.example/ajio/a2",
+     "delivery": ""
+    }
+   ],
+   "image": "https://img.example/a2.jpg",
+   "wasPrice": 2999
+  },
+  {
+   "id": "ajio-1a03b760853c",
+   "title": "Ajio Jewels Gold-Plated Jhumka Earrings",
+   "style": "earrings",
+   "category": "accessory",
+   "colour": {
+    "name": "Mustard",
+    "hex": "#c9a227"
+   },
+   "warmth": 1,
+   "occasions": [
+    "Casual",
+    "Weekend",
+    "Evenings out",
+    "Office"
+   ],
+   "offers": [
+    {
+     "store": "Ajio",
+     "price": 399,
+     "url": "https://track.example/ajio/a4",
+     "delivery": ""
+    }
+   ],
+   "image": "https://img.example/a4.jpg",
+   "wasPrice": 799
+  },
+  {
+   "id": "ajio-d76630a6212d",
+   "title": "DNMX Women Track Pants",
+   "style": "joggers",
+   "category": "bottom",
+   "colour": {
+    "name": "Grey",
+    "hex": "#8c8f96"
+   },
+   "warmth": 1,
+   "occasions": [
+    "Casual",
+    "Travel",
+    "Weekend"
+   ],
+   "offers": [
+    {
+     "store": "Ajio",
+     "price": 499,
+     "url": "https://track.example/ajio/a3",
+     "delivery": ""
+    }
+   ],
+   "image": "https://img.example/a3.jpg",
+   "wasPrice": 999
+  },
+  {
+   "id": "flipkart-fk-1",
+   "title": "Highlander Men Regular Fit Solid Casual Shirt",
+   "style": "shirt",
+   "category": "top",
+   "colour": {
+    "name": "Olive",
+    "hex": "#6b7a55"
+   },
+   "warmth": 1,
+   "occasions": [
+    "Office",
+    "Casual",
+    "Evenings out"
+   ],
+   "offers": [
+    {
+     "store": "Flipkart",
+     "price": 749,
+     "url": "https://track.example/fk/1",
+     "delivery": ""
+    }
+   ],
+   "image": "https://img.example/f1.jpg",
+   "wasPrice": 1999
+  },
+  {
+   "id": "flipkart-fk-3",
+   "title": "Asian Running Shoes For Men",
+   "style": "sneakers",
+   "category": "shoes",
+   "colour": {
+    "name": "White",
+    "hex": "#f6f6f4"
+   },
+   "warmth": 1,
+   "occasions": [
+    "Casual",
+    "Weekend",
+    "Travel"
+   ],
+   "offers": [
+    {
+     "store": "Flipkart",
+     "price": 1299,
+     "url": "https://track.example/fk/3",
+     "delivery": ""
+    }
+   ],
+   "image": "https://img.example/f3.jpg"
+  }
+ ]
+}
