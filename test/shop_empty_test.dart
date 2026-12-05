@@ -4,7 +4,6 @@ import 'package:fitted/store/app_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'helpers.dart';
 import 'logic_test.dart' show MemStorage;
 
 void main() {
