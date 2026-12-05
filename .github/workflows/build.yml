@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21' # the Android build tools' lint needs Java 21
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -71,6 +71,9 @@ jobs:
   ios:
     needs: test
     runs-on: macos-latest
+    # an unsigned check build only: a download outage (ONNX Runtime's iOS package comes from
+    # download.onnxruntime.ai) must not mark the Android APK's run as failed
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       # the two models (~130 MB) come from Git LFS; cache them so runs do not use up LFS bandwidth
